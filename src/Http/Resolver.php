@@ -31,13 +31,16 @@ class Resolver
     private const TIMEOUT = 1_000_000_000;
 
     /**
-     * IPv6 ranges PHP accepts as global although they aren't globally reachable: local-use NAT64,
-     * deprecated site-local, IPv4-compatible and SIIT translated IPv4 addresses, and multicast
+     * IPv6 ranges PHP accepts as global, depending on its version, although they aren't globally reachable
+     * or wrap arbitrary IPv4 addresses: local-use NAT64, 6to4, deprecated site-local, IPv4-compatible,
+     * IPv4-mapped and SIIT translated IPv4 addresses, and multicast
      */
     private const LOCAL_RANGES = [
         ["\x00\x64\xff\x9b\x00\x01", 48],
+        ["\x20\x02", 16],
         ["\xfe\xc0", 10],
         ["\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 96],
+        ["\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff", 96],
         ["\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00", 96],
         ["\xff", 8],
     ];
@@ -156,10 +159,9 @@ class Resolver
         {
             foreach( self::LOCAL_RANGES as [$prefix, $bits] )
             {
-                $bytes = intdiv( $bits, 8 );
-                $mask = chr( ( 0xff << ( 8 - $bits % 8 ) ) & 0xff );
+                $mask = str_repeat( "\xff", intdiv( $bits, 8 ) ) . ( $bits % 8 ? chr( ( 0xff << ( 8 - $bits % 8 ) ) & 0xff ) : '' );
 
-                if( !strncmp( $bin, $prefix, $bytes ) && ( $bits % 8 === 0 || ( $bin[$bytes] & $mask ) === ( $prefix[$bytes] & $mask ) ) ) {
+                if( ( $bin & str_pad( $mask, 16, "\x00" ) ) === str_pad( $prefix, 16, "\x00" ) ) {
                     return false;
                 }
             }
