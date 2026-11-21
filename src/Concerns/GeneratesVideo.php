@@ -45,7 +45,7 @@ trait GeneratesVideo
             }
         }
 
-        $edges = array_map( fn( float $value ) : float => max( 0, min( 1, $value ) ), $edges );
+        $edges = array_map( fn( float $value ) : float => max( 0.0, min( 1.0, $value ) ), $edges );
 
         if( max( $edges ) === 0.0 ) {
             throw new BadRequestException( 'At least one video frame expansion must be greater than zero' );
