@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Describe;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Recognize;
@@ -17,6 +18,8 @@ use Aimeos\Prisma\Responses\VectorResponse;
 
 class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, Vectorize
 {
+    use HasImageSize;
+
     public function describe( Image $image, ?string $lang = null, array $options = [] ) : TextResponse
     {
         return $this->understand( $image, $this->summary( $lang ), $options );
@@ -29,6 +32,7 @@ class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, 
             'background', 'n', 'output_compression', 'output_format', 'provider',
             'quality', 'resolution', 'seed', 'size', 'user'
         ] );
+        $allowed = $this->resize( $allowed );
 
         if( isset( $options['aspectRatio'] ) ) {
             $allowed['aspect_ratio'] = $options['aspectRatio'];

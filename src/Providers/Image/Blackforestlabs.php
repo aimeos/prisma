@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Inpaint;
 use Aimeos\Prisma\Contracts\Image\Repaint;
@@ -19,6 +20,8 @@ use Psr\Http\Message\ResponseInterface;
 
 class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume, Uncrop
 {
+    use HasImageSize;
+
     private const RESULT = '#/v\d+/get_result$#D';
 
 
@@ -37,6 +40,7 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
         $model = (string) $this->modelName( 'flux-2-pro' );
+        $options = $this->sizeOptions( $model, $options );
         $names = match( $model ) {
             'flux-2-pro', 'flux-2-pro-preview' => ['seed', 'width', 'height', 'safety_tolerance', 'output_format', 'webhook_url', 'webhook_secret'],
             'flux-2-flex' => ['prompt_upsampling', 'input_image_blob_path', 'seed', 'width', 'height', 'guidance', 'steps', 'safety_tolerance', 'output_format', 'webhook_url', 'webhook_secret'],
@@ -209,5 +213,34 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
 
         return $this->asyncResponse( $this->poll( $url, $mimeType ), 2, jobId: $url )
             ->withUsage( is_numeric( $cost ) ? (float) $cost : 0 );
+    }
+
+
+    /**
+     * Replaces the unified size by the size options of the model.
+     *
+     * @param string $model Model name
+     * @param array<string, mixed> $options Provider options
+     * @return array<string, mixed> Options with the native size options
+     */
+    private function sizeOptions( string $model, array $options ) : array
+    {
+        $dimensions = fn( $size, $width, $height ) => ['width' => $width, 'height' => $height];
+
+        return match( $model ) {
+            'flux-kontext-pro', 'flux-kontext-max', 'flux-pro-1.1-ultra' => $this->resize( $options,
+                fn( $width, $height ) => $width * 9 <= $height * 21 && $height * 9 <= $width * 21,
+                fn( $size, $width, $height ) => ['aspect_ratio' => $this->ratio( $width, $height )]
+            ),
+            'flux-2-pro', 'flux-2-pro-preview', 'flux-2-flex' => $this->resize( $options,
+                fn( $width, $height ) => $width % 16 + $height % 16 === 0 && min( $width, $height ) >= 64 && $width * $height <= 4194304,
+                $dimensions
+            ),
+            'flux-pro-1.1', 'flux-dev' => $this->resize( $options,
+                fn( $width, $height ) => $width % 32 + $height % 32 === 0 && min( $width, $height ) >= 256 && max( $width, $height ) <= 1440,
+                $dimensions
+            ),
+            default => $options
+        };
     }
 }

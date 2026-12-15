@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Erase;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Inpaint;
@@ -18,6 +19,11 @@ use Psr\Http\Message\ResponseInterface;
 class Stabilityai extends Base
     implements Erase, Imagine, Inpaint, Isolate, Uncrop, Upscale
 {
+    use HasImageSize;
+
+    // Supported aspect ratios of the generated images
+    private const RATIOS = ['16:9', '1:1', '21:9', '2:3', '3:2', '4:5', '5:4', '9:16', '9:21'];
+
     public function __construct( array $config )
     {
         if( !isset( $config['api_key'] ) ) {
@@ -43,9 +49,10 @@ class Stabilityai extends Base
 
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
+        $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspect_ratio' => $ratio] );
         $allowed = $this->allowed( $options, ['aspect_ratio', 'negative_prompt', 'output_format', 'seed', 'strength', 'style_preset'] );
         $allowed = $this->sanitize( $allowed, [
-            'aspect_ratio' => ['16:9', '1:1', '21:9', '2:3', '3:2', '4:5', '5:4', '9:16', '9:21'],
+            'aspect_ratio' => self::RATIOS,
             'output_format' => ['png', 'jpeg', 'webp'],
         ] );
 

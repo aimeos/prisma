@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Inpaint;
 use Aimeos\Prisma\Contracts\Image\Isolate;
@@ -16,6 +17,11 @@ use Psr\Http\Message\ResponseInterface;
 
 class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectorize
 {
+    use HasImageSize;
+
+    // Supported aspect ratios of the generated images
+    private const RATIOS = ['16:9', '1:1', '21:9', '2:3', '3:2', '4:5', '5:4', '9:16', '9:21'];
+
     protected string $imagineUrl;
 
 
@@ -29,9 +35,10 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
         $model = $this->modelName( 'stability.sd3-5-large-v1:0' );
+        $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspect_ratio' => $ratio] );
         $allowed = $this->allowed( $options, ['aspect_ratio', 'negative_prompt', 'output_format', 'seed', 'strength'] );
         $allowed = $this->sanitize( $allowed, [
-            'aspect_ratio' => ['16:9', '1:1', '21:9', '2:3', '3:2', '4:5', '5:4', '9:16', '9:21'],
+            'aspect_ratio' => self::RATIOS,
             'output_format' => ['png', 'jpeg', 'webp'],
         ] );
 

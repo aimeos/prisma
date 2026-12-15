@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\BadRequestException;
@@ -15,6 +16,8 @@ use Psr\Http\Message\ResponseInterface;
 
 class Modelslab extends Base implements Imagine, Resume
 {
+    use HasImageSize;
+
     private const FETCH = '#/api/v\d+(/[\w-]+)*/fetch/\w[\w.-]*$#D';
 
     /** HTTP status codes of the request errors ModelsLab reports in responses with HTTP status 200 */
@@ -44,6 +47,7 @@ class Modelslab extends Base implements Imagine, Resume
 
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
+        $options = $this->resize( $options, null, fn( $size, $width, $height ) => ['width' => $width, 'height' => $height] );
         $request = [
             'key' => $this->apiKey,
             'model_id' => $this->modelName( 'flux' ),

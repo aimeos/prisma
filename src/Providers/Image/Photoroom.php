@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Background;
 use Aimeos\Prisma\Contracts\Image\Detext;
 use Aimeos\Prisma\Contracts\Image\Imagine;
@@ -17,6 +18,13 @@ use Aimeos\Prisma\Responses\FileResponse;
 
 class Photoroom extends Base implements Background, Detext, Imagine, Isolate, Relocate, Repaint, Upscale
 {
+    use HasImageSize;
+
+    // Supported sizes and their aspect ratios
+    private const SIZES = [
+        'SQUARE_HD' => '1:1', 'LANDSCAPE_16_9' => '16:9', 'LANDSCAPE_4_3' => '4:3', 'PORTRAIT_16_9' => '9:16', 'PORTRAIT_4_3' => '3:4'
+    ];
+
     public function __construct( array $config )
     {
         if( !isset( $config['api_key'] ) ) {
@@ -58,6 +66,7 @@ class Photoroom extends Base implements Background, Detext, Imagine, Isolate, Re
             throw new PrismaException( 'Photoroom imagine does not support reference images; use repaint instead' );
         }
 
+        $options = $this->resize( $options, self::SIZES, fn( $size ) => ['imageFromPrompt.size' => $size] );
         $allowed = $this->allowed( $options, ['imageFromPrompt.seed', 'imageFromPrompt.size'] );
 
         return $this->request( [

@@ -12,6 +12,36 @@ class AlibabaTest extends TestCase
     use MakesPrismaRequests;
 
 
+    public function testImagineSizeList() : void
+    {
+        $this->prisma( 'image', 'alibaba', ['api_key' => 'test'] )
+            ->response( '{"output": {"choices": [{"message": {"content": [{"image": "https://localhost/a.png"}]}}]}}' )
+            ->model( 'qwen-image-plus' )
+            ->ensure( 'imagine' )
+            ->imagine( 'a fox', [], ['size' => ['1536x1024', '1792x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            // 3:2 isn't supported, the native 16:9 size is used instead of 1792x1024
+            $this->assertEquals( '1664*928', $body['parameters']['size'] );
+        } );
+    }
+
+
+    public function testImagineSizeAny() : void
+    {
+        $this->prisma( 'image', 'alibaba', ['api_key' => 'test'] )
+            ->response( '{"output": {"choices": [{"message": {"content": [{"image": "https://localhost/a.png"}]}}]}}' )
+            ->ensure( 'imagine' )
+            ->imagine( 'a fox', [], ['size' => ['1536x1024', '1792x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( '1536*1024', $body['parameters']['size'] );
+        } );
+    }
+
+
     public function testImagine() : void
     {
         $file = $this->prisma( 'image', 'alibaba', ['api_key' => 'test'] )

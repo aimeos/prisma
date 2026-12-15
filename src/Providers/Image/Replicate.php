@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Resume;
@@ -16,6 +17,11 @@ use GuzzleHttp\Psr7\Uri;
 
 class Replicate extends Base implements Cancel, Imagine, Resume
 {
+    use HasImageSize;
+
+    // Aspect ratios supported by the default FLUX schnell model
+    private const RATIOS = ['1:1', '16:9', '21:9', '3:2', '2:3', '4:5', '5:4', '9:16', '9:21'];
+
     private const MAX_BYTES = 25 * 1024 * 1024;
     private const PREDICTION = '#/v\d+/predictions/\w[\w.-]*$#D';
 
@@ -50,6 +56,7 @@ class Replicate extends Base implements Cancel, Imagine, Resume
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
         $model = $this->modelName( 'black-forest-labs/flux-schnell' );
+        $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspect_ratio' => $ratio] );
         $input = ['prompt' => $prompt] + $this->allowed( $options, [
             'aspect_ratio', 'num_outputs', 'seed', 'output_format', 'output_quality',
             'width', 'height', 'negative_prompt', 'guidance', 'num_inference_steps'

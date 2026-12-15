@@ -1752,6 +1752,20 @@ public function imagine( string $prompt, array $images = [], array $options = []
 * @param **array&#60;string, mixed&#62;** `$options` Provider specific options
 * @return **FileResponse** Response file
 
+The `size` option works for all providers except fal and Clipdrop: pass `"WIDTHxHEIGHT"` or a list of
+sizes in the order of preference. Prisma uses the first size the provider supports: for providers with
+fixed sizes or aspect ratios, it picks the one with the same aspect ratio and the closest number of pixels.
+For providers accepting any size, the size must be within their limits. Prisma sends the size in the
+provider's own format, e.g. `1664*928` for Alibaba, `aspect_ratio` for Stability AI or `width` and `height`
+for Black Forest Labs. If no size matches, the option is dropped and the provider uses its default size.
+Native values like `"auto"` are passed unchanged:
+
+```php
+Prisma::image()
+    ->using( 'gemini', ['api_key' => 'xxx'] )
+    ->imagine( 'A watercolor lighthouse at dusk', [], ['size' => ['1536x1024', '1792x1024']] );
+```
+
 **Supported options:**
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/firefly_image_v5_generate_async_v4) ([Image3/4](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/generateImagesV3Async))

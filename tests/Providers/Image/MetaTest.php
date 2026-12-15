@@ -65,6 +65,20 @@ class MetaTest extends TestCase
     }
 
 
+    public function testImagineSizeList() : void
+    {
+        $this->prisma( 'image', 'meta', ['api_key' => 'test'] )
+            ->response( json_encode( ['created' => 1784584435, 'data' => [['b64_json' => 'iVBORw0KGgo=']]] ) )
+            ->ensure( 'imagine' )
+            ->imagine( 'a fox', [], ['size' => ['1536x1024', '1024x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( '1536x1024', $body['size'] );
+        } );
+    }
+
+
     public function testImagineError() : void
     {
         $this->expectException( PrismaException::class );

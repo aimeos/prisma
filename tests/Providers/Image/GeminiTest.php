@@ -58,6 +58,21 @@ class GeminiTest extends TestCase
     }
 
 
+    public function testImagineSize() : void
+    {
+        $this->prisma( 'image', 'gemini', ['api_key' => 'test'] )
+            ->response( json_encode( ['candidates' => [['content' => ['parts' => [['inlineData' => [
+                'mimeType' => 'image/png', 'data' => base64_encode( 'PNG' )
+            ]]]]]]] ) )
+            ->imagine( 'prompt', [], ['size' => ['1792x1024', '1024x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            $this->assertSame( ['aspectRatio' => '16:9'], $body['generationConfig']['imageConfig'] );
+        } );
+    }
+
+
     public function testImagine() : void
     {
         $file = $this->prisma( 'image', 'gemini', ['api_key' => 'test'] )

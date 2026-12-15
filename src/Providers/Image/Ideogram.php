@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Background;
 use Aimeos\Prisma\Contracts\Image\Describe;
 use Aimeos\Prisma\Contracts\Image\Detext;
@@ -26,6 +27,8 @@ class Ideogram
     extends Base
     implements Background, Describe, Detext, Erase, Imagine, Inpaint, Isolate, Repaint, Resume, Upscale
 {
+    use HasImageSize;
+
     public function __construct( array $config )
     {
         if( !isset( $config['api_key'] ) ) {
@@ -127,6 +130,7 @@ class Ideogram
                 throw new BadRequestException( 'Transparent generation does not support reference images; generate the image first, then call isolate()' );
             }
 
+            $options = $this->resize( $options, $this->options()['aspect_ratio'], fn( $ratio ) => ['aspect_ratio' => $ratio] );
             $allowed = $this->transparentOptions( $options, [
                 'aspect_ratio', 'enable_copyright_detection', 'output_resolution', 'rendering_speed'
             ] );
@@ -150,6 +154,7 @@ class Ideogram
 
         if( empty( $images ) && empty( $v3options ) )
         {
+            $options = $this->resize( $options, null, fn( $size ) => ['resolution' => $size] );
             $allowed = $this->allowed( $options, [
                 'enable_copyright_detection', 'rendering_speed', 'resolution'
             ] );
@@ -166,6 +171,7 @@ class Ideogram
             throw new BadRequestException( 'Async generation does not support reference images or V3 options' );
         }
 
+        $options = $this->resize( $options, $this->options()['resolution'], fn( $size ) => ['resolution' => $size] );
         $allowed = $this->allowed( $options, [
             'aspect_ratio', 'character_reference_images', 'character_reference_images_mask', 'color_palette',
             'magic_prompt', 'negative_prompt', 'rendering_speed', 'resolution', 'seed', 'style_codes',

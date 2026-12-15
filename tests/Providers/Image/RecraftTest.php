@@ -20,6 +20,61 @@ class RecraftTest extends TestCase
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 
 
+    public function testImagineSizeRatio() : void
+    {
+        $this->prisma( 'image', 'recraft', ['api_key' => 'test'] )
+            ->response( ['data' => [['b64_json' => self::PNG]]] )
+            ->imagine( 'A fox', [], ['size' => ['1792x1024', '1024x1024']] );
+
+        $this->assertPrismaRequest( function( $request ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            $this->assertSame( '1344x768', $body['size'] );
+        } );
+    }
+
+
+    public function testImagineSizePro() : void
+    {
+        $this->prisma( 'image', 'recraft', ['api_key' => 'test'] )
+            ->response( ['data' => [['b64_json' => self::PNG]]] )
+            ->model( 'recraftv4_pro' )
+            ->imagine( 'A fox', [], ['size' => '1792x1024'] );
+
+        $this->assertPrismaRequest( function( $request ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            $this->assertSame( '2688x1536', $body['size'] );
+        } );
+    }
+
+
+    public function testImagineSizeV3() : void
+    {
+        $this->prisma( 'image', 'recraft', ['api_key' => 'test'] )
+            ->response( ['data' => [['b64_json' => self::PNG]]] )
+            ->model( 'recraftv3' )
+            ->imagine( 'A fox', [], ['size' => '1792x1024'] );
+
+        $this->assertPrismaRequest( function( $request ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            $this->assertSame( '1820x1024', $body['size'] );
+        } );
+    }
+
+
+    public function testImagineSizeRatioFallback() : void
+    {
+        $this->prisma( 'image', 'recraft', ['api_key' => 'test'] )
+            ->response( ['data' => [['b64_json' => self::PNG]]] )
+            ->imagine( 'A fox', [], ['size' => '1200x2000'] );
+
+        $this->assertPrismaRequest( function( $request ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            // no native size, so the aspect ratio is used
+            $this->assertSame( '6:10', $body['size'] );
+        } );
+    }
+
+
     public function testImagine() : void
     {
         $response = $this->prisma( 'image', 'recraft', ['api_key' => 'test'] )
