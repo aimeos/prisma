@@ -133,7 +133,7 @@ class VertexaiTest extends TestCase
             $config['region'] = $_ENV['GOOGLE_REGION'];
         }
 
-        return Prisma::text()->using( 'vertexai', $config )->model( $_ENV['VERTEXAI_MODEL'] ?? 'gemini-2.5-flash' );
+        return Prisma::text()->using( 'vertexai', $config )->model( $_ENV['VERTEXAI_MODEL'] ?? null );
     }
 
 
