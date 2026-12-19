@@ -211,7 +211,7 @@ Chat Completions (use `ollama`):
 | **Groq**              | -          |        | yes      | -      | -     | -       | -       | -       | -         | -        | -       |        | -      | -       | -         |
 | **Hydracept**         | -          | yes    | -        | -      | -     | yes     | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
 | **Ideogram**          | yes        | -      | yes      | yes    | yes   | yes     | yes     | yes     | -         | -        | yes     | yes    | -      | yes     | -         |
-| **ImagineArt**        | -          |            | -        | -      | -     | yes     | -       | -        | -         | -        | -       | yes    | -      | -       | -         |
+| **ImagineArt**        | -          |        | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
 | **Meta**              | -          |        | -        | -      | -     | beta    | -       | -       | -         | -        | beta    |        | -      | -       | -         |
 | **Mistral**           | -          |        | -        | -      | -     | -       | -       | -       | yes       | -        | -       |        | -      | -       | -         |
 | **ModelsLab**         | -          | -      | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
@@ -269,7 +269,7 @@ must accept the mapped token budget or effort level; see [withThinkingBudget](#w
 | **Google Omni**       |        | -        | -      | beta    | beta    |        | -      | -       |
 | **Google Veo**        | -      | -        | -      | beta    | -       | beta   | -      | -       |
 | **Hydracept**         | yes    | -        | -      | yes     | -       | yes    | -      | -       |
-| **ImagineArt**        | -      | -        | -      | yes     | -       | yes    | -      | -       |
+| **ImagineArt**        | -      | -        | -      | beta    | -       | beta   | -      | -       |
 | **Kling**             | -      | -        | -      | beta    | beta    | beta   | -      | -       |
 | **Luma**              | -      | -        | -      | beta    | beta    | beta   | beta   | -       |
 | **Meta**              |        | beta     | -      | -       | -       |        | -      | -       |
@@ -2797,7 +2797,7 @@ and the response contains its `s3://` URL, see [resume()](#resume-2) for copying
 
 *Note: fal uses the Kling O3 text, image or reference to video endpoint depending on the media passed and `model()` replaces all three. Prisma maps `duration` (as string), `aspectRatio` and `audio`, all other options are passed to the endpoint unchanged. Use the native format of other models, e.g. `['duration' => '8s']` for `fal-ai/veo3.1`.*
 
-ImagineArt uses `seedance-2.5` for prompts, `seedance-2.5-frames` with a start frame and `seedance-2.5-references` with reference media. Other catalog models can be selected with `model()`, e.g. `kling-4.5`, and must then support the media passed. Prisma maps `duration`, `aspectRatio`, `resolution` and `audio` and passes the native catalog fields through, so only send the fields the selected model accepts. Input media must be public HTTPS URLs.
+ImagineArt uses `seedance-2.5` for prompts, `seedance-2.5-frames` with a start frame and `seedance-2.5-references` with reference media. Other catalog models can be selected with `model()`, e.g. `kling-4.5`, and must then support the media passed. Prisma maps `aspectRatio` and `audio` and passes `duration`, `resolution` and the native catalog fields through as given, so only send the fields and types the selected model accepts, e.g. the duration as string (`'5'`) for models like `kling-4.0`. Input media must be public HTTPS URLs.
 
 *Note: Hydracept videos are limited to 8 seconds and reference images are only used if the selected execution target supports them.*
 
