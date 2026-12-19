@@ -167,7 +167,7 @@ class ResumeTest extends TestCase
         $this->assertSame( 'api/v1/transcription/jobs/1', $response->jobId() );
         $this->assertSame( 'COMPLETED', $response->meta()['status'] );
         $this->assertSame( 1, $response->meta()['speaker_count'] );
-        $this->assertSame( 'https://api.audiopod.ai/api/v1/transcription/transcript/1', (string) $this->requests()[1]->getUri() );
+        $this->assertSame( 'https://api.audiopod.ai/api/v1/transcription/jobs/1/transcript', (string) $this->requests()[1]->getUri() );
     }
 
 
