@@ -6,25 +6,16 @@ use Aimeos\Prisma\Concerns\GeneratesVideo;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
 use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
-use Psr\Http\Message\ResponseInterface;
 
 
 class Minimax extends Base implements Imagine, Resume
 {
     use GeneratesVideo;
-
-    /** Error codes of MiniMax responses with HTTP status 200 mapped to the HTTP status of their exception */
-    private const ERRORS = [
-        1001 => 504, // request timeout
-        1002 => 429, 1039 => 429, 1041 => 429, 2045 => 429, 2056 => 429, // rate, token, connection and usage limits
-        1004 => 401, 2049 => 401, // invalid API key
-        1008 => 402, // insufficient balance
-        1026 => 400, 1027 => 400, 1042 => 400, 2013 => 400, // sensitive content, invalid characters and parameters
-    ];
 
 
     public function __construct( array $config )
@@ -40,7 +31,7 @@ class Minimax extends Base implements Imagine, Resume
 
     public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse
     {
-        $response = $this->client()->post( 'v1/video_generation', [
+        $response = $this->client()->post( 'v2/video_generation', [
             'json' => $this->request( $prompt, $media, $options ),
         ] );
         $this->validate( $response );
@@ -49,10 +40,8 @@ class Minimax extends Base implements Imagine, Resume
         $data = $this->fromJson( $response );
         $id = $data['task_id'] ?? null;
 
-        $this->status( $data, $response );
-
         if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed();
+            $this->videoFailed( $this->errorMessage( $data ) );
         }
 
         return $this->resume( $id );
@@ -68,6 +57,70 @@ class Minimax extends Base implements Imagine, Resume
 
 
     /**
+     * Builds the MiniMax prompt and media content list.
+     *
+     * @param string $prompt Video prompt
+     * @param array<string, mixed> $media Input media by semantic role
+     * @return array<int, array<string, mixed>> Content entries
+     */
+    protected function contents( string $prompt, array $media ) : array
+    {
+        $content = [['type' => 'text', 'text' => $prompt]];
+        $start = $media['start'] ?? null;
+
+        // first and last frames can't be combined with references
+        if( $start instanceof Image )
+        {
+            $content[] = $this->media( $start, 'first_frame' );
+
+            if( ( $media['end'] ?? null ) instanceof Image ) {
+                $content[] = $this->media( $media['end'], 'last_frame' );
+            }
+
+            return $content;
+        }
+
+        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+
+        foreach( $references as $reference )
+        {
+            if( $reference instanceof Image ) {
+                $content[] = $this->media( $reference, 'reference_image' );
+            } elseif( $reference instanceof Video ) {
+                $content[] = $this->media( $reference, 'reference_video' );
+            } elseif( $reference instanceof Audio ) {
+                $content[] = $this->media( $reference, 'reference_audio' );
+            }
+        }
+
+        return $content;
+    }
+
+
+    /**
+     * Builds a MiniMax content entry for a media file.
+     *
+     * @param Audio|Image|Video $file Media file
+     * @param string $role MiniMax media role
+     * @return array<string, mixed> Content entry
+     */
+    protected function media( Audio|Image|Video $file, string $role ) : array
+    {
+        $type = match( true ) {
+            $file instanceof Image => 'image_url',
+            $file instanceof Video => 'video_url',
+            default => 'audio_url',
+        };
+
+        return [
+            'type' => $type,
+            $type => ['url' => $file->uri()],
+            'role' => $role,
+        ];
+    }
+
+
+    /**
      * Returns a closure that polls a MiniMax generation task.
      *
      * @param string $id Task identifier
@@ -76,34 +129,34 @@ class Minimax extends Base implements Imagine, Resume
     protected function poll( string $id ) : \Closure
     {
         return function( FileResponse $result ) use ( $id ) : bool {
-            $response = $this->client()->get( 'v1/query/video_generation?task_id=' . rawurlencode( $id ) );
+            $response = $this->client()->get( 'v2/query/video_generation/' . rawurlencode( $id ) );
             $this->validate( $response );
 
             /** @var array<string, mixed> $data */
             $data = $this->fromJson( $response );
-            $result->withMeta( $data );
-            $status = $data['status'] ?? null;
-            $code = is_numeric( $data['base_resp']['status_code'] ?? null ) ? (int) $data['base_resp']['status_code'] : 0;
+            /** @var array<string, mixed> $task */
+            $task = is_array( $data['task'] ?? null ) ? $data['task'] : [];
+            $status = $task['status'] ?? null;
 
-            // the task query reports sensitive input (1026) or output (1027) as error of the task itself
-            if( $status === 'Fail' || in_array( $code, [1026, 1027], true ) ) {
-                // the status message of code 0 is "success" of the query, not the reason of the failure
-                $this->videoFailed( $code !== 0 ? $data['base_resp']['status_msg'] ?? null : null );
+            $result->withMeta( $task );
+
+            if( in_array( $status, ['failed', 'cancelled'], true ) ) {
+                $this->videoFailed( $this->errorMessage( $task ) ?: $status );
             }
 
-            $this->status( $data, $response );
-
-            if( $status !== 'Success' ) {
+            if( $status !== 'succeeded' ) {
                 return false;
             }
 
-            $fileId = $data['file_id'] ?? null;
+            /** @var array<string, mixed> $output */
+            $output = is_array( $task['content'] ?? null ) ? $task['content'] : [];
+            $url = $output['url'] ?? null;
 
-            if( !is_string( $fileId ) && !is_int( $fileId ) ) {
+            if( !is_string( $url ) || $url === '' ) {
                 $this->videoFailed();
             }
 
-            $result->addUrl( $this->url( $fileId ), Video::class, 'video/mp4' );
+            $result->addUrl( $url, Video::class, 'video/mp4' );
             return true;
         };
     }
@@ -119,35 +172,16 @@ class Minimax extends Base implements Imagine, Resume
      */
     protected function request( string $prompt, array $media, array $options ) : array
     {
-        $start = $media['start'] ?? null;
-        $end = $media['end'] ?? null;
-        $subjects = $this->subjects( $media );
-
-        $default = !empty( $subjects ) ? 'S2V-01'
-            : ( $start instanceof Image && $end instanceof Image ? 'MiniMax-Hailuo-02' : 'MiniMax-Hailuo-2.3' );
         $request = [
-            'model' => $this->modelName( $default ),
-            'prompt' => $prompt,
+            'model' => $this->modelName( 'MiniMax-H3' ),
+            'content' => $this->contents( $prompt, $media ),
+            'resolution' => $options['resolution'] ?? '768P',
+            'duration' => $options['duration'] ?? 6,
         ];
-
-        if( $start instanceof Image ) {
-            $request['first_frame_image'] = $start->uri();
-
-            if( $end instanceof Image ) {
-                $request['last_frame_image'] = $end->uri();
-            }
-        } elseif( !empty( $subjects ) ) {
-            $request['subject_reference'] = [[
-                'type' => 'character',
-                'image' => $subjects,
-            ]];
-        }
-
         $map = [
-            'duration' => 'duration',
-            'resolution' => 'resolution',
-            'seed' => 'seed',
-            'prompt_optimizer' => 'prompt_optimizer',
+            'aspectRatio' => 'ratio',
+            'audio' => 'generate_audio',
+            'extra' => 'extra',
         ];
 
         foreach( $map as $source => $target ) {
@@ -156,84 +190,11 @@ class Minimax extends Base implements Imagine, Resume
             }
         }
 
+        // text to video requires an explicit aspect ratio
+        if( !isset( $request['ratio'] ) && count( $request['content'] ) === 1 ) {
+            $request['ratio'] = '16:9';
+        }
+
         return $request;
-    }
-
-
-    /**
-     * Throws the typed exception for errors MiniMax reports in responses with HTTP status 200.
-     *
-     * The errors are temporary or caused by the request, so they aren't reported as failed jobs.
-     *
-     * @param array<string, mixed> $data Response data with the "base_resp" status
-     * @param ResponseInterface $response HTTP response for the Retry-After header of rate limit errors
-     * @throws PrismaException If the status code isn't zero
-     */
-    protected function status( array $data, ResponseInterface $response ) : void
-    {
-        $base = is_array( $data['base_resp'] ?? null ) ? $data['base_resp'] : [];
-        $code = is_numeric( $base['status_code'] ?? null ) ? (int) $base['status_code'] : 0;
-
-        if( $code === 0 ) {
-            return;
-        }
-
-        $msg = is_string( $base['status_msg'] ?? null ) && $base['status_msg'] !== ''
-            ? $base['status_msg']
-            : 'MiniMax error ' . $code;
-
-        $this->throw( self::ERRORS[$code] ?? 500, $msg, $response );
-    }
-
-
-    /**
-     * Returns supported MiniMax subject reference URLs.
-     *
-     * @param array<string, mixed> $media Input media by semantic role
-     * @return array<int, string> Subject image URLs
-     */
-    protected function subjects( array $media ) : array
-    {
-        if( ( $media['start'] ?? null ) instanceof Image ) {
-            return [];
-        }
-
-        $subjects = [];
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-
-        foreach( $references as $reference ) {
-            if( $reference instanceof Image ) {
-                $subjects[] = $reference->uri();
-            }
-        }
-
-        return $subjects;
-    }
-
-
-    /**
-     * Retrieves the download URL of a completed MiniMax video file.
-     *
-     * @param string|int $id File identifier
-     * @return string Download URL of the generated video
-     */
-    protected function url( string|int $id ) : string
-    {
-        $response = $this->client()->get( 'v1/files/retrieve?file_id=' . rawurlencode( (string) $id ) );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
-        $this->status( $data, $response );
-
-        /** @var array<string, mixed> $file */
-        $file = is_array( $data['file'] ?? null ) ? $data['file'] : [];
-        $url = $file['download_url'] ?? null;
-
-        if( !is_string( $url ) || $url === '' ) {
-            $this->videoFailed();
-        }
-
-        return $url;
     }
 }
