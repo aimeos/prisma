@@ -26,16 +26,13 @@ class AzureTest extends TestCase
         $schema = Schema::for( 'person', ['name' => Schema::string()] );
 
         $response = $this->prisma( 'text', 'azure', ['api_key' => 'test', 'url' => 'https://myres.openai.azure.com'] )
-            ->response( [
-                'choices' => [['finish_reason' => 'stop', 'message' => ['content' => '{"name":"Jane"}']]],
-                'usage' => ['total_tokens' => 5],
-            ] )
+            ->response( ['output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => '{"name":"Jane"}']]]], 'status' => 'completed', 'usage' => ['total_tokens' => 5]] )
             ->ensure( 'structure' )
             ->structure( 'Extract', $schema );
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'json_schema', $body['response_format']['type'] );
+            $this->assertEquals( 'json_schema', $body['text']['format']['type'] );
         } );
 
         $this->assertEquals( ['name' => 'Jane'], $response->structured() );
@@ -45,19 +42,24 @@ class AzureTest extends TestCase
     public function testWrite() : void
     {
         $response = $this->prisma( 'text', 'azure', ['api_key' => 'test', 'url' => 'https://myres.openai.azure.com'] )
-            ->response( ['choices' => [['message' => ['content' => 'Hello']]], 'usage' => ['total_tokens' => 5]] )
+            ->response( ['output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => 'Hello']]]], 'status' => 'completed', 'usage' => ['total_tokens' => 5]] )
             ->ensure( 'write' )
+            ->withThinkingBudget( 2048 )
+            ->withMaxTokens( 500 )
             ->write( 'Say hi' );
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals(
-                'https://myres.openai.azure.com/openai/v1/chat/completions',
+                'https://myres.openai.azure.com/openai/v1/responses',
                 (string) $request->getUri()
             );
             $this->assertEquals( 'test', $request->getHeaderLine( 'api-key' ) );
 
             $body = json_decode( $request->getBody()->getContents(), true );
             $this->assertEquals( 'gpt-6.1-sol', $body['model'] );
+            $this->assertEquals( ['effort' => 'medium'], $body['reasoning'] );
+            $this->assertEquals( 500, $body['max_output_tokens'] );
+            $this->assertArrayNotHasKey( 'max_tokens', $body );
         } );
 
         $this->assertEquals( 'Hello', $response->text() );
@@ -67,14 +69,14 @@ class AzureTest extends TestCase
     public function testWriteWithUrlAndDeployment() : void
     {
         $this->prisma( 'text', 'azure', ['api_key' => 'test', 'url' => 'https://custom.example.com/'] )
-            ->response( ['choices' => [['message' => ['content' => 'ok']]]] )
+            ->response( ['output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => 'ok']]]], 'status' => 'completed', 'usage' => ['total_tokens' => 5]] )
             ->model( 'my-deployment' )
             ->ensure( 'write' )
             ->write( 'hi' );
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals(
-                'https://custom.example.com/openai/v1/chat/completions',
+                'https://custom.example.com/openai/v1/responses',
                 (string) $request->getUri()
             );
 

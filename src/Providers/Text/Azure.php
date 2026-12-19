@@ -32,11 +32,10 @@ class Azure extends Base implements Stream, Structure, Translate, Vectorize, Wri
 
     public function stream( string $prompt, array $files = [], array $options = [] ) : TextResponse
     {
-        $options = $this->allowed( $options, ['temperature', 'top_p', 'frequency_penalty', 'presence_penalty'] );
-        $model = (string) $this->modelName( 'gpt-6.1-sol' );
-        $messages = $this->messages( $this->content( $prompt, $files ) );
+        $options = $this->allowed( $options, ['temperature', 'top_p', 'store', 'reasoning'] );
+        $input = $this->responsesInput( $prompt, $files );
 
-        return $this->streamCompletions( 'openai/v1/chat/completions', $model, $messages, $options );
+        return $this->streamResponses( 'openai/v1/responses', 'gpt-6.1-sol', $input, $options );
     }
 
 
@@ -44,11 +43,10 @@ class Azure extends Base implements Stream, Structure, Translate, Vectorize, Wri
     public function structure( string $prompt, Schema $schema, array $files = [], array $options = [] ) : TextResponse
     {
         $mode = $options['mode'] ?? null;
-        $options = $this->allowed( $options, ['temperature', 'top_p', 'frequency_penalty', 'presence_penalty'] );
-        $model = (string) $this->modelName( 'gpt-6.1-sol' );
+        $options = $this->allowed( $options, ['temperature', 'top_p', 'store', 'reasoning'] );
 
-        return $this->structuredCompletions(
-            'openai/v1/chat/completions', $model,
+        return $this->structuredResponses(
+            'openai/v1/responses', 'gpt-6.1-sol',
             $prompt, $files, $schema, $options, $mode
         );
     }
@@ -91,12 +89,11 @@ class Azure extends Base implements Stream, Structure, Translate, Vectorize, Wri
 
     public function write( string $prompt, array $files = [], array $options = [] ) : TextResponse
     {
-        $options = $this->allowed( $options, ['temperature', 'top_p', 'frequency_penalty', 'presence_penalty'] );
-        $model = (string) $this->modelName( 'gpt-6.1-sol' );
+        $options = $this->allowed( $options, ['temperature', 'top_p', 'store', 'reasoning'] );
 
-        return $this->completions(
-            'openai/v1/chat/completions', $model,
-            $this->messages( $this->content( $prompt, $files ) ),
+        return $this->responses(
+            'openai/v1/responses', 'gpt-6.1-sol',
+            $this->responsesInput( $prompt, $files ),
             $options
         );
     }
