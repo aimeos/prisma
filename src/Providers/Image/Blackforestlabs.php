@@ -39,9 +39,10 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
 
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
-        $model = (string) $this->modelName( 'flux-2-pro' );
+        $model = (string) $this->modelName( 'flux-3.1-image' );
         $options = $this->sizeOptions( $model, $options );
         $names = match( $model ) {
+            'flux-3.1-image' => ['aspect_ratio', 'bounding_boxes', 'grounding', 'height', 'mode', 'output_format', 'resolution', 'safety_tolerance', 'user', 'webhook_url', 'webhook_secret', 'width'],
             'flux-2-pro', 'flux-2-pro-preview' => ['seed', 'width', 'height', 'safety_tolerance', 'output_format', 'webhook_url', 'webhook_secret'],
             'flux-2-flex' => ['prompt_upsampling', 'input_image_blob_path', 'seed', 'width', 'height', 'guidance', 'steps', 'safety_tolerance', 'output_format', 'webhook_url', 'webhook_secret'],
             'flux-kontext-pro', 'flux-kontext-max' => ['seed', 'aspect_ratio', 'output_format', 'webhook_url', 'webhook_secret', 'prompt_upsampling', 'safety_tolerance'],
@@ -52,22 +53,8 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
         };
 
         $allowed = $this->allowed( $options, $names ) + ['output_format' => 'png'];
-        $files = [];
 
-        if( $file = array_shift( $images ) )
-        {
-            if( str_starts_with( $model, 'flux-pro' ) || str_starts_with( $model, 'flux-dev' ) ){
-                $files['input_prompt'] = $file->base64();
-            } else {
-                $files['input_image'] = $file->base64();
-
-                foreach( $images as $index => $file ) {
-                    $files['input_image_' . ( $index + 2 )] = $file->base64();
-                }
-            }
-        }
-
-        $request = ['prompt' => $prompt] + $allowed + $files;
+        $request = ['prompt' => $prompt] + $allowed + $this->inputs( $model, $images );
         $response = $this->client()->post( 'v1/' . $model, ['json' => $request] );
 
         return $this->toFileResponse( $response, $this->formatMime( $allowed['output_format'] ) );
@@ -135,6 +122,37 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
         $response = $this->client()->post( 'v1/' . $model, ['json' => $request] );
 
         return $this->toFileResponse( $response, $this->formatMime( $allowed['output_format'] ) );
+    }
+
+
+    /**
+     * Returns the input images in the request format of the model.
+     *
+     * @param string $model Model name
+     * @param array<int, Image> $images Input images
+     * @return array<string, mixed> Request parameters with the base64 encoded images
+     */
+    protected function inputs( string $model, array $images ) : array
+    {
+        if( !( $file = array_shift( $images ) ) ) {
+            return [];
+        }
+
+        if( $model === 'flux-3.1-image' ) {
+            return ['images' => array_map( fn( Image $image ) => $image->base64(), array_merge( [$file], $images ) )];
+        }
+
+        if( str_starts_with( $model, 'flux-pro' ) || str_starts_with( $model, 'flux-dev' ) ) {
+            return ['input_prompt' => $file->base64()];
+        }
+
+        $files = ['input_image' => $file->base64()];
+
+        foreach( $images as $index => $image ) {
+            $files['input_image_' . ( $index + 2 )] = $image->base64();
+        }
+
+        return $files;
     }
 
 
@@ -228,6 +246,10 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
         $dimensions = fn( $size, $width, $height ) => ['width' => $width, 'height' => $height];
 
         return match( $model ) {
+            'flux-3.1-image' => $this->resize( $options,
+                fn( $width, $height ) => $width * $height >= 250000 && $width * $height <= 16822272 && max( $width, $height ) <= 8 * min( $width, $height ),
+                $dimensions
+            ),
             'flux-kontext-pro', 'flux-kontext-max', 'flux-pro-1.1-ultra' => $this->resize( $options,
                 fn( $width, $height ) => $width * 9 <= $height * 21 && $height * 9 <= $width * 21,
                 fn( $size, $width, $height ) => ['aspect_ratio' => $this->ratio( $width, $height )]

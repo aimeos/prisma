@@ -1802,7 +1802,7 @@ Prisma::image()
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/firefly_image_v5_generate_async_v4) ([Image3/4](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/generateImagesV3Async))
 * [Alibaba Qwen/Wan/Z-Image](https://www.alibabacloud.com/help/en/model-studio/qwen-image-api)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-diffusion-3-5-large.html)
-* [Black Forest Labs](https://docs.bfl.ai/api-reference/models/generate-or-edit-an-image-with-flux2-[pro])
+* [Black Forest Labs](https://docs.bfl.ai/api-reference/utility/generate-an-image-with-flux-3-1)
 * Clipdrop
 * [fal FLUX.2](https://fal.ai/models/fal-ai/flux-2/api) ([Editing](https://fal.ai/models/fal-ai/flux-2/edit/api), any fal endpoint via `model()`)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
@@ -2110,7 +2110,7 @@ public function repaint( Image $image, string $prompt, array $options = [] ) : F
 **Supported options:**
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/firefly_image_v5_generate_async_v4)
-* [Black Forest Labs](https://docs.bfl.ai/flux_2/flux2_image_editing)
+* [Black Forest Labs](https://docs.bfl.ai/api-reference/utility/generate-an-image-with-flux-3-1)
 * [fal](https://fal.ai/models/fal-ai/flux-pro/kontext/api) (any fal endpoint via `model()`)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
 * [Ideogram 4.6](https://developer.ideogram.ai/v2/api-reference/images/remix/ideogram-4-6) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/images/remix/ideogram-3))

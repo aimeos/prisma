@@ -32,12 +32,25 @@ class BlackforestlabsTest extends TestCase
                 "status": "Ready",
                 "sample": "https://localhost/test.png"
             }' )->ensure( 'imagine' )
-            ->imagine( 'prompt', [Image::fromBinary( 'PNG', 'image/png' )] );
+            ->imagine( 'prompt', [Image::fromBinary( 'PNG', 'image/png' ), Image::fromBinary( 'JPG', 'image/jpeg' )], [
+                'mode' => 'fast',
+                'grounding' => 'auto',
+                'resolution' => '2k',
+                'seed' => 1,
+            ] );
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals( 'POST', $request->getMethod() );
             $this->assertEquals( 'test', $request->getHeaderLine( 'x-key' ) );
-            $this->assertEquals( 'https://api.bfl.ai/v1/flux-2-pro', (string) $request->getUri() );
+            $this->assertEquals( 'https://api.bfl.ai/v1/flux-3.1-image', (string) $request->getUri() );
+            $this->assertSame( [
+                'prompt' => 'prompt',
+                'mode' => 'fast',
+                'grounding' => 'auto',
+                'resolution' => '2k',
+                'output_format' => 'png',
+                'images' => [base64_encode( 'PNG' ), base64_encode( 'JPG' )],
+            ], json_decode( (string) $request->getBody(), true ) );
         } );
 
         $this->assertFalse( $file->ready() );
@@ -89,6 +102,21 @@ class BlackforestlabsTest extends TestCase
             // 2048 exceeds the maximum of 1440 pixels
             $this->assertSame( 1440, $body['width'] );
             $this->assertSame( 800, $body['height'] );
+        } );
+    }
+
+
+    public function testImagineSizeMegapixels() : void
+    {
+        $this->prisma( 'image', 'blackforestlabs', ['api_key' => 'test'] )
+            ->response( ['id' => 'image_1', 'polling_url' => 'https://api.bfl.ai/v1/get_result?id=1'] )
+            ->imagine( 'prompt', [], ['size' => ['8192x8192', '4096x2304']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            // 8192x8192 exceeds the maximum of 16.82 megapixels
+            $this->assertSame( 4096, $body['width'] );
+            $this->assertSame( 2304, $body['height'] );
         } );
     }
 
