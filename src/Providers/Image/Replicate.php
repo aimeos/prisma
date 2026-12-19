@@ -19,8 +19,8 @@ class Replicate extends Base implements Cancel, Imagine, Resume
 {
     use HasImageSize;
 
-    // Aspect ratios supported by the default FLUX schnell model
-    private const RATIOS = ['1:1', '16:9', '21:9', '3:2', '2:3', '4:5', '5:4', '9:16', '9:21'];
+    // Aspect ratios supported by the default FLUX.2 klein model
+    private const RATIOS = ['1:1', '16:9', '9:16', '3:2', '2:3', '4:3', '3:4', '5:4', '4:5', '21:9', '9:21'];
 
     private const MAX_BYTES = 25 * 1024 * 1024;
     private const PREDICTION = '#/v\d+/predictions/\w[\w.-]*$#D';
@@ -55,11 +55,11 @@ class Replicate extends Base implements Cancel, Imagine, Resume
 
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
-        $model = $this->modelName( 'black-forest-labs/flux-schnell' );
+        $model = $this->modelName( 'black-forest-labs/flux-2-klein-4b' );
         $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspect_ratio' => $ratio] );
         $input = ['prompt' => $prompt] + $this->allowed( $options, [
-            'aspect_ratio', 'num_outputs', 'seed', 'output_format', 'output_quality',
-            'width', 'height', 'negative_prompt', 'guidance', 'num_inference_steps'
+            'aspect_ratio', 'num_outputs', 'seed', 'output_format', 'output_megapixels', 'output_quality',
+            'go_fast', 'width', 'height', 'negative_prompt', 'guidance', 'num_inference_steps'
         ] );
 
         // "Prefer: wait" makes Replicate hold the request open until the prediction
