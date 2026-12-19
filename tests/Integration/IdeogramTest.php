@@ -191,9 +191,8 @@ class IdeogramTest extends TestCase
             ->imagine( 'A watercolor sunflower on a transparent background', [], [
                 'async' => $async,
                 'transparent' => true,
-                'aspect_ratio' => '1x1',
-                'output_resolution' => '1K',
-                'rendering_speed' => 'TURBO',
+                'quality' => 'low',
+                'size' => '1:1',
             ] );
 
         if( $async ) {
@@ -219,6 +218,7 @@ class IdeogramTest extends TestCase
             ->using( 'ideogram', ['api_key' => $_ENV['IDEOGRAM_API_KEY']] )
             ->repaint( $image, 'Turn the cat into a watercolor illustration on a transparent background', [
                 'transparent' => true,
+                'quality' => 'low',
             ] );
 
         $binary = (string) $response->binary();

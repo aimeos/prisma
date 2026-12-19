@@ -124,7 +124,7 @@ class Ideogram
                 throw new BadRequestException( 'Transparent generation does not support reference images; generate the image first, then call isolate()' );
             }
 
-            return $this->generateTransparent( $prompt, $options, $async );
+            return $this->generate( $prompt, [], $this->transparentOptions( $options ), $async );
         }
 
         $v3options = $this->allowed( $options, [
@@ -134,7 +134,7 @@ class Ideogram
         $v3options = $this->sanitize( $v3options, $this->options() );
 
         if( empty( $images ) && empty( $v3options ) ) {
-            return $this->generate( $prompt, $options, $async );
+            return $this->generate( $prompt, [], $options, $async );
         }
 
         return $this->generateV3( $prompt, $images, $options, $async );
@@ -172,7 +172,7 @@ class Ideogram
         $this->rejectAsync( $options );
 
         if( ( $options['transparent'] ?? false ) === true ) {
-            return $this->edit( $image, $prompt, $options );
+            return $this->generate( $prompt, [$image], $this->transparentOptions( $options ), false );
         }
 
         $v3options = $this->allowed( $options, [
@@ -217,40 +217,6 @@ class Ideogram
 
 
     /**
-     * Edits the image with a transparent background using the edit endpoint.
-     *
-     * Ideogram API v2 has no transparent edit endpoint yet, so this still uses POST /v1/edit.
-     *
-     * @param Image $image Input image
-     * @param string $prompt Edit instruction
-     * @param array<string, mixed> $options Provider specific options
-     * @return FileResponse Edited images
-     */
-    protected function edit( Image $image, string $prompt, array $options ) : FileResponse
-    {
-        $allowed = $this->transparentOptions( $options, [
-            'aspect_ratio', 'magic_prompt', 'num_images', 'resolution', 'seed'
-        ] );
-        $allowed = $this->sanitize( $allowed, $this->options() );
-
-        if( isset( $allowed['aspect_ratio'], $allowed['resolution'] ) ) {
-            throw new BadRequestException( 'Transparent repaint cannot combine aspect_ratio and resolution' );
-        }
-
-        // API v1 expects upper case enum values
-        if( isset( $allowed['magic_prompt'] ) ) {
-            $allowed['magic_prompt'] = strtoupper( $allowed['magic_prompt'] );
-        }
-
-        // The edit endpoint expects the repeated field "images", not "image" or "images[0]".
-        $request = $this->multipart( ['prompt' => $prompt, 'transparent_background' => true] + $allowed, ['images' => $image] );
-        $response = $this->client()->post( 'v1/edit', ['multipart' => $request] );
-
-        return $this->toFileResponse( $response );
-    }
-
-
-    /**
      * Maps completed synchronous or asynchronous generation data to image files.
      *
      * @param array<string, mixed> $result Decoded generation result
@@ -284,14 +250,15 @@ class Ideogram
 
 
     /**
-     * Generates images with Ideogram 4.6.
+     * Generates or edits images with Ideogram 4.6.
      *
-     * @param string $prompt Prompt describing the image
+     * @param string $prompt Prompt describing the image or the edit instruction
+     * @param array<int, Image> $images Source images to edit, the first one is edited and the others are references
      * @param array<string, mixed> $options Provider specific options
      * @param bool $async TRUE to poll the generation
      * @return FileResponse Generated images
      */
-    protected function generate( string $prompt, array $options, bool $async ) : FileResponse
+    protected function generate( string $prompt, array $images, array $options, bool $async ) : FileResponse
     {
         $allowed = $this->allowed( $this->resize( $options ), [
             'background', 'enable_copyright_detection', 'magic_prompt', 'quality', 'seed', 'size'
@@ -302,40 +269,8 @@ class Ideogram
             'quality' => ['very_low', 'low', 'medium', 'high'],
         ] );
 
-        $request = $this->multipart( ['prompt' => $prompt] + $allowed + ( $async ? ['async' => true] : [] ) );
+        $request = $this->multipart( ['prompt' => $prompt] + $allowed + ( $async ? ['async' => true] : [] ), ['images' => $images] );
         $response = $this->client()->post( 'v2/image/generate/ideogram-4-6', ['multipart' => $request] );
-
-        return $async ? $this->toAsyncResponse( $response ) : $this->toFileResponse( $response );
-    }
-
-
-    /**
-     * Generates images with a transparent background with Ideogram 4.0.
-     *
-     * @param string $prompt Prompt describing the image
-     * @param array<string, mixed> $options Provider specific options
-     * @param bool $async TRUE to poll the generation
-     * @return FileResponse Generated images
-     */
-    protected function generateTransparent( string $prompt, array $options, bool $async ) : FileResponse
-    {
-        $ratios = [
-            'auto', '1x4', '1x3', '1x2', '9x16', '10x16', '2x3', '3x4', '4x5',
-            '1x1', '5x4', '4x3', '3x2', '16x10', '16x9', '2x1', '3x1', '4x1'
-        ];
-        $options = $this->resize( $options, $ratios, fn( $ratio ) => ['aspect_ratio' => $ratio] );
-        $allowed = $this->transparentOptions( $options, [
-            'aspect_ratio', 'enable_copyright_detection', 'magic_prompt', 'output_resolution', 'rendering_speed', 'seed'
-        ] );
-        $allowed = $this->sanitize( $allowed, [
-            'aspect_ratio' => $ratios,
-            'magic_prompt' => $this->options()['magic_prompt'],
-            'output_resolution' => ['1k', '2k', '4k', '8k'],
-            'rendering_speed' => $this->options()['rendering_speed'],
-        ] );
-
-        $request = ['prompt' => $prompt] + $allowed + ( $async ? ['async' => true] : [] );
-        $response = $this->client()->post( 'v2/image/generate/ideogram-4-transparent', ['json' => $request] );
 
         return $async ? $this->toAsyncResponse( $response ) : $this->toFileResponse( $response );
     }
@@ -626,23 +561,23 @@ class Ideogram
 
 
     /**
-     * Validates options for transparent endpoints.
+     * Validates the options for transparent images and requests a transparent background.
      *
      * @param array<string, mixed> $options Provider specific options
-     * @param array<string> $names Supported option names
      * @return array<string, mixed> Options to send to Ideogram
+     * @throws BadRequestException If unsupported options are passed
      */
-    protected function transparentOptions( array $options, array $names ) : array
+    protected function transparentOptions( array $options ) : array
     {
         unset( $options['transparent'], $options['async'] );
-        $allowed = $this->allowed( $options, $names );
+        $allowed = $this->allowed( $options, ['enable_copyright_detection', 'magic_prompt', 'quality', 'seed', 'size'] );
         $unsupported = array_diff_key( $options, $allowed );
 
         if( $unsupported ) {
             throw new BadRequestException( 'Unsupported options with transparent=true: ' . implode( ', ', array_keys( $unsupported ) ) );
         }
 
-        return array_filter( $allowed, fn( $value ) => $value !== null );
+        return ['background' => 'transparent'] + array_filter( $allowed, fn( $value ) => $value !== null );
     }
 
 
