@@ -2774,7 +2774,7 @@ forwards audio-only references; the selected model determines whether they are a
 
 | Provider          | start | end | references |
 | :---              | :---: | :---: | :---     |
-| Alibaba Wan       | image | image | image, video, audio; frame mode may use one driving audio |
+| Alibaba Wan 3.0   | image | image | image, video, audio; frames take precedence |
 | Bedrock Luma Ray  | image | image | -        |
 | BytePlus Seedance | image | image | image, video, audio; audio requires a visual reference |
 | fal Kling O3      | image | image | image, up to 7 |
@@ -2808,7 +2808,7 @@ see the [migration note](CUSTOM-PROVIDERS.md#async-operations).
 
 **Supported options:**
 
-* [Alibaba Wan](https://www.alibabacloud.com/help/en/model-studio/wan-video-generation-api-reference)
+* [Alibaba Wan 3.0](https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference)
 * [Bedrock Luma Ray](https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-luma.html)
 * [BytePlus Seedance](https://docs.byteplus.com/en/docs/ModelArk/1366799)
 * [fal Kling O3](https://fal.ai/models/fal-ai/kling-video/o3/pro/text-to-video/api) ([image](https://fal.ai/models/fal-ai/kling-video/o3/pro/image-to-video/api) and [reference](https://fal.ai/models/fal-ai/kling-video/o3/pro/reference-to-video/api) to video, any fal endpoint via `model()`)
@@ -2955,15 +2955,15 @@ $url = $video->first()?->url();
 
 Most extension jobs are asynchronous and use the same lazy polling behavior as
 `imagine()`. Providers ignore options they don't support. `duration` is supported
-by all three providers, but Alibaba interprets it as the total output duration
-while xAI interprets it as the duration of the new continuation. BytePlus also
+by all three providers, and xAI interprets it as the duration of the new continuation.
+Alibaba passes the source video as reference, so the prompt should describe the continuation. BytePlus also
 supports `direction` with `forward` (default) or `backward`. fal uses Veo 3.1 by default,
 which continues videos of up to 8 seconds by 7 seconds and doesn't map `duration`; all
 options are passed to the endpoint unchanged.
 
 **Supported options:**
 
-* [Alibaba Wan](https://www.alibabacloud.com/help/en/model-studio/image-to-video-general-api-reference)
+* [Alibaba Wan 3.0](https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference)
 * [BytePlus Seedance](https://docs.byteplus.com/en/docs/ModelArk/2291680)
 * [fal Veo 3.1](https://fal.ai/models/fal-ai/veo3.1/extend-video/api) (any fal endpoint via `model()`)
 * [xAI Grok Imagine](https://docs.x.ai/developers/model-capabilities/video/extension)
@@ -3006,7 +3006,7 @@ omitted silently. Calls using the third argument for options remain supported.
 
 | Provider          | references |
 | :---              | :---       |
-| Alibaba Wan       | image, up to 4 |
+| Alibaba Wan 3.0   | image, video, audio |
 | BytePlus Seedance | image, video, audio |
 | fal Kling O3      | image, up to 4 |
 | Google Omni       | image |
@@ -3024,7 +3024,7 @@ maps `audio` to `keep_audio` of Kling O3, which keeps the original sound by defa
 
 **Supported options:**
 
-* [Alibaba Wan](https://www.alibabacloud.com/help/en/model-studio/wan-video-editing-api-reference)
+* [Alibaba Wan 3.0](https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference)
 * [BytePlus Seedance](https://docs.byteplus.com/en/docs/ModelArk/2291680)
 * [fal Kling O3](https://fal.ai/models/fal-ai/kling-video/o3/pro/video-to-video/edit/api) (any fal endpoint via `model()`)
 * [Google Omni](https://ai.google.dev/gemini-api/docs/omni), using provider name `omni`
