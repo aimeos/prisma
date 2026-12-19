@@ -15,6 +15,9 @@ use Aimeos\Prisma\Responses\VectorResponse;
  */
 class Vertexai extends Gemini
 {
+    // Vertex AI doesn't support the "latest" aliases
+    protected const MODEL = 'gemini-3.8-flash';
+
     private string $projectid;
     private string $region;
 

@@ -40,7 +40,7 @@ class VertexaiTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals(
-                'https://us-central1-aiplatform.googleapis.com/v1/projects/proj/locations/us-central1/publishers/google/models/gemini-flash-latest:generateContent',
+                'https://us-central1-aiplatform.googleapis.com/v1/projects/proj/locations/us-central1/publishers/google/models/gemini-3.8-flash:generateContent',
                 (string) $request->getUri()
             );
             $this->assertEquals( 'Bearer tok', $request->getHeaderLine( 'authorization' ) );
