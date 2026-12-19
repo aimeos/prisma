@@ -29,7 +29,7 @@ class Mistral extends Base implements Describe, Transcribe
         $files = [];
         $request = [
             'language' => $lang,
-            'model' => $this->modelName( 'voxtral-mini-latest' ),
+            'model' => $this->modelName( 'voxtral-mini-transcribe-3-0' ),
         ] + $allowed + ['timestamp_granularities' => 'segment'];
 
         if( $audio->url() ) {

@@ -16,7 +16,7 @@ use Aimeos\Prisma\Responses\TextResponse;
 
 class Openai extends Base implements Describe, Imagine, Inpaint
 {
-    // Sizes supported by the models, gpt-image-2 supports any size
+    // Sizes supported by the models, gpt-image-2.6 supports any size
     private const SIZES = [
         'gpt-image-1' => ['1536x1024', '1024x1536', '1024x1024', 'auto'],
         'dall-e-3' => ['1792x1024', '1024x1792', '1024x1024', 'auto'],
@@ -45,7 +45,7 @@ class Openai extends Base implements Describe, Imagine, Inpaint
 
     public function inpaint( Image $image, Image $mask, string $prompt, array $options = [] ) : FileResponse
     {
-        $params = $this->params( $prompt, $options, 'gpt-image-2' );
+        $params = $this->params( $prompt, $options, 'gpt-image-2.6-sunburst' );
         $request = $this->payload( $params, ['image' => $image, 'mask' => $this->mask( $mask )] );
         $response = $this->client()->post( 'v1/images/edits', ['multipart' => $request] );
 
@@ -104,34 +104,33 @@ class Openai extends Base implements Describe, Imagine, Inpaint
      */
     protected function params( string $prompt, array $options, ?string $model = null ) : array
     {
-        $model = $this->modelName( $model ?? 'gpt-image-2' );
+        $model = $this->modelName( $model ?? 'gpt-image-2.6-sunburst' );
         $data = ['model' => $model, 'prompt' => $prompt];
 
         $names = match( $model ) {
-            'gpt-image-1', 'gpt-image-2' => ['background', 'moderation', 'output_compression', 'output_format'],
+            'gpt-image-1', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst' => ['background', 'moderation', 'output_compression', 'output_format'],
             'dall-e-3' => ['style'],
             default => [],
         };
 
-        $sizes = $model === 'gpt-image-2' ? null : self::SIZES[$model] ?? ['auto'];
+        $sizes = in_array( $model, ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst'] ) ? null : self::SIZES[$model] ?? ['auto'];
 
         $allowed = $this->allowed( $options, array_merge( $names, ['quality', 'size', 'user'] ) );
         $allowed = $this->sanitize( $this->resize( $allowed, $sizes ), [
             'background' => match( $model ) {
-                'gpt-image-1' => ['transparent', 'opaque', 'auto'],
-                'gpt-image-2' => ['opaque', 'auto'],
+                'gpt-image-1', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst' => ['transparent', 'opaque', 'auto'],
                 default => [],
             },
             'moderation' => match( $model ) {
-                'gpt-image-1', 'gpt-image-2' => ['low', 'auto'],
+                'gpt-image-1', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst' => ['low', 'auto'],
                 default => [],
             },
             'output_format' => match( $model ) {
-                'gpt-image-1', 'gpt-image-2' => ['png', 'jpeg', 'webp'],
+                'gpt-image-1', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst' => ['png', 'jpeg', 'webp'],
                 default => [],
             },
             'quality' => match( $model ) {
-                'gpt-image-1', 'gpt-image-2' => ['low', 'medium', 'high', 'auto'],
+                'gpt-image-1', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst' => ['low', 'medium', 'high', 'auto'],
                 'dall-e-3' => ['standard', 'hd'],
                 'dall-e-2' => ['standard'],
                 default => [],

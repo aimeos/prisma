@@ -64,19 +64,16 @@ class Openai extends Base implements Describe, Speak, Transcribe
 
     public function transcribe( Audio $audio, ?string $lang = null, array $options = [] ) : TextResponse
     {
-        $model = $this->modelName( 'whisper-1' );
-        $format = $model === 'whisper-1' ? 'verbose_json' : 'json';
-
         $allowed = $this->allowed( $options, [
             'chunking_strategy', 'include', 'known_speaker_names', 'known_speaker_references',
             'prompt', 'response_format', 'temperature', 'timestamp_granularities'
-        ] ) + ['response_format' => $format];
+        ] ) + ['response_format' => 'json'];
 
         if( $lang ) {
             $allowed['language'] = $lang;
         }
 
-        $request = $this->payload( ['model' => $model] + $allowed, ['file' => $audio] );
+        $request = $this->payload( ['model' => $this->modelName( 'gpt-transcribe' )] + $allowed, ['file' => $audio] );
         $response = $this->client()->post( 'v1/audio/transcriptions', ['multipart' => $request] );
 
         return $this->transcriptionResponse( $response, $allowed );

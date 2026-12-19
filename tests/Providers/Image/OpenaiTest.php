@@ -66,7 +66,7 @@ class OpenaiTest extends TestCase
             ] ) )
             ->ensure( 'imagine' )
             ->imagine( 'prompt', [], [
-                'background' => 'opaque',
+                'background' => 'transparent',
                 'moderation' => 'low',
                 'output_format' => 'webp',
                 'quality' => 'high',
@@ -79,8 +79,8 @@ class OpenaiTest extends TestCase
             $this->assertEquals( 'https://api.openai.com/v1/images/generations', (string) $request->getUri() );
 
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'gpt-image-2', $body['model'] );
-            $this->assertEquals( 'opaque', $body['background'] );
+            $this->assertEquals( 'gpt-image-2.6-sunburst', $body['model'] );
+            $this->assertEquals( 'transparent', $body['background'] );
             $this->assertEquals( 'low', $body['moderation'] );
             $this->assertEquals( 'webp', $body['output_format'] );
             $this->assertEquals( 'high', $body['quality'] );
@@ -165,7 +165,7 @@ class OpenaiTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals( 'https://api.openai.com/v1/images/edits', (string) $request->getUri() );
-            $this->assertStringContainsString( 'gpt-image-2', $request->getBody()->getContents() );
+            $this->assertStringContainsString( 'gpt-image-2.6-sunburst', $request->getBody()->getContents() );
         } );
 
         $this->assertEquals( $base64, $file->base64() );

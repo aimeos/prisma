@@ -46,7 +46,7 @@ class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, 
         }
 
         $request = [
-            'model' => $this->modelName( 'openai/gpt-image-2' ),
+            'model' => $this->modelName( 'openai/gpt-image-2.6-sunburst' ),
             'prompt' => $prompt,
         ] + $allowed;
         $response = $this->client()->post( 'api/v1/images', ['json' => $request] );

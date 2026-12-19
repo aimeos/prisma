@@ -40,7 +40,7 @@ class MistralTest extends TestCase
     {
         $response = $this->prisma( 'audio', 'mistral', ['api_key' => 'test'] )
             ->response( '{
-                "model": "voxtral-mini-2507",
+                "model": "voxtral-mini-transcribe-3-0",
                 "text": "A test file",
                 "language": "en",
                 "segments": [],

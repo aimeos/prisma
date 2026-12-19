@@ -1535,6 +1535,8 @@ public function transcribe( Audio $audio, ?string $lang = null, array $options =
 
 *Note: Meta audio transcriptions only support mono 16-bit PCM WAV files at 16 or 24 kHz up to 10 minutes; `$lang` is mapped to the language name used by `languageBias`.*
 
+*Note: OpenAI transcriptions use `gpt-transcribe`, which returns no timestamped segments in `structured()`. Use Groq or Openrouter (Whisper segments), Deepgram (sentences) or ElevenLabs (words) if you need timestamps.*
+
 *Note: Z.AI audio transcriptions currently support only mono (single-channel) input files.*
 
 Azure uses the regional endpoint `https://{region}.api.cognitive.microsoft.com` of the
@@ -1812,7 +1814,7 @@ Prisma::image()
 * [OpenAI Dall-e-2](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-2#customize-image-output)
 * [OpenAI Dall-e-3](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-3#customize-image-output)
 * [OpenAI GPT image 1](https://platform.openai.com/docs/guides/image-generation?image-generation-model=gpt-image-1#customize-image-output)
-* OpenAI GPT image 2 (default)
+* OpenAI GPT image 2.6 (default)
 * Openrouter
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/create-any-image)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#generate-image)
@@ -1956,7 +1958,7 @@ to edit.
 * [OpenAI Dall-e-2](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-2#customize-image-output)
 * [OpenAI Dall-e-3](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-3#customize-image-output)
 * [OpenAI GPT image 1](https://platform.openai.com/docs/guides/image-generation?image-generation-model=gpt-image-1#customize-image-output)
-* OpenAI GPT image 2 (default)
+* OpenAI GPT image 2.6 (default)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#image-inpainting)
 
 **Example:**
