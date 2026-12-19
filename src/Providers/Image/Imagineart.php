@@ -21,6 +21,7 @@ use Aimeos\Prisma\Responses\FileResponse;
  */
 class Imagineart extends Base implements Imagine
 {
+    protected const TYPE = 'image';
     protected const OUTPUT = 'images';
     protected const FILE = Image::class;
     protected const RETRY = 3;
@@ -40,6 +41,6 @@ class Imagineart extends Base implements Imagine
 
         $model = $this->modelName( empty( $images ) ? 'imagineart-2.0' : 'imagineart-2.0-edit' );
 
-        return $this->submit( 'image', (string) $model, $input );
+        return $this->submit( (string) $model, $input );
     }
 }

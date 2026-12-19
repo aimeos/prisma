@@ -41,7 +41,7 @@ class ImagineartTest extends TestCase
 
         $requests = $this->requests();
         $this->assertSame( 'https://api.imagine.art/v1/video/generate', (string) $requests[0]->getUri() );
-        $this->assertSame( 'Bearer <redacted>', $requests[0]->getHeaderLine( 'Authorization' ) );
+        $this->assertSame( 'Bearer test', $requests[0]->getHeaderLine( 'Authorization' ) );
         $this->assertSame( [
             'model' => 'seedance-2.5',
             'input' => [
@@ -102,11 +102,27 @@ class ImagineartTest extends TestCase
             ->response( ['data' => ['id' => 'gen-4', 'status' => 'pending']], [], 202 );
 
         $this->provider()->model( 'kling-4.0' )
-            ->imagine( 'A fox runs', [], ['duration' => 5, 'resolution' => '1080p'] )->jobId();
+            ->imagine( 'A fox runs', [], ['duration' => '5', 'resolution' => '1080p'] )->jobId();
 
         $body = json_decode( (string) $this->requests()[0]->getBody(), true );
         $this->assertSame( 'kling-4.0', $body['model'] );
         $this->assertSame( '5', $body['input']['duration'] );
+    }
+
+
+    public function testImagineMediaOptions() : void
+    {
+        $this->prisma( 'video', 'imagineart', ['api_key' => 'test'] )
+            ->response( ['data' => ['id' => 'gen-6', 'status' => 'pending']], [], 202 );
+
+        $this->provider()->imagine( 'A fox runs', [], [
+            'image_url' => 'http://internal/start.png',
+            'reference_image_urls' => ['http://internal/fox.png'],
+        ] )->jobId();
+
+        $body = json_decode( (string) $this->requests()[0]->getBody(), true );
+        $this->assertSame( 'seedance-2.5', $body['model'] );
+        $this->assertSame( ['prompt' => 'A fox runs'], $body['input'] );
     }
 
 

@@ -35,10 +35,11 @@ class ImagineartTest extends TestCase
         $this->assertInstanceOf( Image::class, $response->first() );
         $this->assertSame( 'https://example.com/cat.png?sig=abc', $response->first()?->url() );
         $this->assertSame( 'completed', $response->meta()['status'] );
+        $this->assertFalse( isset( $response->meta()['images'] ) );
 
         $requests = $this->requests();
         $this->assertSame( 'https://api.imagine.art/v1/image/generate', (string) $requests[0]->getUri() );
-        $this->assertSame( 'Bearer <redacted>', $requests[0]->getHeaderLine( 'Authorization' ) );
+        $this->assertSame( 'Bearer test', $requests[0]->getHeaderLine( 'Authorization' ) );
         $this->assertSame( [
             'model' => 'imagineart-2.0',
             'input' => ['prompt' => 'A grumpy cat', 'aspect_ratio' => '16:9'],

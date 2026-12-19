@@ -19,14 +19,20 @@ use Aimeos\Prisma\Responses\FileResponse;
  */
 abstract class Imagineart extends Base implements Resume
 {
+    /** Generation type in the submit URL, e.g. "image" or "video" */
+    protected const TYPE = '';
+
     /** Output list in the status response, e.g. "images" or "videos" */
     protected const OUTPUT = '';
 
     /** Class of the generated files */
     protected const FILE = File::class;
 
-    /** Mime type of the generated files, NULL to detect it from the content */
+    /** Mime type of the generated files, NULL to detect it from the content (output URLs have no extension) */
     protected const MIME = null;
+
+    /** Maximum size of the downloaded output files in bytes */
+    protected const MAX_BYTES = 64 * 1024 * 1024;
 
     /** Polling interval in seconds */
     protected const RETRY = 5;
@@ -49,7 +55,25 @@ abstract class Imagineart extends Base implements Resume
     {
         $jobId = $this->jobId( $jobId );
 
-        return $this->asyncResponse( $this->poll( $jobId ), static::RETRY, $this->pollTimeout, $jobId );
+        return $this->asyncResponse( $this->poll( $jobId ), static::RETRY, $this->pollTimeout, $jobId )->withMaxSize( static::MAX_BYTES );
+    }
+
+
+    /**
+     * Adds the output files of a completed generation to the response.
+     *
+     * @param array<string, mixed> $generation Generation status data
+     * @param FileResponse $result File response to add the files to
+     * @return void
+     */
+    protected function files( array $generation, FileResponse $result ) : void
+    {
+        foreach( is_array( $generation[static::OUTPUT] ?? null ) ? $generation[static::OUTPUT] : [] as $output )
+        {
+            if( is_array( $output ) && is_string( $output['url'] ?? null ) && $output['url'] !== '' ) {
+                $result->addUrl( $output['url'], static::FILE, static::MIME );
+            }
+        }
     }
 
 
@@ -68,7 +92,7 @@ abstract class Imagineart extends Base implements Resume
             $data = $this->fromJson( $response );
             /** @var array<string, mixed> $generation */
             $generation = is_array( $data['data'] ?? null ) ? $data['data'] : [];
-            $result->withMeta( $generation );
+            $result->withMeta( array_diff_key( $generation, [static::OUTPUT => null] ) );
 
             if( ( $generation['status'] ?? null ) === 'failed' ) {
                 throw new FailedException( $this->errorMessage( $generation ) ?: 'ImagineArt generation failed' );
@@ -78,16 +102,7 @@ abstract class Imagineart extends Base implements Resume
                 return false;
             }
 
-            foreach( is_array( $generation[static::OUTPUT] ?? null ) ? $generation[static::OUTPUT] : [] as $output )
-            {
-                $url = is_array( $output ) ? ( $output['url'] ?? null ) : $output;
-                $mime = is_array( $output ) && is_string( $output['content_type'] ?? null )
-                    ? $output['content_type'] : static::MIME;
-
-                if( is_string( $url ) && $url !== '' ) {
-                    $result->addUrl( $url, static::FILE, $mime );
-                }
-            }
+            $this->files( $generation, $result );
 
             if( $result->empty() ) {
                 throw new FailedException( 'ImagineArt generation returned no files' );
@@ -101,14 +116,13 @@ abstract class Imagineart extends Base implements Resume
     /**
      * Submits an ImagineArt generation.
      *
-     * @param string $type Generation type, "image" or "video"
      * @param string $model Model identifier from the ImagineArt catalog
      * @param array<string, mixed> $input Model input fields
      * @return FileResponse Deferred file response
      */
-    protected function submit( string $type, string $model, array $input ) : FileResponse
+    protected function submit( string $model, array $input ) : FileResponse
     {
-        $response = $this->client()->post( 'v1/' . $type . '/generate', [
+        $response = $this->client()->post( 'v1/' . static::TYPE . '/generate', [
             'json' => ['model' => $model, 'input' => $input],
         ] );
         $this->validate( $response );
@@ -117,7 +131,7 @@ abstract class Imagineart extends Base implements Resume
         $id = $data['data']['id'] ?? null;
 
         if( !is_string( $id ) || $id === '' ) {
-            throw new PrismaException( $this->errorMessage( $data ) ?: 'No ImagineArt generation ID in response' );
+            throw new FailedException( $this->errorMessage( $data ) ?: 'No ImagineArt generation ID in response' );
         }
 
         return $this->resume( $id );
