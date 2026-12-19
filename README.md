@@ -3388,3 +3388,22 @@ asynchronous and uses the same lazy polling behavior as other video operations.
 
 * [fal SeedVR2](https://fal.ai/models/fal-ai/seedvr/upscale/video/api) (any fal endpoint via `model()`)
 * [Runway Magnific Video Upscaler](https://dev.runwayml.com/endpoints/video_upscale?modelId=magnific_video_upscaler_creative)
+
+### Pixel Router
+
+Use a live key for paid image or video jobs. Save the job ID before waiting.
+Call `resume($jobId)` with the same configuration after an interruption.
+
+```php
+$provider = \Aimeos\Prisma\Prisma::image()->using('pixelrouter', [
+    'api_key' => getenv('PIXELROUTER_API_KEY'), 'max_cost' => 0.10,
+]);
+$result = $provider->ensure('imagine')->imagine('An alpine lake', [], ['aspect_ratio' => '16:9']);
+$jobId = $result->jobId();
+$url = $result->first()?->url();
+```
+
+The default model is `auto`. Use `model()` for an explicit ID. Image references and
+video `start` and `end` frames require HTTPS image URLs. For `Prisma::video()`,
+pass `duration` in seconds. The default USD cap is 0.10 for images and 0.80
+for videos. Save signed outputs promptly. Polling stops after 1800 seconds.
