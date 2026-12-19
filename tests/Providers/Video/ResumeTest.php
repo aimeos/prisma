@@ -28,8 +28,6 @@ class ResumeTest extends TestCase
             'minimax' => ['minimax', 'task-1', 'https://api.minimax.io/v1/query/video_generation?task_id=task-1'],
             'openrouter' => ['openrouter', 'job-1', 'https://openrouter.ai/api/v1/videos/job-1', ['status' => 'pending']],
             'runway' => ['runway', 'task-1', 'https://api.dev.runwayml.com/v1/tasks/task-1'],
-            'veo' => ['veo', 'models/veo-3.1-generate-preview/operations/op-1',
-                'https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview/operations/op-1'],
             'xai' => ['xai', 'video-1', 'https://api.x.ai/v1/videos/video-1'],
             'hydracept' => ['hydracept', 'job-42', 'https://api.hydracept.com/v1/jobs/job-42', ['status' => 'running']],
         ];
@@ -57,7 +55,6 @@ class ResumeTest extends TestCase
     #[TestWith( ['minimax'] )]
     #[TestWith( ['openrouter'] )]
     #[TestWith( ['runway'] )]
-    #[TestWith( ['veo'] )]
     #[TestWith( ['xai'] )]
     public function testResumeInvalidJobId( string $name ) : void
     {
@@ -74,20 +71,6 @@ class ResumeTest extends TestCase
                 $this->assertNotEmpty( $e->getMessage() );
             }
         }
-    }
-
-
-    #[TestWith( ['files?pageSize=100'] )]
-    #[TestWith( ['operations/../files'] )]
-    #[TestWith( ['models/../files/operations/op-1'] )]
-    #[TestWith( ['models/veo-3.1-generate-preview/operations/op-1?alt=media'] )]
-    #[TestWith( ['/operations/op-1'] )]
-    public function testRejectsInvalidJobId( string $jobId ) : void
-    {
-        $this->prisma( 'video', 'veo', ['api_key' => 'test'] );
-
-        $this->expectException( BadRequestException::class );
-        $this->provider()->resume( $jobId );
     }
 
 

@@ -102,6 +102,8 @@ class ValidateTest extends TestCase
     }
 
 
+    #[TestWith( ['api4ai', ['errors' => [['title' => 'Invalid image'], 'unknown', ['title' => ['x']]]], 'Invalid image'] )]
+    #[TestWith( ['api4ai', ['errors' => 'Invalid image'], 'Bad Request'] )]
     #[TestWith( ['audiopod', ['detail' => [['msg' => 'field required'], 'x', ['msg' => ['x']], ['msg' => 'too long']]], 'field required, too long'] )]
     #[TestWith( ['audiopod', ['detail' => [], 'message' => 'Invalid input'], 'Invalid input'] )]
     #[TestWith( ['audiopod', ['detail' => ['code' => 'LIMIT_REACHED', 'message' => 'Voice limit reached']], 'Voice limit reached'] )]
@@ -118,10 +120,6 @@ class ValidateTest extends TestCase
     #[TestWith( ['gemini', ['error' => ['message' => 123]], 'Bad Request'] )]
     #[TestWith( ['recraft', ['error' => ['message' => 'Invalid prompt']], 'Invalid prompt'] )]
     #[TestWith( ['recraft', ['error' => ['code' => 'invalid']], 'Bad Request'] )]
-    #[TestWith( ['removebg', ['errors' => [['title' => 'Invalid image'], 'unknown', ['title' => ['x']]]], 'Invalid image'] )]
-    #[TestWith( ['removebg', ['errors' => 'Invalid image'], 'Bad Request'] )]
-    #[TestWith( ['stabilityai', ['errors' => ['Invalid prompt', ['nested']]], 'Invalid prompt'] )]
-    #[TestWith( ['stabilityai', ['errors' => 'Invalid prompt'], 'Bad Request'] )]
     #[TestWith( ['voyageai', ['detail' => [['msg' => 'field required']]], 'field required'] )]
     #[TestWith( ['voyageai', ['detail' => 'Invalid input'], 'Invalid input'] )]
     public function testProviderErrorMessage( string $name, array $body, string $message ) : void
@@ -142,8 +140,8 @@ class ValidateTest extends TestCase
                 'deepgram' => $this->provider()->transcribe( Audio::fromBinary( 'MP3', 'audio/mpeg' ) ),
                 'elevenlabs' => $this->provider()->speak( 'text', 'voice' ),
                 'gemini' => $this->provider()->write( 'prompt' ),
-                'blackforestlabs', 'recraft', 'stabilityai' => $this->provider()->imagine( 'prompt' ),
-                'removebg' => $this->provider()->isolate( Image::fromBinary( 'PNG', 'image/png' ) ),
+                'blackforestlabs', 'recraft' => $this->provider()->imagine( 'prompt' ),
+                'api4ai' => $this->provider()->isolate( Image::fromBinary( 'PNG', 'image/png' ) ),
                 'voyageai' => $this->provider()->vectorize( [Image::fromBinary( 'PNG', 'image/png' )] ),
             };
             $this->fail( 'PrismaException expected' );
