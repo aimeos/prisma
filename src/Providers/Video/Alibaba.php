@@ -68,13 +68,15 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
 
     public function extend( Video $video, string $prompt, array $options = [] ) : FileResponse
     {
-        return $this->submit( $this->extendRequest( $video, $prompt, $options ) );
+        $media = [['type' => 'reference_video', 'url' => $video->uri()]];
+
+        return $this->submit( $this->request( $prompt, $media, $options ) );
     }
 
 
     public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse
     {
-        return $this->submit( $this->request( $prompt, $media, $options ) );
+        return $this->submit( $this->request( $prompt, $this->media( $media ), $options ) );
     }
 
 
@@ -82,7 +84,10 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
     {
         [$media, $options] = $this->repaintArguments( $media, $options );
 
-        return $this->submit( $this->repaintRequest( $video, $prompt, $media, $options ) );
+        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $media = array_merge( [['type' => 'reference_video', 'url' => $video->uri()]], $this->references( $references ) );
+
+        return $this->submit( $this->request( $prompt, $media, $options ) );
     }
 
 
@@ -129,85 +134,6 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
 
 
     /**
-     * Builds the Alibaba video continuation request.
-     *
-     * @param Video $video Input video object
-     * @param string $prompt Prompt describing the continuation
-     * @param array<string, mixed> $options Provider specific options
-     * @return array<string, mixed> Request payload
-     */
-    protected function extendRequest( Video $video, string $prompt, array $options ) : array
-    {
-        $input = [
-            'prompt' => $prompt,
-            'media' => [['type' => 'first_clip', 'url' => $video->uri()]],
-        ];
-
-        if( is_string( $options['negative_prompt'] ?? null ) ) {
-            $input['negative_prompt'] = $options['negative_prompt'];
-        }
-
-        $parameters = $this->allowed( $options, [
-            'resolution', 'duration', 'prompt_extend', 'watermark', 'seed',
-        ] );
-        $request = ['model' => $this->modelName( 'wan2.7-i2v' ), 'input' => $input];
-
-        if( !empty( $parameters ) ) {
-            $request['parameters'] = $parameters;
-        }
-
-        return $request;
-    }
-
-
-    /**
-     * Builds the Alibaba video editing request.
-     *
-     * @param Video $video Input video object
-     * @param string $prompt Prompt describing the changes
-     * @param array<string, mixed> $media Reference media by semantic role
-     * @param array<string, mixed> $options Provider specific options
-     * @return array<string, mixed> Request payload
-     */
-    protected function repaintRequest( Video $video, string $prompt, array $media, array $options ) : array
-    {
-        $input = [
-            'prompt' => $prompt,
-            'media' => [['type' => 'video', 'url' => $video->uri()]],
-        ];
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-        $images = array_slice( array_values( array_filter(
-            $references,
-            fn( mixed $item ) => $item instanceof Image
-        ) ), 0, 4 );
-
-        foreach( $images as $image ) {
-            $input['media'][] = ['type' => 'reference_image', 'url' => $image->uri()];
-        }
-
-        if( is_string( $options['negative_prompt'] ?? null ) ) {
-            $input['negative_prompt'] = $options['negative_prompt'];
-        }
-
-        $parameters = $this->allowed( $options, [
-            'resolution', 'duration', 'audio_setting', 'prompt_extend', 'watermark', 'seed',
-        ] );
-
-        if( is_string( $options['aspectRatio'] ?? null ) ) {
-            $parameters['ratio'] = $options['aspectRatio'];
-        }
-
-        $request = ['model' => $this->modelName( 'wan2.7-videoedit' ), 'input' => $input];
-
-        if( !empty( $parameters ) ) {
-            $request['parameters'] = $parameters;
-        }
-
-        return $request;
-    }
-
-
-    /**
      * Builds the Alibaba video outpainting request.
      *
      * @param Video $video Input video object
@@ -242,50 +168,29 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
 
 
     /**
-     * Maps supported media and selects the matching default Wan model.
+     * Maps the input media to Wan media entries.
      *
      * @param array<string, mixed> $media Input media by semantic role
-     * @return array{0: string, 1: array<int, array{type: string, url: string}>} Model and media entries
+     * @return array<int, array{type: string, url: string}> Media entries
      */
     protected function media( array $media ) : array
     {
         $start = $media['start'] ?? null;
         $end = $media['end'] ?? null;
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-        $mapped = [];
 
+        // frames and references can't be combined, so frames take precedence
         if( $start instanceof Image )
         {
-            $mapped[] = ['type' => 'first_frame', 'url' => $start->uri()];
+            $mapped = [['type' => 'first_frame', 'url' => $start->uri()]];
 
             if( $end instanceof Image ) {
                 $mapped[] = ['type' => 'last_frame', 'url' => $end->uri()];
             }
 
-            foreach( $references as $reference ) {
-                if( $reference instanceof Audio ) {
-                    $mapped[] = ['type' => 'driving_audio', 'url' => $reference->uri()];
-                    break;
-                }
-            }
-
-            return ['wan2.7-i2v', $mapped];
+            return $mapped;
         }
 
-        foreach( $references as $reference ) {
-            $type = match( true ) {
-                $reference instanceof Image => 'reference_image',
-                $reference instanceof Video => 'reference_video',
-                $reference instanceof Audio => 'reference_audio',
-                default => null,
-            };
-
-            if( $type ) {
-                $mapped[] = ['type' => $type, 'url' => $reference->uri()];
-            }
-        }
-
-        return [empty( $mapped ) ? 'wan2.7-t2v' : 'wan2.7-r2v', $mapped];
+        return $this->references( is_array( $media['references'] ?? null ) ? $media['references'] : [] );
     }
 
 
@@ -334,40 +239,56 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
 
 
     /**
-     * Builds the Alibaba video generation request.
+     * Maps reference files to Wan media entries.
+     *
+     * @param array<int|string, mixed> $references Reference images, videos and audio files
+     * @return array<int, array{type: string, url: string}> Media entries
+     */
+    protected function references( array $references ) : array
+    {
+        $mapped = [];
+
+        foreach( $references as $reference )
+        {
+            $type = match( true ) {
+                $reference instanceof Image => 'reference_image',
+                $reference instanceof Video => 'reference_video',
+                $reference instanceof Audio => 'reference_audio',
+                default => null,
+            };
+
+            if( $type ) {
+                $mapped[] = ['type' => $type, 'url' => $reference->uri()];
+            }
+        }
+
+        return $mapped;
+    }
+
+
+    /**
+     * Builds the Wan video generation request.
      *
      * @param string $prompt Video prompt
-     * @param array<string, mixed> $media Input media by semantic role
+     * @param array<int, array{type: string, url: string}> $media Media entries
      * @param array<string, mixed> $options Generation options
      * @return array<string, mixed> Request payload
      */
     protected function request( string $prompt, array $media, array $options ) : array
     {
-        [$default, $mapped] = $this->media( $media );
         $input = ['prompt' => $prompt];
 
-        if( !empty( $mapped ) ) {
-            $input['media'] = $mapped;
+        if( !empty( $media ) ) {
+            $input['media'] = $media;
         }
 
-        $parameters = [];
-        $map = [
-            'duration' => 'duration',
-            'resolution' => 'resolution',
-            'aspectRatio' => 'ratio',
-            'seed' => 'seed',
-            'negative_prompt' => 'negative_prompt',
-            'prompt_extend' => 'prompt_extend',
-            'watermark' => 'watermark',
-        ];
+        $parameters = $this->allowed( $options, ['audio', 'duration', 'prompt_extend', 'resolution', 'seed', 'watermark'] );
 
-        foreach( $map as $source => $target ) {
-            if( isset( $options[$source] ) ) {
-                $parameters[$target] = $options[$source];
-            }
+        if( isset( $options['aspectRatio'] ) ) {
+            $parameters['ratio'] = $options['aspectRatio'];
         }
 
-        $request = ['model' => $this->modelName( $default ), 'input' => $input];
+        $request = ['model' => $this->modelName( 'wan3.0-video' ), 'input' => $input];
 
         if( !empty( $parameters ) ) {
             $request['parameters'] = $parameters;
