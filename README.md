@@ -103,6 +103,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 - [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/)
 - [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 - [Anthropic](https://docs.anthropic.com/en/api)
+- [API4AI](https://api4.ai/docs/bg-removal)
 - [AudioPod AI](https://audiopod.ai/)
 - [Azure OpenAI](https://learn.microsoft.com/en-us/azure/ai-services/openai/)
 - [Bedrock (AWS)](https://docs.aws.amazon.com/bedrock/)
@@ -137,10 +138,8 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 - [Photoroom](https://docs.photoroom.com/)
 - [Recraft](https://www.recraft.ai/docs/api-reference/getting-started)
 - [Requesty](https://docs.requesty.ai/api-reference/overview)
-- [RemoveBG](https://www.remove.bg/api)
 - [Replicate](https://replicate.com/docs)
 - [Runway](https://docs.dev.runwayml.com/)
-- [StabilityAI](https://platform.stability.ai/)
 - [TypeSafe](https://docs.typesafe.ai/)
 - [VoyageAI](https://docs.voyageai.com/)
 - [xAI](https://docs.x.ai/)
@@ -201,6 +200,7 @@ Chat Completions (use `ollama`):
 | :---                  | :---:      | :---:  | :---:    | :---:  | :---: | :---:   | :---:   | :---:   | :---:     | :---:    | :---:   | :---:  | :---:  | :---:   | :---:     |
 | **Adobe Firefly**     | beta       | beta   | -        | -      | -     | beta    | beta    | -       | -         | beta     | beta    | beta   | beta   | beta    | -         |
 | **Alibaba**           | -          |        | -        | -      | -     | yes     | -       | -       | -         | -        | -       |        | -      | -       | yes       |
+| **API4AI**            | -          |        | -        | -      | -     | -       | -       | beta    | -         | beta     | -       |        | -      | -       | -         |
 | **Azure**             | -          |        | -        | -      | -     | -       | -       | -       | beta      | -        | -       |        | -      | -       | -         |
 | **Bedrock**           | -          |        | -        | -      | -     | yes     | yes     | yes     | -         | -        | -       |        | -      | -       | yes       |
 | **Black Forest Labs** | -          | -      | -        | -      | -     | beta    | beta    | -       | -         | -        | beta    | beta   | beta   | -       | -         |
@@ -219,9 +219,7 @@ Chat Completions (use `ollama`):
 | **Openrouter**        | -          |        | yes      | -      | -     | yes     | -       | -       | yes       | -        | yes     |        | -      | -       | yes       |
 | **Photoroom**         | yes        |        | -        | yes    | -     | yes     | -       | yes     | -         | yes      | yes     |        | -      | beta    | -         |
 | **Recraft**           | yes        |        | -        | -      | yes   | yes     | yes     | yes     | -         | -        | yes     |        | yes    | yes     | -         |
-| **RemoveBG**          | -          |        | -        | -      | -     | -       | -       | yes     | -         | yes      | -       |        | -      | -       | -         |
 | **Replicate**         | -          | beta   | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
-| **StabilityAI**       | -          |        | -        | -      | yes   | yes     | yes     | yes     | -         | -        | -       |        | yes    | yes     | -         |
 | **VoyageAI**          | -          |        | -        | -      | -     | -       | -       | -       | -         | -        | -       |        | -      | -       | yes       |
 | **xAI**               | -          |        | -        | -      | -     | beta    | -       | -       | -         | -        | beta    |        | -      | -       | -         |
 | **Z.AI**              | -          |        | -        | -      | -     | yes     | -       | -       | -         | -        | -       |        | -      | -       | -         |
@@ -267,7 +265,6 @@ must accept the mapped token budget or effort level; see [withThinkingBudget](#w
 | **fal**               | beta   | beta     | beta   | beta    | beta    | beta   | beta   | beta    |
 | **Google Gemini**     |        | yes      | -      | -       | -       |        | -      | -       |
 | **Google Omni**       |        | -        | -      | beta    | beta    |        | -      | -       |
-| **Google Veo**        | -      | -        | -      | beta    | -       | beta   | -      | -       |
 | **Hydracept**         | yes    | -        | -      | yes     | -       | yes    | -      | -       |
 | **ImagineArt**        | -      | -        | -      | beta    | -       | beta   | -      | -       |
 | **Kling**             | -      | -        | -      | beta    | beta    | beta   | -      | -       |
@@ -1747,7 +1744,6 @@ to remove.
 * [fal](https://fal.ai/models/fal-ai/bria/eraser/api) (any fal endpoint via `model()`)
 * [Ideogram](https://developer.ideogram.ai/api-reference/tools/remove-object#request)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#erase-region)
-* [StabilityAI](https://platform.stability.ai/docs/api-reference#tag/Edit/paths/~1v2beta~1stable-image~1edit~1erase/post)
 
 **Example:**
 
@@ -1783,7 +1779,7 @@ like `"16:9"` or a list of them in the order of preference. Aspect ratios become
 with exactly that ratio. For providers with fixed sizes or aspect ratios, Prisma picks the one with the closest
 aspect ratio of the same orientation (or square) and then the closest number of pixels, e.g. `1536x1024` for
 `16:9` with OpenAI. For providers accepting any size, the size must be within their limits. Prisma sends the size
-in the provider's own format, e.g. `1664*928` for Alibaba, `aspect_ratio` for Stability AI or `width` and `height`
+in the provider's own format, e.g. `1664*928` for Alibaba, `aspect_ratio` for Ideogram or `width` and `height`
 for Black Forest Labs. If no entry fits, the option is dropped and the provider uses its default size.
 Native values like `"auto"` are passed unchanged:
 
@@ -1819,9 +1815,6 @@ Prisma::image()
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/create-any-image)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#generate-image)
 * [Replicate](https://replicate.com/docs/topics/predictions/create-a-prediction)
-* [StabilityAI Core](https://platform.stability.ai/docs/api-reference#tag/Generate/paths/~1v2beta~1stable-image~1generate~1core/post)
-* [StabilityAI Stable Diffusion 3.5](https://platform.stability.ai/docs/api-reference#tag/Generate/paths/~1v2beta~1stable-image~1generate~1sd3/post)
-* [StabilityAI Ultra](https://platform.stability.ai/docs/api-reference#tag/Generate/paths/~1v2beta~1stable-image~1generate~1ultra/post)
 * [xAI Grok Image](https://docs.x.ai/docs/guides/image-generations) ([Multi-image editing](https://docs.x.ai/developers/model-capabilities/images/multi-image-editing))
 * [Z.AI](https://docs.z.ai/api-reference/image/generate-image)
 
@@ -1963,7 +1956,6 @@ to edit.
 * [OpenAI GPT image 1](https://platform.openai.com/docs/guides/image-generation?image-generation-model=gpt-image-1#customize-image-output)
 * OpenAI GPT image 2 (default)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#image-inpainting)
-* [StabilityAI](https://platform.stability.ai/docs/api-reference#tag/Edit/paths/~1v2beta~1stable-image~1edit~1inpaint/post)
 
 **Example:**
 
@@ -1995,14 +1987,13 @@ public function isolate( Image $image, array $options = [] ) : FileResponse
 
 **Supported options:**
 
+* [API4AI](https://api4.ai/moving-from-remove-bg-api)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/stable-image-services.html)
 * [Clipdrop](https://clipdrop.co/apis/docs/remove-background)
 * [fal](https://fal.ai/models/fal-ai/birefnet/v2/api) (any fal endpoint via `model()`)
 * [Ideogram](https://developer.ideogram.ai/api-reference/tools/remove-background#request)
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/hd-background-removal)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#remove-background)
-* [RemoveBG](https://www.remove.bg/api#api-reference)
-* [StabilityAI](https://platform.stability.ai/docs/api-reference#tag/Edit/paths/~1v2beta~1stable-image~1edit~1remove-background/post)
 
 **Example:**
 
@@ -2080,9 +2071,9 @@ public function relocate( Image $image, Image $bgimage, array $options = [] ) : 
 **Supported options:**
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/preciseComposite) ([adaptive](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/adaptiveComposite))
+* [API4AI](https://api4.ai/moving-from-remove-bg-api)
 * [fal](https://fal.ai/models/fal-ai/bria/background/replace/api) (any fal endpoint via `model()`)
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/static-background)
-* [RemoveBG](https://www.remove.bg/api#api-reference)
 
 **Example:**
 
@@ -2214,7 +2205,6 @@ public function uncrop( Image $image,  int $top, int $right, int $bottom, int $l
 * Clipdrop
 * [fal](https://fal.ai/models/fal-ai/bria/expand/api) (any fal endpoint via `model()`)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#image-outpainting)
-* [StabilityAI](https://platform.stability.ai/docs/api-reference#tag/Edit/paths/~1v2beta~1stable-image~1edit~1outpaint/post)
 
 **Example:**
 
@@ -2252,7 +2242,6 @@ public function upscale( Image $image, int $factor, array $options = [] ) : File
 * [Ideogram](https://developer.ideogram.ai/api-reference/api-reference/upscale#request)
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/preview-ai-upscale)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#crisp-upscale) ([creative upscale](https://www.recraft.ai/docs/api-reference/endpoints#creative-upscale))
-* [StabilityAI](https://platform.stability.ai/docs/api-reference#tag/Upscale)
 
 **Example:**
 
@@ -2787,7 +2776,6 @@ forwards audio-only references; the selected model determines whether they are a
 | BytePlus Seedance | image | image | image, video, audio; audio requires a visual reference |
 | fal Kling O3      | image | image | image, up to 7 |
 | Google Omni       | image | -     | image    |
-| Google Veo        | image | image | image    |
 | Hydracept         | -     | -     | image    |
 | ImagineArt        | image | image | image, audio |
 | Kling             | image | image | image, video; frames take precedence |
@@ -2822,7 +2810,6 @@ see the [migration note](CUSTOM-PROVIDERS.md#async-operations).
 * [BytePlus Seedance](https://docs.byteplus.com/en/docs/ModelArk/1366799)
 * [fal Kling O3](https://fal.ai/models/fal-ai/kling-video/o3/pro/text-to-video/api) ([image](https://fal.ai/models/fal-ai/kling-video/o3/pro/image-to-video/api) and [reference](https://fal.ai/models/fal-ai/kling-video/o3/pro/reference-to-video/api) to video, any fal endpoint via `model()`)
 * [Google Omni](https://ai.google.dev/gemini-api/docs/omni), using provider name `omni`
-* [Google Veo](https://ai.google.dev/gemini-api/docs/video), using provider name `veo`
 * [Hydracept](https://docs.hydracept.com)
 * [ImagineArt](https://platform.imagine.art/docs)
 * [Kling](https://kling.ai/document-api/api/video/3-0-omni/text-to-video)
@@ -3077,7 +3064,7 @@ or store the job ID right after submitting. `withClientRetry()` repeats submit
 requests that failed with a server error too, even if the provider started the job.
 
 Job IDs are trusted input: `resume()` and `cancel()` send requests authenticated with
-your API key for any job ID they get, and Adobe, AudioPod, Black Forest Labs, fal, Google Veo,
+your API key for any job ID they get, and Adobe, AudioPod, Black Forest Labs, fal,
 ModelsLab and Replicate use status paths or URLs as job IDs. Only pass job IDs from your own queue payloads
 or database, never from users, e.g. in status requests of the browser. Store the job ID
 together with the user who started the job and look it up by your own record ID, so
@@ -3182,8 +3169,7 @@ Storage::disk( 's3' )->copy( ltrim( (string) parse_url( $url, PHP_URL_PATH ), '/
 ```
 
 Bedrock job IDs contain the region, so resume them with the same regional `url`
-configuration. Google Veo job IDs are operation names, e.g.
-`models/veo-3.1-generate-preview/operations/abc`.
+configuration.
 
 To test queue jobs without requests to the provider, fake pending, failed and ready
 jobs as described in [Fake provider](CUSTOM-PROVIDERS.md#fake-provider).

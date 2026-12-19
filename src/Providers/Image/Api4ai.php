@@ -11,7 +11,7 @@ use Aimeos\Prisma\Responses\FileResponse;
 use Psr\Http\Message\ResponseInterface;
 
 
-class Removebg extends Base implements Isolate, Relocate
+class Api4ai extends Base implements Isolate, Relocate
 {
     public function __construct( array $config )
     {
@@ -20,7 +20,7 @@ class Removebg extends Base implements Isolate, Relocate
         }
 
         $this->header( 'X-API-Key', $this->config( $config, 'api_key' ) );
-        $this->baseUrl( 'https://api.remove.bg' );
+        $this->baseUrl( 'https://api4ai.cloud' );
     }
 
 
@@ -28,12 +28,12 @@ class Removebg extends Base implements Isolate, Relocate
     {
         $allowed = $this->allowed( $options, [
             'add_shadow', 'bg_color', 'channels', 'crop', 'crop_margin', 'format', 'position', 'roi',
-            'scale', 'semitransparency', 'shadow_opacity', 'shadow_type', 'size', 'type', 'type_level'
+            'scale', 'shadow_opacity', 'shadow_type', 'size', 'type', 'type_level'
         ] );
         $allowed = $this->sanitize( $allowed, $this->options() );
 
         $request = $this->payload( $allowed, ['image_file' => $image] );
-        $response = $this->client()->post( 'v1.0/removebg', ['multipart' => $request] );
+        $response = $this->client()->post( 'img-bg-removal/v1/rbg/v1.0/removebg', ['multipart' => $request] );
 
         return $this->toFileResponse( $response );
     }
@@ -43,12 +43,12 @@ class Removebg extends Base implements Isolate, Relocate
     {
         $allowed = $this->allowed( $options, [
             'add_shadow', 'channels', 'crop', 'crop_margin', 'format', 'position', 'roi',
-            'scale', 'semitransparency', 'shadow_opacity', 'shadow_type', 'size', 'type', 'type_level'
+            'scale', 'shadow_opacity', 'shadow_type', 'size', 'type', 'type_level'
         ] );
         $allowed = $this->sanitize( $allowed, $this->options() );
 
         $request = $this->payload( $allowed, ['image_file' => $image, 'bg_image_file' => $bgimage] );
-        $response = $this->client()->post( 'v1.0/removebg', ['multipart' => $request] );
+        $response = $this->client()->post( 'img-bg-removal/v1/rbg/v1.0/removebg', ['multipart' => $request] );
 
         return $this->toFileResponse( $response );
     }
@@ -64,9 +64,8 @@ class Removebg extends Base implements Isolate, Relocate
         return [
             'add_shadow' => ['true', 'false'],
             'format' => ['png', 'jpg', 'webp', 'auto'],
-            'semitransparency' => ['true', 'false'],
-            'shadow_type' => ['3D', 'car', 'drop', 'auto'],
-            'size' => ['preview', 'full', '50MP', 'auto'],
+            'shadow_type' => ['car', 'drop', 'auto'],
+            'size' => ['preview', 'full', 'auto'],
             'type' => ['car', 'product', 'person', 'animal', 'graphic', 'transportation', 'auto'],
             'type_level' => ['none', '1', '2', 'latest'],
         ];
