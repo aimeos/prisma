@@ -16,7 +16,7 @@ class Xai extends Base implements Stream, Structure, Write
     {
         if( $this->providerTools() )
         {
-            $options = $this->reasoning( $this->allowed( $options, ['temperature', 'top_p', 'reasoning'] ) );
+            $options = $this->allowed( $options, ['temperature', 'top_p', 'reasoning'] );
             $input = $this->responsesInput( $prompt, $files );
 
             return $this->streamResponses( 'v1/responses', 'grok-4.7', $input, $options );
@@ -36,7 +36,7 @@ class Xai extends Base implements Stream, Structure, Write
 
         if( $this->providerTools() )
         {
-            $options = $this->reasoning( $this->allowed( $options, ['temperature', 'top_p', 'reasoning'] ) );
+            $options = $this->allowed( $options, ['temperature', 'top_p', 'reasoning'] );
 
             return $this->structuredResponses(
                 'v1/responses', 'grok-4.7',
@@ -57,7 +57,7 @@ class Xai extends Base implements Stream, Structure, Write
     {
         if( $this->providerTools() )
         {
-            $options = $this->reasoning( $this->allowed( $options, ['temperature', 'top_p', 'reasoning'] ) );
+            $options = $this->allowed( $options, ['temperature', 'top_p', 'reasoning'] );
 
             return $this->responses(
                 'v1/responses', 'grok-4.7',
@@ -73,23 +73,5 @@ class Xai extends Base implements Stream, Structure, Write
             $this->messages( $this->content( $prompt, $files ) ),
             $options
         );
-    }
-
-
-    /**
-     * @param array<string, mixed> $options
-     * @return array<string, mixed>
-     */
-    private function reasoning( array $options ) : array
-    {
-        if( $thinkingBudget = $this->thinkingBudget() ) {
-            $options['reasoning'] = ['effort' => match( true ) {
-                $thinkingBudget <= 1024 => 'low',
-                $thinkingBudget <= 8192 => 'medium',
-                default => 'high',
-            }];
-        }
-
-        return $options;
     }
 }
