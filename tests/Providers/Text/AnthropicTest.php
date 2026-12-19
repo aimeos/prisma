@@ -331,6 +331,28 @@ class AnthropicTest extends TestCase
     }
 
 
+    public function testStructuredWithEffort() : void
+    {
+        $schema = Schema::for( 'person', [
+            'name' => Schema::string(),
+        ] );
+
+        $this->prisma( 'text', 'anthropic', ['api_key' => 'test'] )
+            ->response( [
+                'content' => [['type' => 'text', 'text' => '{"name":"Jane"}']],
+                'usage' => ['input_tokens' => 5, 'output_tokens' => 3]
+            ] )
+            ->structure( 'Extract', $schema, [], ['effort' => 'low'] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( 'low', $body['output_config']['effort'] );
+            $this->assertEquals( 'json_schema', $body['output_config']['format']['type'] );
+            $this->assertArrayNotHasKey( 'effort', $body );
+        } );
+    }
+
+
     public function testStructuredWithOptions() : void
     {
         $schema = Schema::for( 'person', [
@@ -389,6 +411,42 @@ class AnthropicTest extends TestCase
     }
 
 
+    public function testWriteBearerAuth() : void
+    {
+        $this->prisma( 'text', 'anthropic', ['api_key' => 'test', 'auth' => 'bearer', 'url' => 'https://bedrock-runtime.eu-central-1.amazonaws.com/anthropic/'] )
+            ->response( [
+                'content' => [['type' => 'text', 'text' => 'ok']],
+                'usage' => ['input_tokens' => 5, 'output_tokens' => 3]
+            ] )
+            ->write( 'Say hello' );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertEquals( 'https://bedrock-runtime.eu-central-1.amazonaws.com/anthropic/v1/messages', (string) $request->getUri() );
+            $this->assertEquals( 'Bearer test', $request->getHeaderLine( 'Authorization' ) );
+            $this->assertEquals( '', $request->getHeaderLine( 'x-api-key' ) );
+            $this->assertEquals( '2023-06-01', $request->getHeaderLine( 'anthropic-version' ) );
+        } );
+    }
+
+
+    public function testWriteEmptyPromptOmitsText() : void
+    {
+        $this->prisma( 'text', 'anthropic', ['api_key' => 'test'] )
+            ->response( [
+                'content' => [['type' => 'text', 'text' => 'a cat']],
+                'usage' => ['input_tokens' => 5, 'output_tokens' => 3]
+            ] )
+            ->write( '', [Image::fromBinary( 'PNG', 'image/png' )] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            // Anthropic rejects empty text blocks
+            $this->assertCount( 1, $body['messages'][0]['content'] );
+            $this->assertEquals( 'image', $body['messages'][0]['content'][0]['type'] );
+        } );
+    }
+
+
     public function testWriteError() : void
     {
         $this->expectException( PrismaException::class );
@@ -397,6 +455,23 @@ class AnthropicTest extends TestCase
             ->response( ['error' => ['message' => 'Bad request']], status: 400, reason: 'Bad Request' )
             ->ensure( 'write' )
             ->write( 'prompt' );
+    }
+
+
+    public function testWriteErrorCode() : void
+    {
+        try
+        {
+            $this->prisma( 'text', 'anthropic', ['api_key' => 'test'] )
+                ->response( ['error' => ['message' => 'Internal error']], status: 500, reason: 'Internal Server Error' )
+                ->write( 'prompt' );
+
+            $this->fail( 'No exception thrown' );
+        }
+        catch( PrismaException $e )
+        {
+            $this->assertEquals( 500, $e->getCode() );
+        }
     }
 
 
@@ -603,7 +678,9 @@ class AnthropicTest extends TestCase
 
             // an explicit adaptive thinking option takes precedence over the budget fallback
             $this->assertEquals( ['type' => 'adaptive'], $body['thinking'] );
-            $this->assertEquals( 'high', $body['effort'] );
+            // the effort level belongs inside output_config, not at the top level
+            $this->assertEquals( ['effort' => 'high'], $body['output_config'] );
+            $this->assertArrayNotHasKey( 'effort', $body );
         } );
     }
 
@@ -711,6 +788,24 @@ class AnthropicTest extends TestCase
         } );
 
         $this->assertEquals( 'An image of a cat', $response->text() );
+    }
+
+
+    public function testWriteWithFilesPromptFirst() : void
+    {
+        $this->prisma( 'text', 'anthropic', ['api_key' => 'test'] )
+            ->response( [
+                'content' => [['type' => 'text', 'text' => 'An image of a cat']],
+                'usage' => ['input_tokens' => 10, 'output_tokens' => 5]
+            ] )
+            ->write( 'Describe this image', [Image::fromBinary( 'PNG', 'image/png' )], ['prompt_first' => true] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( 'text', $body['messages'][0]['content'][0]['type'] );
+            $this->assertEquals( 'image', $body['messages'][0]['content'][1]['type'] );
+            $this->assertArrayNotHasKey( 'prompt_first', $body );
+        } );
     }
 
 

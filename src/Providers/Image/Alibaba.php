@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Vectorize;
 use Aimeos\Prisma\Exceptions\PrismaException;
@@ -14,6 +15,11 @@ use Psr\Http\Message\ResponseInterface;
 
 class Alibaba extends Base implements Imagine, Vectorize
 {
+    use HasImageSize;
+
+    // Sizes supported by Qwen image models before 2.0, the other models support any size
+    private const SIZES = ['1664*928', '1472*1104', '1328*1328', '1104*1472', '928*1664'];
+
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
         $model = $this->modelName( 'wan2.7-image-pro' );
@@ -35,11 +41,12 @@ class Alibaba extends Base implements Imagine, Vectorize
             }
         }
 
-        $allowed = $this->allowed( $options, $names );
+        $sizes = $qimg2 || $wan || $zimg ? null : self::SIZES;
+        $allowed = $this->resize( $this->allowed( $options, $names ), $sizes, fn( $size ) => ['size' => strtr( $size, 'x', '*' )] );
         $sequential = $wan27 && ( $allowed['enable_sequential'] ?? false ) === true;
         $allowed = $this->sanitize( $allowed, [
             'n' => $qimg2 ? range( 1, 6 ) : ( $sequential ? range( 1, 12 ) : ( $wan ? range( 1, 4 ) : [1] ) ),
-            'size' => $qimg2 || $wan || $zimg ? null : ['1664*928', '1472*1104', '1328*1328', '1104*1472', '928*1664'],
+            'size' => $sizes,
         ] );
 
         $content = [['text' => $prompt]];

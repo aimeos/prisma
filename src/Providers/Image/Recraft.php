@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Background;
 use Aimeos\Prisma\Contracts\Image\Erase;
 use Aimeos\Prisma\Contracts\Image\Imagine;
@@ -20,6 +21,23 @@ use Aimeos\Prisma\Responses\FileResponse;
 class Recraft extends Base
     implements Background, Erase, Imagine, Inpaint, Isolate, Repaint, Uncrop, Upscale
 {
+    use HasImageSize;
+
+    // Sizes of the model families, other sizes use the aspect ratio
+    private const V3_SIZES = [
+        '1024x1024', '2048x1024', '1024x2048', '1536x1024', '1024x1536', '1365x1024', '1024x1365', '1280x1024', '1024x1280',
+        '1024x1707', '1434x1024', '1024x1434', '1820x1024', '1024x1820',
+    ];
+    private const V4_SIZES = [
+        '1024x1024', '1536x768', '768x1536', '1280x832', '832x1280', '1216x896', '896x1216', '1152x896', '896x1152',
+        '832x1344', '1280x896', '896x1280', '1344x768', '768x1344',
+    ];
+    private const V4_PRO_SIZES = [
+        '2048x2048', '3072x1536', '1536x3072', '2560x1664', '1664x2560', '2432x1792', '1792x2432', '2304x1792', '1792x2304',
+        '1664x2688', '2560x1792', '1792x2560', '2688x1536', '1536x2688',
+    ];
+    private const RATIOS = ['1:1', '2:1', '1:2', '3:2', '2:3', '4:3', '3:4', '5:4', '4:5', '6:10', '14:10', '10:14', '16:9', '9:16'];
+
     public function __construct( array $config )
     {
         if( !isset( $config['api_key'] ) ) {
@@ -80,7 +98,13 @@ class Recraft extends Base
         }
 
         $allowed = $this->generationOptions( $options, $images ? 'recraftv4_styles' : 'recraftv4_1' );
-        $allowed += $this->allowed( $options, ['size', 'random_seed'] );
+        $model = (string) $allowed['model'];
+        $sizes = match( true ) {
+            str_starts_with( $model, 'recraftv2' ) || str_starts_with( $model, 'recraftv3' ) => self::V3_SIZES,
+            str_contains( $model, 'pro' ) => self::V4_PRO_SIZES,
+            default => self::V4_SIZES,
+        };
+        $allowed += $this->resize( $this->allowed( $options, ['size', 'random_seed'] ), [...$sizes, ...self::RATIOS] );
 
         return $this->request( 'generations', $data + $allowed );
     }

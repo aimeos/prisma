@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Image\Background;
 use Aimeos\Prisma\Contracts\Image\Imagine;
@@ -21,9 +22,14 @@ use Aimeos\Prisma\Responses\FileResponse;
 
 class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Relocate, Repaint, Resume, Uncrop, Upscale
 {
+    use HasImageSize;
+
     // Status path whose job ID can't be a dot segment or contain encoded characters
     private const HOSTS = '#^firefly-[a-z0-9-]+\.adobe\.io$#D';
     private const STATUS = '#(/v\d+)/status/(\w[\w:.-]*)$#D';
+    // Aspect ratios of Image5 and sizes of Image3/4
+    private const RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16'];
+    private const SIZES = ['2048x2048', '2304x1792', '1792x2304', '2688x1536'];
 
 
     /**
@@ -109,6 +115,11 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
 
         if( $model === 'image5' )
         {
+            // references require the aspect ratio of the image
+            if( !$image ) {
+                $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspectRatio' => $ratio] );
+            }
+
             if( $image && isset( $options['aspectRatio'] ) && $options['aspectRatio'] !== 'auto' ) {
                 throw new BadRequestException( 'Image5 references require aspectRatio auto or omitted' );
             }
@@ -123,6 +134,9 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
             return $this->request( 'v4/images/generate-async', $data + $allowed, $model );
         }
 
+        $options = $this->resize( $options, self::SIZES, fn( $size, $width, $height ) => [
+            'size' => ['width' => $width, 'height' => $height]
+        ] );
         $allowed = $this->allowed( $options, [
             'contentClass', 'customModelId', 'negativePrompt', 'numVariations', 'promptBiasingLocaleCode',
             'seeds', 'size', 'structure', 'style', 'upsamplerType', 'visualIntensity'

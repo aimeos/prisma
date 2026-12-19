@@ -47,6 +47,52 @@ class BlackforestlabsTest extends TestCase
     }
 
 
+    public function testImagineSize() : void
+    {
+        $this->prisma( 'image', 'blackforestlabs', ['api_key' => 'test'] )
+            ->response( ['id' => 'image_1', 'polling_url' => 'https://api.bfl.ai/v1/get_result?id=1'] )
+            ->imagine( 'prompt', [], ['size' => ['1536x1024', '1024x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            $this->assertSame( 1536, $body['width'] );
+            $this->assertSame( 1024, $body['height'] );
+            $this->assertArrayNotHasKey( 'size', $body );
+        } );
+    }
+
+
+    public function testImagineSizeRatio() : void
+    {
+        $this->prisma( 'image', 'blackforestlabs', ['api_key' => 'test'] )
+            ->response( ['id' => 'image_1', 'polling_url' => 'https://api.bfl.ai/v1/get_result?id=1'] )
+            ->model( 'flux-kontext-pro' )
+            ->imagine( 'prompt', [], ['size' => '1792x1024'] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            $this->assertSame( '7:4', $body['aspect_ratio'] );
+            $this->assertArrayNotHasKey( 'size', $body );
+        } );
+    }
+
+
+    public function testImagineSizeLimit() : void
+    {
+        $this->prisma( 'image', 'blackforestlabs', ['api_key' => 'test'] )
+            ->response( ['id' => 'image_1', 'polling_url' => 'https://api.bfl.ai/v1/get_result?id=1'] )
+            ->model( 'flux-pro-1.1' )
+            ->imagine( 'prompt', [], ['size' => ['2048x1152', '1440x800']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            // 2048 exceeds the maximum of 1440 pixels
+            $this->assertSame( 1440, $body['width'] );
+            $this->assertSame( 800, $body['height'] );
+        } );
+    }
+
+
     public function testImagineNotFound() : void
     {
         $prisma = $this->prisma( 'image', 'blackforestlabs', ['api_key' => 'test'] );

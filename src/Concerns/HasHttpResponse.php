@@ -243,7 +243,7 @@ trait HasHttpResponse
 
 
     /**
-     * Throws a typed exception based on the HTTP status code.
+     * Throws a typed exception based on the HTTP status code, which is also the exception code.
      *
      * @param int $status HTTP status code
      * @param string $message Error message
@@ -257,20 +257,20 @@ trait HasHttpResponse
         {
             case 409:
             case 422:
-            case 400: throw new \Aimeos\Prisma\Exceptions\BadRequestException( $message );
-            case 401: throw new \Aimeos\Prisma\Exceptions\UnauthorizedException( $message );
-            case 402: throw new \Aimeos\Prisma\Exceptions\PaymentRequiredException( $message );
-            case 403: throw new \Aimeos\Prisma\Exceptions\ForbiddenException( $message );
+            case 400: throw new \Aimeos\Prisma\Exceptions\BadRequestException( $message, $status );
+            case 401: throw new \Aimeos\Prisma\Exceptions\UnauthorizedException( $message, $status );
+            case 402: throw new \Aimeos\Prisma\Exceptions\PaymentRequiredException( $message, $status );
+            case 403: throw new \Aimeos\Prisma\Exceptions\ForbiddenException( $message, $status );
             case 410:
-            case 404: throw new \Aimeos\Prisma\Exceptions\NotFoundException( $message );
-            case 413: throw new \Aimeos\Prisma\Exceptions\SizeException( $message );
-            case 429: throw ( new \Aimeos\Prisma\Exceptions\RateLimitException( $message ) )
+            case 404: throw new \Aimeos\Prisma\Exceptions\NotFoundException( $message, $status );
+            case 413: throw new \Aimeos\Prisma\Exceptions\SizeException( $message, $status );
+            case 429: throw ( new \Aimeos\Prisma\Exceptions\RateLimitException( $message, $status ) )
                 ->withRetryAfter( $response ? $this->retryHeader( $response ) : null );
             case 502:
             case 504:
             case 529: // Anthropic and TypeSafe report overload with 529
-            case 503: throw new \Aimeos\Prisma\Exceptions\OverloadedException( $message );
-            default: throw new \Aimeos\Prisma\Exceptions\PrismaException( $message );
+            case 503: throw new \Aimeos\Prisma\Exceptions\OverloadedException( $message, $status );
+            default: throw new \Aimeos\Prisma\Exceptions\PrismaException( $message, $status );
         }
     }
 

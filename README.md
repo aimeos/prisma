@@ -326,6 +326,28 @@ For gateways that expose only Chat Completions, use a matching provider such as
 Always set `model()` because the default model names won't exist there. If the
 service path has a prefix before `/v1`, the `url` must end with a slash.
 
+### Anthropic-compatible gateways
+
+The `anthropic` text provider sends the key as `x-api-key`. Gateways serving the
+Messages API with a bearer token, like the Anthropic endpoint of AWS Bedrock,
+need `'auth' => 'bearer'` and their base `url` ending with a slash:
+
+```php
+$text = Prisma::text()
+    ->using( 'anthropic', [
+        'api_key' => 'xxx', // Bedrock API key
+        'auth' => 'bearer',
+        'url' => 'https://bedrock-runtime.eu-central-1.amazonaws.com/anthropic/',
+    ] )
+    ->model( 'eu.anthropic.claude-sonnet-5' )
+    ->write( 'Summarize this document', $files, ['effort' => 'medium', 'prompt_first' => true] )
+    ->text();
+```
+
+The `effort` option is sent as `output_config.effort`. Anthropic places the files
+before the prompt; `prompt_first` sends the prompt first instead. An empty prompt
+sends the files alone.
+
 ### ensure
 
 Ensures that the provider has implemented the method.
@@ -830,6 +852,10 @@ $rateLimit?->retryAfter(); // int|null — retry after seconds
 ```
 
 Returns `null` if the provider does not return rate limit headers.
+
+A failed request throws an exception typed by its HTTP status, e.g. `RateLimitException`
+for 429 or `OverloadedException` for 502, 503, 504 and 529, and `getCode()` returns the
+status itself, so a caller running its own retries can tell a 500 from other failures.
 
 ## Schemas
 
@@ -1752,6 +1778,25 @@ public function imagine( string $prompt, array $images = [], array $options = []
 * @param **array&#60;string, mixed&#62;** `$options` Provider specific options
 * @return **FileResponse** Response file
 
+The `size` option works for all providers except fal and Clipdrop: pass `"WIDTHxHEIGHT"`, an aspect ratio
+like `"16:9"` or a list of them in the order of preference. Aspect ratios become a size of around one megapixel
+with exactly that ratio. For providers with fixed sizes or aspect ratios, Prisma picks the one with the closest
+aspect ratio of the same orientation (or square) and then the closest number of pixels, e.g. `1536x1024` for
+`16:9` with OpenAI. For providers accepting any size, the size must be within their limits. Prisma sends the size
+in the provider's own format, e.g. `1664*928` for Alibaba, `aspect_ratio` for Stability AI or `width` and `height`
+for Black Forest Labs. If no entry fits, the option is dropped and the provider uses its default size.
+Native values like `"auto"` are passed unchanged:
+
+```php
+Prisma::image()
+    ->using( 'gemini', ['api_key' => 'xxx'] )
+    ->imagine( 'A watercolor lighthouse at dusk', [], ['size' => ['1536x1024', '1792x1024']] );
+
+Prisma::image()
+    ->using( 'openai', ['api_key' => 'xxx'] )
+    ->imagine( 'A watercolor lighthouse at dusk', [], ['size' => '16:9'] );
+```
+
 **Supported options:**
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/firefly_image_v5_generate_async_v4) ([Image3/4](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/generateImagesV3Async))
@@ -1820,7 +1865,7 @@ Prisma::image()->using( 'hydracept', [
 
 *Note: Bedrock uses Stable Diffusion 3.5 Large in `us-west-2` by default, the only region offering Stability text to image models. A `url` in the configuration replaces it, also for the other Bedrock image methods, which use `us-east-1` otherwise.*
 
-ImagineArt uses `imagineart-2.0` for prompts and switches to `imagineart-2.0-edit` when reference images are passed. Other catalog models can be selected with `model()`, e.g. `imagineart-1.5-pro` for the `style` option. Prisma maps `aspectRatio` and passes the native `aspect_ratio`, `style` and `resolution` options through, so only send the fields the selected model accepts. Reference images must be public HTTPS URLs because the API fetches them while the generation runs.
+ImagineArt uses `imagineart-2.0` for prompts and switches to `imagineart-2.0-edit` when reference images are passed. Other catalog models can be selected with `model()`, e.g. `imagineart-1.5-pro` for the `style` option. Prisma maps `size` to the `1:1`, `16:9` and `9:16` aspect ratios of the default models and passes the native `aspect_ratio`, `style` and `resolution` options through, so only send the fields the selected model accepts. Reference images must be public HTTPS URLs because the API fetches them while the generation runs.
 
 *Note: The Hydracept `billingMode`, `credentialSource`, `executionPreference` and `maximumCharge` options control billing and execution of a job, so don't pass end-user input to them unfiltered.*
 

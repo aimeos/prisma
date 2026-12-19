@@ -103,6 +103,52 @@ class OpenaiTest extends TestCase
     }
 
 
+    public function testImagineSizeList() : void
+    {
+        $this->prisma( 'image', 'openai', ['api_key' => 'test'] )
+            ->response( json_encode( ['created' => 1713833628, 'data' => [['b64_json' => 'iVBORw0KGgo=']]] ) )
+            ->model( 'dall-e-3' )
+            ->ensure( 'imagine' )
+            ->imagine( 'prompt', [], ['size' => ['1536x1024', '1792x1024', '1024x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            // the first size supported by the model is used
+            $this->assertEquals( '1792x1024', $body['size'] );
+        } );
+    }
+
+
+    public function testImagineSizeListAny() : void
+    {
+        $this->prisma( 'image', 'openai', ['api_key' => 'test'] )
+            ->response( json_encode( ['created' => 1713833628, 'data' => [['b64_json' => 'iVBORw0KGgo=']]] ) )
+            ->ensure( 'imagine' )
+            ->imagine( 'prompt', [], ['size' => ['2048x1152', '1024x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( '2048x1152', $body['size'] );
+        } );
+    }
+
+
+    public function testImagineSizeListClosest() : void
+    {
+        $this->prisma( 'image', 'openai', ['api_key' => 'test'] )
+            ->response( json_encode( ['created' => 1713833628, 'data' => [['b64_json' => 'iVBORw0KGgo=']]] ) )
+            ->model( 'dall-e-2' )
+            ->ensure( 'imagine' )
+            ->imagine( 'prompt', [], ['size' => ['1536x1024', '1792x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            // dall-e-2 only supports square sizes
+            $this->assertEquals( '1024x1024', $body['size'] );
+        } );
+    }
+
+
     public function testInpaint() : void
     {
         $base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC';

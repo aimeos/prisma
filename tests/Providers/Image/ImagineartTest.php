@@ -25,7 +25,7 @@ class ImagineartTest extends TestCase
         ]] );
 
         $response = $this->provider()->ensure( 'imagine' )->imagine( 'A grumpy cat', [], [
-            'aspectRatio' => '16:9',
+            'size' => '1920x1080',
             'seed' => 42,
         ] );
 
@@ -99,6 +99,21 @@ class ImagineartTest extends TestCase
         $this->expectException( FailedException::class );
         $this->expectExceptionMessage( 'Content blocked' );
         $this->provider()->imagine( 'A grumpy cat' )->ready();
+    }
+
+
+    public function testImagineSize() : void
+    {
+        $this->prisma( 'image', 'imagineart', ['api_key' => 'test'] )
+            ->response( ['data' => ['id' => 'gen-6', 'status' => 'pending']], [], 202 );
+        $this->response( ['data' => ['id' => 'gen-7', 'status' => 'pending']], [], 202 );
+
+        $this->provider()->imagine( 'A grumpy cat', [], ['size' => '21:9'] )->jobId();
+        $this->provider()->imagine( 'A grumpy cat', [], ['size' => '832x1216'] )->jobId();
+
+        $requests = $this->requests();
+        $this->assertSame( '16:9', json_decode( (string) $requests[0]->getBody(), true )['input']['aspect_ratio'] );
+        $this->assertSame( '9:16', json_decode( (string) $requests[1]->getBody(), true )['input']['aspect_ratio'] );
     }
 
 

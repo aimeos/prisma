@@ -26,7 +26,10 @@ class Anthropic extends Base
             throw new PrismaException( 'No API key' );
         }
 
-        $this->header( 'x-api-key', $this->config( $config, 'api_key' ) );
+        // Gateways serving the Messages API, like Bedrock's "/anthropic/" endpoint, take the key as bearer token
+        $this->config( $config, 'auth' ) === 'bearer'
+            ? $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) )
+            : $this->header( 'x-api-key', $this->config( $config, 'api_key' ) );
         $this->header( 'anthropic-version', '2023-06-01' );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.anthropic.com' ) );
     }
@@ -35,13 +38,18 @@ class Anthropic extends Base
     /**
      * Builds content blocks with images and text in Anthropic format.
      *
+     * The prompt follows the files unless $first is set; an empty prompt adds no text block
+     * as Anthropic rejects empty ones.
+     *
      * @param string $prompt Text prompt
      * @param array<int, \Aimeos\Prisma\Files\File> $files Image files
+     * @param bool $first TRUE to send the prompt before the files
      * @return array<int, array<string, mixed>> Content blocks
      */
-    protected function content( string $prompt, array $files ) : array
+    protected function content( string $prompt, array $files, bool $first = false ) : array
     {
         $content = [];
+        $text = $prompt !== '' ? [['type' => 'text', 'text' => $prompt]] : [];
 
         foreach( $files as $file )
         {
@@ -74,9 +82,7 @@ class Anthropic extends Base
             ];
         }
 
-        $content[] = ['type' => 'text', 'text' => $prompt];
-
-        return $content;
+        return $first ? array_merge( $text, $content ) : array_merge( $content, $text );
     }
 
 

@@ -38,6 +38,19 @@ class BedrockTest extends TestCase
     }
 
 
+    public function testImagineSize() : void
+    {
+        $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] )
+            ->response( '{"images": ["' . base64_encode( 'PNG' ) . '"]}' )
+            ->imagine( 'prompt', [], ['size' => ['1792x1024', '1024x1024']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( (string) $request->getBody(), true );
+            $this->assertEquals( ['prompt' => 'prompt', 'aspect_ratio' => '16:9'], $body );
+        } );
+    }
+
+
     public function testImagineImage() : void
     {
         $file = $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] )

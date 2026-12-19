@@ -3,6 +3,7 @@
 namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Concerns\HasImageResponse;
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Repaint;
 use Aimeos\Prisma\Exceptions\BadRequestException;
@@ -14,6 +15,7 @@ use Aimeos\Prisma\Responses\FileResponse;
 class Meta extends Base implements Imagine, Repaint
 {
     use HasImageResponse;
+    use HasImageSize;
 
 
     /**
@@ -29,7 +31,7 @@ class Meta extends Base implements Imagine, Repaint
         $request = [
             'model' => $this->modelName( 'muse-image-1.0' ),
             'prompt' => $prompt,
-        ] + $this->allowed( $options, ['n', 'size', 'response_format', 'output_format', 'reasoning_strength', 'moderation', 'user'] );
+        ] + $this->resize( $this->allowed( $options, ['n', 'size', 'response_format', 'output_format', 'reasoning_strength', 'moderation', 'user'] ) );
 
         if( $images ) {
             $request['images'] = $this->sources( $images );

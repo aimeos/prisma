@@ -3,6 +3,7 @@
 namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Concerns\HasImageResponse;
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Describe;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Inpaint;
@@ -15,7 +16,15 @@ use Aimeos\Prisma\Responses\TextResponse;
 
 class Openai extends Base implements Describe, Imagine, Inpaint
 {
+    // Sizes supported by the models, gpt-image-2 supports any size
+    private const SIZES = [
+        'gpt-image-1' => ['1536x1024', '1024x1536', '1024x1024', 'auto'],
+        'dall-e-3' => ['1792x1024', '1024x1792', '1024x1024', 'auto'],
+        'dall-e-2' => ['1024x1024', '512x512', '256x256', 'auto'],
+    ];
+
     use HasImageResponse;
+    use HasImageSize;
 
 
     public function describe( Image $image, ?string $lang = null, array $options = [] ) : TextResponse
@@ -104,8 +113,10 @@ class Openai extends Base implements Describe, Imagine, Inpaint
             default => [],
         };
 
+        $sizes = $model === 'gpt-image-2' ? null : self::SIZES[$model] ?? ['auto'];
+
         $allowed = $this->allowed( $options, array_merge( $names, ['quality', 'size', 'user'] ) );
-        $allowed = $this->sanitize( $allowed, [
+        $allowed = $this->sanitize( $this->resize( $allowed, $sizes ), [
             'background' => match( $model ) {
                 'gpt-image-1' => ['transparent', 'opaque', 'auto'],
                 'gpt-image-2' => ['opaque', 'auto'],
@@ -125,13 +136,7 @@ class Openai extends Base implements Describe, Imagine, Inpaint
                 'dall-e-2' => ['standard'],
                 default => [],
             },
-            'size' => match( $model ) {
-                'gpt-image-1' => ['1536x1024', '1024x1536', '1024x1024', 'auto'],
-                'gpt-image-2' => null,
-                'dall-e-3' => ['1792x1024', '1024x1792', '1024x1024', 'auto'],
-                'dall-e-2' => ['1024x1024', '512x512', '256x256', 'auto'],
-                default => ['auto'],
-            },
+            'size' => $sizes,
             'style' => match( $model ) {
                 'dall-e-3' => ['vivid', 'natural'],
                 default => [],

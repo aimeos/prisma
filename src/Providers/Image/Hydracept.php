@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Image;
 
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Files\Image;
@@ -11,6 +12,8 @@ use Aimeos\Prisma\Responses\FileResponse;
 
 class Hydracept extends Base implements Imagine
 {
+    use HasImageSize;
+
     protected const PREFIX = 'image/';
 
     private const CAPABILITY = 'image.generate.v1';
@@ -18,6 +21,7 @@ class Hydracept extends Base implements Imagine
 
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
+        $options = $this->resize( $options, null, fn( $size, $width, $height ) => ['width' => $width, 'height' => $height] );
         $input = ['prompt' => $prompt] + $this->allowed( $options, [
             'width', 'height', 'quality', 'variantCount', 'requestTransparentOutput',
             'transparencyMethod', 'transparentRegions', 'keyColor', 'sheet', 'adapters',

@@ -15,8 +15,9 @@ class Anthropic extends Base implements Stream, Structure, Write
 {
     public function stream( string $prompt, array $files = [], array $options = [] ) : TextResponse
     {
+        $first = !empty( $options['prompt_first'] );
         $options = $this->allowed( $options, ['citations', 'temperature', 'top_p', 'top_k', 'thinking', 'effort'] );
-        $messages = array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $prompt, $files )]] );
+        $messages = array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $prompt, $files, $first )]] );
 
         return $this->streamGenerate( $messages, $options );
     }
@@ -26,17 +27,18 @@ class Anthropic extends Base implements Stream, Structure, Write
     public function structure( string $prompt, Schema $schema, array $files = [], array $options = [] ) : TextResponse
     {
         $mode = $options['mode'] ?? null;
+        $first = !empty( $options['prompt_first'] );
         $options = $this->allowed( $options, ['temperature', 'top_p', 'top_k', 'thinking', 'effort'] );
 
         if( Mode::from( $mode )->isJson() )
         {
             // JSON mode: embed the schema in the prompt and parse the JSON from the response text.
-            $messages = array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $schema->toPrompt( $prompt ), $files )]] );
+            $messages = array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $schema->toPrompt( $prompt ), $files, $first )]] );
         }
         else
         {
             $options['output_config'] = ['format' => ['type' => 'json_schema', 'schema' => $this->jsonSchema( $schema->toArray() )]];
-            $messages = array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $prompt, $files )]] );
+            $messages = array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $prompt, $files, $first )]] );
         }
 
         $response = $this->generate( $messages, $options );
@@ -47,10 +49,11 @@ class Anthropic extends Base implements Stream, Structure, Write
 
     public function write( string $prompt, array $files = [], array $options = [] ) : TextResponse
     {
+        $first = !empty( $options['prompt_first'] );
         $options = $this->allowed( $options, ['citations', 'temperature', 'top_p', 'top_k', 'thinking', 'effort'] );
 
         return $this->generate(
-            array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $prompt, $files )]] ),
+            array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $prompt, $files, $first )]] ),
             $options
         );
     }
@@ -169,6 +172,12 @@ class Anthropic extends Base implements Stream, Structure, Write
             'messages' => $messages,
             'max_tokens' => $this->maxTokens() ?? 4096,
         ] + ( $stream ? ['stream' => true] : [] ) + $options;
+
+        // the Messages API takes the effort level inside "output_config", beside a structured output format
+        if( isset( $params['effort'] ) ) {
+            $params['output_config'] = ['effort' => $params['effort']] + ( $params['output_config'] ?? [] );
+            unset( $params['effort'] );
+        }
 
         // an explicit "thinking" option wins; otherwise withThinkingBudget() enables a fixed budget
         if( !isset( $params['thinking'] ) && $this->reasoningEnabled() !== false && ( $thinkingBudget = $this->thinkingBudget() ) ) {

@@ -3,6 +3,7 @@
 namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Concerns\HasImageResponse;
+use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Repaint;
 use Aimeos\Prisma\Exceptions\BadRequestException;
@@ -13,7 +14,11 @@ use Aimeos\Prisma\Responses\FileResponse;
 
 class Xai extends Base implements Imagine, Repaint
 {
+    // Supported aspect ratios of the generated images
+    private const RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2', '19.5:9', '9:19.5', '20:9', '9:20', '21:9', '5:2'];
+
     use HasImageResponse;
+    use HasImageSize;
 
 
     /**
@@ -40,6 +45,8 @@ class Xai extends Base implements Imagine, Repaint
 
             $sources[] = ['type' => 'image_url', 'url' => $image->uri()];
         }
+
+        $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspect_ratio' => $ratio] );
 
         $request = [
             'model' => $this->modelName( 'grok-imagine-image-2.0' ),
