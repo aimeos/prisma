@@ -25,7 +25,7 @@ class ResumeTest extends TestCase
             'byteplus' => ['byteplus', 'task-1', 'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks/task-1'],
             'kling' => ['kling', 'task-1', 'https://api-singapore.klingai.com/tasks?task_ids=task-1'],
             'luma' => ['luma', 'gen-1', 'https://agents.lumalabs.ai/v1/generations/gen-1'],
-            'minimax' => ['minimax', 'task-1', 'https://api.minimax.io/v1/query/video_generation?task_id=task-1'],
+            'minimax' => ['minimax', 'task-1', 'https://api.minimax.io/v2/query/video_generation/task-1'],
             'openrouter' => ['openrouter', 'job-1', 'https://openrouter.ai/api/v1/videos/job-1', ['status' => 'pending']],
             'runway' => ['runway', 'task-1', 'https://api.dev.runwayml.com/v1/tasks/task-1'],
             'xai' => ['xai', 'video-1', 'https://api.x.ai/v1/videos/video-1'],

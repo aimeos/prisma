@@ -2784,7 +2784,7 @@ forwards audio-only references; the selected model determines whether they are a
 | ImagineArt        | image | image | image, audio |
 | Kling             | image | image | image, video; frames take precedence |
 | Luma Ray          | image | image | -        |
-| MiniMax Hailuo    | image | image | image    |
+| MiniMax H3        | image | image | image, video, audio; frames take precedence |
 | Openrouter        | image | image | image, video, audio |
 | Runway            | image | image | -        |
 | xAI Grok Imagine  | image | -     | image    |
@@ -2818,7 +2818,7 @@ see the [migration note](CUSTOM-PROVIDERS.md#async-operations).
 * [ImagineArt](https://platform.imagine.art/docs)
 * [Kling](https://kling.ai/document-api/api/video/3-0-omni/text-to-video)
 * [Luma Ray](https://docs.agents.lumalabs.ai/api/resources/generations/methods/create/)
-* [MiniMax Hailuo](https://platform.minimax.io/docs/api-reference/video-generation-t2v)
+* [MiniMax H3](https://platform.minimax.io/docs/api-reference/video-generation-v2-create)
 * Openrouter
 * [Runway](https://docs.dev.runwayml.com/api/)
 * [xAI Grok Imagine](https://docs.x.ai/developers/model-capabilities/video/generation)
