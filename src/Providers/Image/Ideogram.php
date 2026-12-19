@@ -284,7 +284,7 @@ class Ideogram
 
 
     /**
-     * Generates images with Ideogram 4.0.
+     * Generates images with Ideogram 4.6.
      *
      * @param string $prompt Prompt describing the image
      * @param array<string, mixed> $options Provider specific options
@@ -293,14 +293,17 @@ class Ideogram
      */
     protected function generate( string $prompt, array $options, bool $async ) : FileResponse
     {
-        $options = $this->resize( $options, $this->v4Options()['resolution'], fn( $size ) => ['resolution' => $size] );
-        $allowed = $this->allowed( $options, [
-            'enable_copyright_detection', 'magic_prompt', 'rendering_speed', 'resolution', 'seed'
+        $allowed = $this->allowed( $this->resize( $options ), [
+            'background', 'enable_copyright_detection', 'magic_prompt', 'quality', 'seed', 'size'
         ] );
-        $allowed = $this->sanitize( $allowed, $this->v4Options() );
+        $allowed = $this->sanitize( $allowed, [
+            'background' => ['auto', 'transparent', 'opaque'],
+            'magic_prompt' => ['auto', 'on', 'off'],
+            'quality' => ['very_low', 'low', 'medium', 'high'],
+        ] );
 
-        $request = ['prompt' => $prompt] + $allowed + ( $async ? ['async' => true] : [] );
-        $response = $this->client()->post( 'v2/image/generate/ideogram-4', ['json' => $request] );
+        $request = $this->multipart( ['prompt' => $prompt] + $allowed + ( $async ? ['async' => true] : [] ) );
+        $response = $this->client()->post( 'v2/image/generate/ideogram-4-6', ['multipart' => $request] );
 
         return $async ? $this->toAsyncResponse( $response ) : $this->toFileResponse( $response );
     }
@@ -326,9 +329,9 @@ class Ideogram
         ] );
         $allowed = $this->sanitize( $allowed, [
             'aspect_ratio' => $ratios,
-            'magic_prompt' => $this->v4Options()['magic_prompt'],
+            'magic_prompt' => $this->options()['magic_prompt'],
             'output_resolution' => ['1k', '2k', '4k', '8k'],
-            'rendering_speed' => $this->v4Options()['rendering_speed'],
+            'rendering_speed' => $this->options()['rendering_speed'],
         ] );
 
         $request = ['prompt' => $prompt] + $allowed + ( $async ? ['async' => true] : [] );
@@ -497,7 +500,7 @@ class Ideogram
 
 
     /**
-     * Remixes the image with Ideogram 4.0.
+     * Remixes the image with Ideogram 4.6.
      *
      * @param Image $image Input image
      * @param string $prompt Editing instruction
@@ -506,13 +509,13 @@ class Ideogram
      */
     protected function remix( Image $image, string $prompt, array $options ) : FileResponse
     {
-        $allowed = $this->allowed( $options, [
-            'enable_copyright_detection', 'image_weight', 'rendering_speed', 'resolution'
+        $allowed = $this->allowed( $this->resize( $options ), [
+            'enable_copyright_detection', 'image_weight', 'quality', 'size'
         ] );
-        $allowed = $this->sanitize( $allowed, $this->v4Options() );
+        $allowed = $this->sanitize( $allowed, ['quality' => ['low', 'medium', 'high']] );
 
         $request = $this->multipart( ['prompt' => $prompt] + $allowed, ['image' => $image] );
-        $response = $this->client()->post( 'v2/image/remix/ideogram-4', ['multipart' => $request] );
+        $response = $this->client()->post( 'v2/image/remix/ideogram-4-6', ['multipart' => $request] );
 
         return $this->toFileResponse( $response );
     }
@@ -640,28 +643,6 @@ class Ideogram
         }
 
         return array_filter( $allowed, fn( $value ) => $value !== null );
-    }
-
-
-    /**
-     * Returns the options supported by Ideogram 4.0 endpoints.
-     *
-     * @return array<string, array<int, mixed>|null> List of option names and their possible values
-     */
-    protected function v4Options() : array
-    {
-        return [
-            'magic_prompt' => ['auto', 'on', 'off'],
-            'rendering_speed' => ['turbo', 'default', 'quality'],
-            'resolution' => [
-                '2048x2048', '1440x2880', '2880x1440', '1664x2496', '2496x1664', '1792x2240', '2240x1792',
-                '1440x2560', '2560x1440', '1600x2560', '2560x1600', '1728x2304', '2304x1728', '1296x3168',
-                '3168x1296', '1152x2944', '2944x1152', '1248x3328', '3328x1248', '1280x3072', '3072x1280',
-                '1024x3072', '3072x1024', '1024x1024', '896x1120', '1120x896', '864x1152', '1152x864',
-                '832x1248', '1248x832', '800x1280', '1280x800', '720x1280', '1280x720', '720x1440',
-                '1440x720', '512x1536', '1536x512'
-            ],
-        ];
     }
 
 
