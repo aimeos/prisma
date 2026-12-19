@@ -33,25 +33,26 @@ class Kling extends Base implements Imagine, Repaint, Resume
 
     public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse
     {
-        $prompt = ['type' => 'prompt', 'text' => $prompt];
+        $model = $this->modelName( 'kling-4.0' );
+        $item = ['type' => 'prompt', 'text' => $prompt];
 
-        // frames take precedence over references which require the Omni model
+        // frames take precedence over references which require the Omni endpoint
         if( !empty( $frames = $this->frames( $media ) ) ) {
-            return $this->submit( 'image-to-video/' . $this->modelName( 'kling-3.0' ), [
-                'contents' => array_merge( [$prompt], $frames ),
+            return $this->submit( 'image-to-video/' . $model, [
+                'contents' => array_merge( [$item], $frames ),
                 'settings' => $this->settings( $options, false ),
             ] );
         }
 
         if( !empty( $references = $this->references( $media ) ) ) {
-            return $this->submit( 'omni-video/' . $this->modelName( 'kling-3.0-omni' ), [
-                'contents' => array_merge( [$prompt], $references ),
+            return $this->submit( 'omni-video/' . $model, [
+                'contents' => array_merge( [$item], $references ),
                 'settings' => $this->settings( $options, true ),
             ] );
         }
 
-        return $this->submit( 'text-to-video/' . $this->modelName( 'kling-3.0' ), [
-            'contents' => [$prompt],
+        return $this->submit( 'text-to-video/' . $model, [
+            'prompt' => $prompt,
             'settings' => $this->settings( $options, true ),
         ] );
     }
@@ -65,15 +66,14 @@ class Kling extends Base implements Imagine, Repaint, Resume
         $contents = array_merge( [
             ['type' => 'prompt', 'text' => $prompt],
             ['type' => 'base_video', 'url' => $this->source( $video )],
-        ], array_slice( $images, 0, 4 ) );
+        ], $images );
 
-        // the edited video can keep its original sound but no native audio can be generated
-        $settings = ['audio' => ( $options['audio'] ?? false ) === true ? 'original' : 'off']
-            + $this->settings( $options, false );
+        // the edited video keeps its original sound or gets new audio generated, it can't be silent
+        $settings = ( $options['audio'] ?? null ) === true ? ['audio' => 'original'] : [];
 
-        return $this->submit( 'omni-video/' . $this->modelName( 'kling-3.0-omni' ), [
+        return $this->submit( 'omni-video/' . $this->modelName( 'kling-4.0' ), [
             'contents' => $contents,
-            'settings' => $settings,
+            'settings' => $settings + $this->settings( $options, false ),
         ] );
     }
 
@@ -151,10 +151,10 @@ class Kling extends Base implements Imagine, Repaint, Resume
 
 
     /**
-     * Builds the reference image and video entries for the Omni model.
+     * Builds the reference image and video entries for the Omni endpoint.
      *
      * @param array<string, mixed> $media Input media by semantic role
-     * @return array<int, array{type: string, url: string}> Reference entries
+     * @return array<int, array{type: string, url: string, id: string}> Reference entries
      */
     protected function references( array $media ) : array
     {
@@ -162,17 +162,15 @@ class Kling extends Base implements Imagine, Repaint, Resume
 
         foreach( is_array( $media['references'] ?? null ) ? $media['references'] : [] as $reference )
         {
-            if( $reference instanceof Image ) {
-                $images[] = ['type' => 'refer_image', 'url' => $this->source( $reference )];
-            } elseif( $reference instanceof Video ) {
-                $videos[] = ['type' => 'feature_video', 'url' => $this->source( $reference )];
+            // IDs are required for multiple references of the same type, e.g. @image_1 in the prompt
+            if( $reference instanceof Image && count( $images ) < 10 ) {
+                $images[] = ['type' => 'refer_image', 'url' => $this->source( $reference ), 'id' => 'image_' . ( count( $images ) + 1 )];
+            } elseif( $reference instanceof Video && count( $videos ) < 5 ) {
+                $videos[] = ['type' => 'feature_video', 'url' => $this->source( $reference ), 'id' => 'video_' . ( count( $videos ) + 1 )];
             }
         }
 
-        // one reference video at most and fewer reference images if a video is used
-        $videos = array_slice( $videos, 0, 1 );
-
-        return array_merge( array_slice( $images, 0, empty( $videos ) ? 7 : 4 ), $videos );
+        return array_merge( $images, $videos );
     }
 
 
@@ -188,23 +186,19 @@ class Kling extends Base implements Imagine, Repaint, Resume
         $settings = [];
 
         if( is_int( $options['duration'] ?? null ) ) {
-            $settings['duration'] = max( 3, min( 15, $options['duration'] ) );
+            $settings['duration'] = max( 3, min( 30, $options['duration'] ) );
         }
 
         if( in_array( $options['resolution'] ?? null, ['720p', '1080p', '4k'], true ) ) {
             $settings['resolution'] = $options['resolution'];
         }
 
-        if( $ratio && in_array( $options['aspectRatio'] ?? null, ['16:9', '9:16', '1:1'], true ) ) {
+        if( in_array( $options['dynamic_range'] ?? null, ['sdr', 'hdr'], true ) ) {
+            $settings['dynamic_range'] = $options['dynamic_range'];
+        }
+
+        if( $ratio && in_array( $options['aspectRatio'] ?? null, ['21:9', '16:9', '9:16', '1:1', '4:3', '3:4'], true ) ) {
             $settings['aspect_ratio'] = $options['aspectRatio'];
-        }
-
-        if( is_bool( $options['audio'] ?? null ) ) {
-            $settings['audio'] = $options['audio'] ? 'native' : 'off';
-        }
-
-        if( is_bool( $options['multi_shot'] ?? null ) ) {
-            $settings['multi_shot'] = $options['multi_shot'];
         }
 
         return $settings;

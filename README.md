@@ -2780,7 +2780,7 @@ forwards audio-only references; the selected model determines whether they are a
 | Google Omni       | image | -     | image    |
 | Hydracept         | -     | -     | image    |
 | ImagineArt        | image | image | image, audio |
-| Kling             | image | image | image, video; frames take precedence |
+| Kling             | image | image | image up to 10, video up to 5; frames take precedence |
 | Luma Ray          | image | image | -        |
 | MiniMax H3        | image | image | image, video, audio; frames take precedence |
 | Openrouter        | image | image | image, video, audio |
@@ -2814,7 +2814,7 @@ see the [migration note](CUSTOM-PROVIDERS.md#async-operations).
 * [Google Omni](https://ai.google.dev/gemini-api/docs/omni), using provider name `omni`
 * [Hydracept](https://docs.hydracept.com)
 * [ImagineArt](https://platform.imagine.art/docs)
-* [Kling](https://kling.ai/document-api/api/video/3-0-omni/text-to-video)
+* [Kling](https://kling.ai/document-api/api/video/4-0/text-to-video) ([image](https://kling.ai/document-api/api/video/4-0/image-to-video) and [Omni](https://kling.ai/document-api/api/video/4-0/video-omni) to video)
 * [Luma Ray](https://docs.agents.lumalabs.ai/api/resources/generations/methods/create/)
 * [MiniMax H3](https://platform.minimax.io/docs/api-reference/video-generation-v2-create)
 * Openrouter
@@ -2827,7 +2827,7 @@ and the response contains its `s3://` URL, see [resume()](#resume-2) for copying
 
 *Note: Bedrock video uses `us-west-2` by default because Luma Ray is only available there. A `url` in the configuration replaces it for all Bedrock video methods.*
 
-*Note: Kling uses `kling-3.0` for text and frame to video and `kling-3.0-omni` for reference media. A model set by `model()` is used for all three endpoints, so it must support the media passed. Kling expects an API key from the Kling console; access/secret key pairs of the legacy API aren't supported.*
+*Note: Kling uses `kling-4.0` for text, frame and reference to video. A model set by `model()`, e.g. `kling-4.0-flash`, is used for all three endpoints, so it must support the media passed. Kling 4.0 always generates audio, so `audio => false` has no effect, and supports `dynamic_range` (`sdr` or `hdr`) for 1080p and 4k videos. Reference images and videos get the IDs `image_1`, `image_2`, ... and `video_1`, ... in the order passed, which the prompt can refer to, e.g. as `@image_1`. Kling expects an API key from the Kling console; access/secret key pairs of the legacy API aren't supported.*
 
 *Note: fal uses the Kling O3 text, image or reference to video endpoint depending on the media passed and `model()` replaces all three. Prisma maps `duration` (as string), `aspectRatio` and `audio`, all other options are passed to the endpoint unchanged. Use the native format of other models, e.g. `['duration' => '8s']` for `fal-ai/veo3.1`.*
 
@@ -3009,7 +3009,7 @@ omitted silently. Calls using the third argument for options remain supported.
 | BytePlus Seedance | image, video, audio |
 | fal Kling O3      | image, up to 4 |
 | Google Omni       | image |
-| Kling Omni        | image, up to 4 |
+| Kling Omni        | image, up to 10 |
 | Luma Ray          | image keyframes |
 | Runway            | image keyframes, up to 5 |
 | xAI Grok Imagine  | - |
@@ -3018,7 +3018,7 @@ Luma uses the first reference at frame `0` by default. Multiple Luma references
 require `keyframeIndexes`, for example `[0, 48]`. Runway distributes references
 across the video by default; normalized positions can be supplied using
 `referencePositions`, for example `[0.0, 1.0]`. Kling keeps the original sound of
-the video if the `audio` option is `true`, generating new audio isn't supported. fal
+the video if the `audio` option is `true` and generates new audio otherwise. fal
 maps `audio` to `keep_audio` of Kling O3, which keeps the original sound by default.
 
 **Supported options:**
@@ -3027,7 +3027,7 @@ maps `audio` to `keep_audio` of Kling O3, which keeps the original sound by defa
 * [BytePlus Seedance](https://docs.byteplus.com/en/docs/ModelArk/2291680)
 * [fal Kling O3](https://fal.ai/models/fal-ai/kling-video/o3/pro/video-to-video/edit/api) (any fal endpoint via `model()`)
 * [Google Omni](https://ai.google.dev/gemini-api/docs/omni), using provider name `omni`
-* [Kling Omni](https://kling.ai/document-api/api/video/3-0-omni/omni-video)
+* [Kling Omni](https://kling.ai/document-api/api/video/4-0/video-omni)
 * [Luma Ray](https://docs.agents.lumalabs.ai/api/resources/generations/methods/create/)
 * [Runway](https://docs.dev.runwayml.com/api/)
 * [xAI Grok Imagine](https://docs.x.ai/developers/model-capabilities/video/editing)
