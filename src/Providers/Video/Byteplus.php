@@ -68,7 +68,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
 
         return $this->responses(
             'api/v3/responses',
-            'seed-2-0-lite-260228',
+            'seed-2-0-lite-260428',
             $input,
             $this->allowed( $options, ['temperature', 'top_p', 'thinking'] )
         );

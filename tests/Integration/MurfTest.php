@@ -29,7 +29,7 @@ class MurfTest extends TestCase
             ->ensure( 'speak' )
             ->speak( 'This is a test.' );
 
-        $this->assertNotNull( $response->url() );
+        $this->assertGreaterThan( 0, strlen( (string) $response->binary() ) );
 
         file_put_contents( __DIR__ . '/results/murf_speak.mp3', $response->binary() );
     }

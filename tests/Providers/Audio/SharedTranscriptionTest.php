@@ -41,6 +41,21 @@ class SharedTranscriptionTest extends TestCase
     }
 
 
+    public function testDescribeModel() : void
+    {
+        $mock = $this->prisma( 'audio', 'openai', ['api_key' => 'test'] );
+        $mock->response( ['text' => 'Bonjour'] );
+        $mock->response( ['choices' => [['message' => ['content' => 'Greeting']]]] )
+            ->model( 'gpt-custom' )
+            ->describe( Audio::fromBinary( 'MP3', 'audio/mpeg' ), 'fr' );
+
+        [$transcription, $summary] = $this->requests();
+
+        $this->assertMatchesRegularExpression( '/name="model"\r\n.*\r\n\r\ngpt-transcribe\r\n/', (string) $transcription->getBody() );
+        $this->assertSame( 'gpt-custom', json_decode( (string) $summary->getBody(), true )['model'] );
+    }
+
+
     public static function descriptions() : array
     {
         return [
