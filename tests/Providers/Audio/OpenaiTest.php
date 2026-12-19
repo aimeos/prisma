@@ -2,6 +2,7 @@
 
 namespace Tests\Providers\Audio;
 
+use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,15 +46,55 @@ class OpenaiTest extends TestCase
     public function testSpeak() : void
     {
         $response = $this->prisma( 'audio', 'openai', ['api_key' => 'test'] )
-            ->response( 'MP3' )
+            ->response( json_encode( [
+                'id' => 'chatcmpl-1',
+                'choices' => [['message' => ['audio' => ['data' => base64_encode( 'WAV' ), 'transcript' => 'This is a test.']]]],
+                'usage' => ['total_tokens' => 42],
+            ] ) )
             ->ensure( 'speak' )
-            ->speak( 'This is a test.', 'test' );
+            ->speak( 'This is a test.', 'marin', ['response_format' => 'wav', 'instructions' => 'Cheerful'] );
 
         $this->assertPrismaRequest( function( $request, $options ) {
-            $this->assertEquals( 'https://api.openai.com/v1/audio/speech', (string) $request->getUri() );
+            $this->assertEquals( 'https://api.openai.com/v1/chat/completions', (string) $request->getUri() );
+
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( 'gpt-audio-1.5', $body['model'] );
+            $this->assertEquals( ['text', 'audio'], $body['modalities'] );
+            $this->assertEquals( ['voice' => 'marin', 'format' => 'wav'], $body['audio'] );
+            $this->assertStringEndsWith( 'Speech style: Cheerful', $body['messages'][0]['content'] );
+            $this->assertStringEndsWith( "\n\nThis is a test.", $body['messages'][1]['content'] );
+        } );
+
+        $this->assertEquals( 'WAV', $response->binary() );
+        $this->assertEquals( 'audio/wav', $response->mimeType() );
+        $this->assertEquals( 42, $response->usage()->used() );
+        $this->assertEquals( 'chatcmpl-1', $response->meta()['id'] );
+    }
+
+
+    public function testSpeakDefaults() : void
+    {
+        $response = $this->prisma( 'audio', 'openai', ['api_key' => 'test'] )
+            ->response( json_encode( ['choices' => [['message' => ['audio' => ['data' => base64_encode( 'MP3' )]]]]] ) )
+            ->speak( 'This is a test.', null, ['response_format' => 'aac'] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( ['voice' => 'alloy', 'format' => 'mp3'], $body['audio'] );
         } );
 
         $this->assertEquals( 'MP3', $response->binary() );
+        $this->assertEquals( 'audio/mpeg', $response->mimeType() );
+    }
+
+
+    public function testSpeakNoAudio() : void
+    {
+        $this->prisma( 'audio', 'openai', ['api_key' => 'test'] )
+            ->response( json_encode( ['choices' => [['message' => ['content' => 'Sorry']]]] ) );
+
+        $this->expectException( PrismaException::class );
+        $this->provider()->speak( 'This is a test.' );
     }
 
 

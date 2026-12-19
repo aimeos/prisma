@@ -1468,8 +1468,10 @@ public function speak( string $text, ?string $voice = null, array $options = [] 
 * Groq
 * [Hydracept](https://docs.hydracept.com)
 * [Murf](https://murf.ai/api/docs/api-reference/text-to-speech/stream)
-* [OpenAI](https://platform.openai.com/docs/api-reference/audio/createSpeech)
+* [OpenAI](https://developers.openai.com/api/docs/guides/audio-chat-completions)
 * Openrouter
+
+*Note: OpenAI speaks the text with `gpt-audio-1.5` via Chat Completions, as its speech models shut down on 2027-01-06. Supported options are `instructions` for the speaking style and `response_format` with `mp3` (default), `wav`, `flac`, `opus` or `pcm`. Describe the speed in `instructions` instead of using the `speed` option.*
 
 ### synthesize
 
