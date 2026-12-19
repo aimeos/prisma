@@ -121,6 +121,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 - [fal](https://fal.ai/docs)
 - [Hydracept](https://hydracept.com/)
 - [Ideogram](https://ideogram.ai/api)
+- [ImagineArt](https://platform.imagine.art/docs)
 - [Kimi](https://platform.kimi.ai/docs/overview)
 - [Kling](https://kling.ai/document-api/)
 - [Luma](https://docs.agents.lumalabs.ai/)
@@ -210,6 +211,7 @@ Chat Completions (use `ollama`):
 | **Groq**              | -          |        | yes      | -      | -     | -       | -       | -       | -         | -        | -       |        | -      | -       | -         |
 | **Hydracept**         | -          | yes    | -        | -      | -     | yes     | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
 | **Ideogram**          | yes        | -      | yes      | yes    | yes   | yes     | yes     | yes     | -         | -        | yes     | yes    | -      | yes     | -         |
+| **ImagineArt**        | -          |            | -        | -      | -     | yes     | -       | -        | -         | -        | -       | yes    | -      | -       | -         |
 | **Meta**              | -          |        | -        | -      | -     | beta    | -       | -       | -         | -        | beta    |        | -      | -       | -         |
 | **Mistral**           | -          |        | -        | -      | -     | -       | -       | -       | yes       | -        | -       |        | -      | -       | -         |
 | **ModelsLab**         | -          | -      | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
@@ -267,6 +269,7 @@ must accept the mapped token budget or effort level; see [withThinkingBudget](#w
 | **Google Omni**       |        | -        | -      | beta    | beta    |        | -      | -       |
 | **Google Veo**        | -      | -        | -      | beta    | -       | beta   | -      | -       |
 | **Hydracept**         | yes    | -        | -      | yes     | -       | yes    | -      | -       |
+| **ImagineArt**        | -      | -        | -      | yes     | -       | yes    | -      | -       |
 | **Kling**             | -      | -        | -      | beta    | beta    | beta   | -      | -       |
 | **Luma**              | -      | -        | -      | beta    | beta    | beta   | beta   | -       |
 | **Meta**              |        | beta     | -      | -       | -       |        | -      | -       |
@@ -1759,6 +1762,7 @@ public function imagine( string $prompt, array $images = [], array $options = []
 * [fal FLUX.2](https://fal.ai/models/fal-ai/flux-2/api) ([Editing](https://fal.ai/models/fal-ai/flux-2/edit/api), any fal endpoint via `model()`)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
 * [Hydracept](https://docs.hydracept.com)
+* [ImagineArt](https://platform.imagine.art/docs)
 * [Ideogram V4](https://developer.ideogram.ai/api-reference/generate-images/generate-v4) ([V3 fallback for reference and style options](https://developer.ideogram.ai/api-reference/generate-images/generate-v3))
 * [Meta Muse Image](https://dev.meta.ai/docs/api-reference/images/create-image) ([Editing](https://dev.meta.ai/docs/api-reference/images/edit-image))
 * [ModelsLab](https://docs.modelslab.com/image-generation/community-models/text2img)
@@ -1815,6 +1819,8 @@ Prisma::image()->using( 'hydracept', [
 ```
 
 *Note: Bedrock uses Stable Diffusion 3.5 Large in `us-west-2` by default, the only region offering Stability text to image models. A `url` in the configuration replaces it, also for the other Bedrock image methods, which use `us-east-1` otherwise.*
+
+ImagineArt uses `imagineart-2.0` for prompts and switches to `imagineart-2.0-edit` when reference images are passed. Other catalog models can be selected with `model()`, e.g. `imagineart-1.5-pro` for the `style` option. Prisma maps `aspectRatio` and passes the native `aspect_ratio`, `style` and `resolution` options through, so only send the fields the selected model accepts. Reference images must be public HTTPS URLs because the API fetches them while the generation runs.
 
 *Note: The Hydracept `billingMode`, `credentialSource`, `executionPreference` and `maximumCharge` options control billing and execution of a job, so don't pass end-user input to them unfiltered.*
 
@@ -2109,6 +2115,7 @@ public function resume( string $jobId ) : FileResponse
 * Black Forest Labs: The job ID is the polling URL and must be an HTTPS URL of `api.bfl.ai` or a regional host like `api.eu1.bfl.ai`
 * fal: The job ID is the response URL of the `queue.fal.run` HTTPS host or the configured API host
 * Hydracept: The job ID is the Hydracept job ID
+* ImagineArt: The job ID is the ImagineArt generation ID
 * Ideogram: Only for `imagine()` with the `async` option
 * ModelsLab: Only for queued generations; the job ID is the fetch URL of the `modelslab.com` HTTPS host or the configured API host
 * Replicate: Only for predictions not finished while the request was open; the job ID is the prediction URL of the `api.replicate.com` HTTPS host or the configured API host
@@ -2737,6 +2744,7 @@ forwards audio-only references; the selected model determines whether they are a
 | Google Omni       | image | -     | image    |
 | Google Veo        | image | image | image    |
 | Hydracept         | -     | -     | image    |
+| ImagineArt        | image | image | image, audio |
 | Kling             | image | image | image, video; frames take precedence |
 | Luma Ray          | image | image | -        |
 | MiniMax Hailuo    | image | image | image    |
@@ -2757,7 +2765,7 @@ and the `RateLimitException` is thrown. Use `ready()` to perform one non-blockin
 poll; providers returning video data immediately are ready without polling. To continue
 polling in another process, e.g. a queue job, see [resume()](#resume-2).
 
-Alibaba, fal, Hydracept and Openrouter video polling stop after 900 seconds by default. Set
+Alibaba, fal, Hydracept, ImagineArt and Openrouter video polling stop after 900 seconds by default. Set
 `poll_timeout` in the provider configuration to another number of seconds, or to
 `0` to disable the deadline. For changes to `fromAsync()` in custom providers,
 see the [migration note](CUSTOM-PROVIDERS.md#async-operations).
@@ -2771,6 +2779,7 @@ see the [migration note](CUSTOM-PROVIDERS.md#async-operations).
 * [Google Omni](https://ai.google.dev/gemini-api/docs/omni), using provider name `omni`
 * [Google Veo](https://ai.google.dev/gemini-api/docs/video), using provider name `veo`
 * [Hydracept](https://docs.hydracept.com)
+* [ImagineArt](https://platform.imagine.art/docs)
 * [Kling](https://kling.ai/document-api/api/video/3-0-omni/text-to-video)
 * [Luma Ray](https://docs.agents.lumalabs.ai/api/resources/generations/methods/create/)
 * [MiniMax Hailuo](https://platform.minimax.io/docs/api-reference/video-generation-t2v)
@@ -2787,6 +2796,8 @@ and the response contains its `s3://` URL, see [resume()](#resume-2) for copying
 *Note: Kling uses `kling-3.0` for text and frame to video and `kling-3.0-omni` for reference media. A model set by `model()` is used for all three endpoints, so it must support the media passed. Kling expects an API key from the Kling console; access/secret key pairs of the legacy API aren't supported.*
 
 *Note: fal uses the Kling O3 text, image or reference to video endpoint depending on the media passed and `model()` replaces all three. Prisma maps `duration` (as string), `aspectRatio` and `audio`, all other options are passed to the endpoint unchanged. Use the native format of other models, e.g. `['duration' => '8s']` for `fal-ai/veo3.1`.*
+
+ImagineArt uses `seedance-2.5` for prompts, `seedance-2.5-frames` with a start frame and `seedance-2.5-references` with reference media. Other catalog models can be selected with `model()`, e.g. `kling-4.5`, and must then support the media passed. Prisma maps `duration`, `aspectRatio`, `resolution` and `audio` and passes the native catalog fields through, so only send the fields the selected model accepts. Input media must be public HTTPS URLs.
 
 *Note: Hydracept videos are limited to 8 seconds and reference images are only used if the selected execution target supports them.*
 
@@ -3101,7 +3112,7 @@ response returns the polling interval of the provider in seconds, the seconds of
 exceptions like network errors may be temporary too and the queue retries them.
 Released and failed attempts count as attempts in Laravel, so limit the total polling
 time with `retryUntil()` instead of `$tries`. The provider `poll_timeout` of Alibaba, fal,
-Hydracept, Ideogram and Openrouter starts again with each `resume()` call, so it doesn't
+Hydracept, Ideogram, ImagineArt and Openrouter starts again with each `resume()` call, so it doesn't
 limit the total polling time in the queue.
 
 While a job is pending, `meta()` contains the data of the latest status response,
