@@ -459,17 +459,16 @@ class IdeogramTest extends TestCase
     }
 
 
-    #[TestWith( [true, '2K', 'AUTO'] )]
-    #[TestWith( [false, '8K', '1x1'] )]
-    public function testImagineTransparent( bool $copyright, string $resolution, string $ratio ) : void
+    #[TestWith( [true, 'AUTO_4K'] )]
+    #[TestWith( [false, '1:1'] )]
+    public function testImagineTransparent( bool $copyright, string $size ) : void
     {
         $file = $this->prisma( 'image', 'ideogram', ['api_key' => 'test'] )
             ->response( ['data' => [['url' => 'https://example.com/transparent.png']]] )
             ->imagine( 'A watercolor sunflower', [], [
                 'transparent' => true,
-                'aspect_ratio' => $ratio,
-                'output_resolution' => $resolution,
-                'rendering_speed' => 'QUALITY',
+                'size' => $size,
+                'quality' => 'HIGH',
                 'enable_copyright_detection' => $copyright,
                 'seed' => 7,
             ] );
@@ -478,16 +477,15 @@ class IdeogramTest extends TestCase
         $request = $this->requests()[0];
         $this->assertSame( 'POST', $request->getMethod() );
         $this->assertSame( 'test', $request->getHeaderLine( 'Api-Key' ) );
-        $this->assertSame( 'https://api.ideogram.ai/v2/image/generate/ideogram-4-transparent', (string) $request->getUri() );
+        $this->assertSame( 'https://api.ideogram.ai/v2/image/generate/ideogram-4-6', (string) $request->getUri() );
         $this->assertEquals( [
             'prompt' => 'A watercolor sunflower',
-            'aspect_ratio' => strtolower( $ratio ),
-            'output_resolution' => strtolower( $resolution ),
-            'rendering_speed' => 'quality',
-            'enable_copyright_detection' => $copyright,
-            'seed' => 7,
-        ], $this->json( $request ) );
-        $this->assertSame( $copyright, $this->json( $request )['enable_copyright_detection'] );
+            'background' => 'transparent',
+            'size' => $size === '1:1' ? '1024x1024' : $size,
+            'quality' => 'high',
+            'enable_copyright_detection' => $copyright ? 'true' : 'false',
+            'seed' => '7',
+        ], $this->formFields( (string) $request->getBody() ) );
         $this->assertInstanceOf( Image::class, $file->first() );
         $this->assertSame( 'https://example.com/transparent.png', $file->url() );
     }
@@ -499,13 +497,12 @@ class IdeogramTest extends TestCase
             ->response( ['data' => [['url' => 'https://example.com/transparent.png']]] )
             ->imagine( 'A sunflower', [], [
                 'transparent' => true,
-                'rendering_speed' => 'FLASH',
-                'output_resolution' => '10K',
-                'aspect_ratio' => '7x5',
+                'quality' => 'best',
+                'magic_prompt' => 'maybe',
                 'enable_copyright_detection' => null,
             ] );
 
-        $this->assertSame( ['prompt' => 'A sunflower'], $this->json( $this->requests()[0] ) );
+        $this->assertSame( ['prompt' => 'A sunflower', 'background' => 'transparent'], $this->formFields( (string) $this->requests()[0]->getBody() ) );
     }
 
 
@@ -526,10 +523,10 @@ class IdeogramTest extends TestCase
     #[TestWith( ['imagine', ['negative_prompt' => 'blurry'], 'negative_prompt'] )]
     #[TestWith( ['imagine', ['style_preset' => 'WATERCOLOR'], 'style_preset'] )]
     #[TestWith( ['imagine', ['resolution' => '1024x1024'], 'resolution'] )]
+    #[TestWith( ['imagine', ['background' => 'opaque'], 'background'] )]
     #[TestWith( ['repaint', ['image_weight' => 75], 'image_weight'] )]
     #[TestWith( ['repaint', ['rendering_speed' => 'QUALITY'], 'rendering_speed'] )]
-    #[TestWith( ['repaint', ['enable_copyright_detection' => true], 'enable_copyright_detection'] )]
-    #[TestWith( ['repaint', ['aspect_ratio' => '1x1', 'resolution' => '1024x1024'], 'aspect_ratio and resolution'] )]
+    #[TestWith( ['repaint', ['aspect_ratio' => '1x1'], 'aspect_ratio'] )]
     public function testTransparentRejectsIncompatibleOptions( string $method, array $options, string $error ) : void
     {
         $this->prisma( 'image', 'ideogram', ['api_key' => 'test'] );
@@ -564,16 +561,15 @@ class IdeogramTest extends TestCase
     }
 
 
-    #[TestWith( [['aspect_ratio' => '1x1']] )]
-    #[TestWith( [['resolution' => '1024x1024']] )]
-    public function testRepaintTransparent( array $size ) : void
+    #[TestWith( [['size' => 'SOURCE'], 'SOURCE'] )]
+    #[TestWith( [['size' => '1:1'], '1024x1024'] )]
+    public function testRepaintTransparent( array $size, string $expected ) : void
     {
         $file = $this->prisma( 'image', 'ideogram', ['api_key' => 'test'] )
             ->response( ['data' => [['url' => 'https://example.com/transparent.png']]] )
             ->repaint( Image::fromBinary( 'PNG', 'image/png' ), 'Make the petals blue', [
                 'transparent' => true,
                 'magic_prompt' => 'OFF',
-                'num_images' => 1,
                 'seed' => 0,
             ] + $size );
 
@@ -581,14 +577,15 @@ class IdeogramTest extends TestCase
         $request = $this->requests()[0];
         $this->assertSame( 'POST', $request->getMethod() );
         $this->assertSame( 'test', $request->getHeaderLine( 'Api-Key' ) );
-        $this->assertSame( 'https://api.ideogram.ai/v1/edit', (string) $request->getUri() );
+        $this->assertSame( 'https://api.ideogram.ai/v2/image/generate/ideogram-4-6', (string) $request->getUri() );
         $this->assertSame( [
             'prompt' => 'Make the petals blue',
-            'transparent_background' => 'true',
-            'magic_prompt' => 'OFF',
-            'num_images' => '1',
+            'background' => 'transparent',
+            'magic_prompt' => 'off',
             'seed' => '0',
-        ] + $size + ['images' => 'PNG'], $this->formFields( (string) $request->getBody() ) );
+            'size' => $expected,
+            'images' => 'PNG',
+        ], $this->formFields( (string) $request->getBody() ) );
         $this->assertStringContainsString( 'Content-Type: image/png', (string) $request->getBody() );
         $this->assertInstanceOf( Image::class, $file->first() );
         $this->assertSame( 'https://example.com/transparent.png', $file->url() );
@@ -619,11 +616,11 @@ class IdeogramTest extends TestCase
 
     #[TestWith( [false, false, 'ideogram-4-6'] )]
     #[TestWith( [false, true, 'ideogram-4-6'] )]
-    #[TestWith( [true, false, 'ideogram-4-transparent'] )]
-    #[TestWith( [true, true, 'ideogram-4-transparent'] )]
+    #[TestWith( [true, false, 'ideogram-4-6'] )]
+    #[TestWith( [true, true, 'ideogram-4-6'] )]
     public function testGenerationModes( bool $transparent, bool $async, string $path ) : void
     {
-        $options = $transparent ? ['output_resolution' => '1k', 'aspect_ratio' => 'auto'] : ['quality' => 'low'];
+        $options = ['quality' => 'low'];
         $response = $this->prisma( 'image', 'ideogram', ['api_key' => 'test'] )
             ->response( $async ? ['generation_id' => 'job-1'] : ['data' => [['url' => 'https://example.com/image.png']]] )
             ->imagine( 'A sunflower', [], ['async' => $async, 'transparent' => $transparent] + $options );
@@ -633,13 +630,8 @@ class IdeogramTest extends TestCase
         $this->assertSame( 'POST', $request->getMethod() );
         $this->assertSame( 'test', $request->getHeaderLine( 'Api-Key' ) );
         $this->assertSame( 'https://api.ideogram.ai/v2/image/generate/' . $path, (string) $request->getUri() );
-        $expected = ['prompt' => 'A sunflower'] + $options + ( $async ? ['async' => true] : [] );
-
-        if( $transparent ) {
-            $this->assertEquals( $expected, $this->json( $request ) );
-        } else {
-            $this->assertEquals( array_map( fn( $value ) => $value === true ? 'true' : $value, $expected ), $this->formFields( (string) $request->getBody() ) );
-        }
+        $expected = ['prompt' => 'A sunflower'] + ( $transparent ? ['background' => 'transparent'] : [] ) + $options + ( $async ? ['async' => 'true'] : [] );
+        $this->assertEquals( $expected, $this->formFields( (string) $request->getBody() ) );
 
         if( $async ) {
             $this->assertSame( 'job-1', $response->meta()['generation_id'] );
@@ -725,7 +717,7 @@ class IdeogramTest extends TestCase
         $this->assertSame( [
             '/v2/image/generate/ideogram-4-6',
             '/v2/image/generate/ideogram-4-6',
-            '/v2/image/generate/ideogram-4-transparent',
+            '/v2/image/generate/ideogram-4-6',
             '/v2/generations/job-1',
             '/v2/generations/job-2',
             '/v2/generations/job-1',
@@ -875,11 +867,11 @@ class IdeogramTest extends TestCase
 
 
     #[TestWith( ['imagine', [], 'v2/image/generate/ideogram-4-6'] )]
-    #[TestWith( ['imagine', ['transparent' => true], 'v2/image/generate/ideogram-4-transparent'] )]
+    #[TestWith( ['imagine', ['transparent' => true], 'v2/image/generate/ideogram-4-6'] )]
     #[TestWith( ['imagine', ['style_preset' => 'WATERCOLOR'], 'v2/image/generate/ideogram-3'] )]
     #[TestWith( ['repaint', [], 'v2/image/remix/ideogram-4-6'] )]
     #[TestWith( ['repaint', ['style_preset' => 'WATERCOLOR'], 'v2/image/remix/ideogram-3'] )]
-    #[TestWith( ['repaint', ['transparent' => true], 'v1/edit'] )]
+    #[TestWith( ['repaint', ['transparent' => true], 'v2/image/generate/ideogram-4-6'] )]
     public function testAsyncFalsePreservesRouting( string $method, array $options, string $path ) : void
     {
         $this->prisma( 'image', 'ideogram', ['api_key' => 'test'] )

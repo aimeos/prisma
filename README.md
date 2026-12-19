@@ -1885,17 +1885,16 @@ $fileResponse = Prisma::image()
     ->using( 'ideogram', ['api_key' => 'xxx'] )
     ->imagine( 'A watercolor sunflower', [], [
         'transparent' => true,
-        'aspect_ratio' => '1x1',
-        'output_resolution' => '2K',
+        'quality' => 'high',
+        'size' => '1:1',
     ] );
 ```
 
-This selects [Ideogram V4 transparent generation](https://developer.ideogram.ai/v2/api-reference/generate/ideogram-4-transparent).
-Supported options are `aspect_ratio` (including `auto`), `output_resolution` (`1k`, `2k`, `4k`, or `8k`),
-`rendering_speed` (`turbo`, `default`, or `quality`), `magic_prompt`, `seed` and `enable_copyright_detection`.
-Ideogram option values are case-insensitive.
-Use `output_resolution` for the output size; the ordinary `resolution` option is unavailable on this endpoint.
-Reference images and other options, including V3 style controls and `seed`, throw `BadRequestException` when
+This uses [Ideogram 4.6](https://developer.ideogram.ai/v2/api-reference/images/generate/ideogram-4-6) with a
+transparent background for `imagine()` and `repaint()`. Supported options are `size`, `quality` (`very_low`, `low`,
+`medium` or `high`), `magic_prompt`, `seed` and `enable_copyright_detection`. For `repaint()`, `size => 'source'`
+keeps the size of the input image. Ideogram option values are case-insensitive.
+Reference images and other options, including V3 style controls, throw `BadRequestException` when
 `transparent` is true. To use reference images, generate normally and then call `isolate()` on the result.
 Omitting `transparent` or setting it to false keeps the existing 4.6/V3 routing.
 
