@@ -20,7 +20,7 @@ class Kimi extends Base implements Stream, Structure, Write
         ] );
         $messages = $this->messages( $this->content( $prompt, $files ) );
 
-        return $this->streamCompletions( 'v1/chat/completions', 'kimi-k3', $messages, $options );
+        return $this->streamCompletions( 'v1/chat/completions', 'kimi-k3.1-pro', $messages, $options );
     }
 
 
@@ -33,7 +33,7 @@ class Kimi extends Base implements Stream, Structure, Write
         ] );
 
         return $this->structuredCompletions(
-            'v1/chat/completions', 'kimi-k3',
+            'v1/chat/completions', 'kimi-k3.1-pro',
             $prompt, $files, $schema, $options, $mode
         );
     }
@@ -47,7 +47,7 @@ class Kimi extends Base implements Stream, Structure, Write
         ] );
 
         return $this->completions(
-            'v1/chat/completions', 'kimi-k3',
+            'v1/chat/completions', 'kimi-k3.1-pro',
             $this->messages( $this->content( $prompt, $files ) ),
             $options
         );

@@ -21,7 +21,7 @@ class Cohere extends Base
 
         $this->header( 'Content-Type', 'application/json' );
         $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.cohere.ai' ) );
+        $this->baseUrl( $this->config( $config, 'url', 'https://api.cohere.com' ) );
     }
 
 

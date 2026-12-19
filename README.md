@@ -1464,7 +1464,7 @@ public function speak( string $text, ?string $voice = null, array $options = [] 
 * [Azure](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech#convert-text-to-speech)
 * [Deepgram](https://developers.deepgram.com/reference/text-to-speech/speak-request)
 * [ElevenLabs](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)
-* [fal](https://fal.ai/models/fal-ai/elevenlabs/tts/eleven-v3/api) (any fal endpoint via `model()`)
+* [fal](https://fal.ai/models/elevenlabs/tts/eleven-v4/api) (any fal endpoint via `model()`)
 * Groq
 * [Hydracept](https://docs.hydracept.com)
 * [Murf](https://murf.ai/api/docs/api-reference/text-to-speech/stream)
@@ -1490,7 +1490,7 @@ ignores the rest. Provider-native options can be supplied in the same array.
 
 **Supported options:**
 
-* [fal](https://fal.ai/models/fal-ai/elevenlabs/sound-effects/v2/api) (any fal endpoint via `model()`)
+* [fal](https://fal.ai/models/elevenlabs/sound-effects/v3/api) (any fal endpoint via `model()`)
 * [Hydracept](https://docs.hydracept.com)
 
 **Example:**

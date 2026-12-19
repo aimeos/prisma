@@ -271,7 +271,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
     protected function request( string $prompt, array $media, array $options ) : array
     {
         $request = [
-            'model' => $this->modelName( 'dreamina-seedance-2-0-260128' ),
+            'model' => $this->modelName( 'dreamina-seedance-2-5-260628' ),
             'content' => $this->contents( $prompt, $media ),
         ];
         $map = [

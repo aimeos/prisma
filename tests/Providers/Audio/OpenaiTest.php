@@ -36,7 +36,7 @@ class OpenaiTest extends TestCase
             }
 
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'gpt-5.6-luna', $body['model'] );
+            $this->assertEquals( 'gpt-6-luna', $body['model'] );
         } );
 
         $this->assertEquals( 'an audio description', $response->text() );

@@ -42,7 +42,7 @@ class CohereTest extends TestCase
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals( 'POST', $request->getMethod() );
             $this->assertEquals( 'Bearer test', $request->getHeaderLine( 'Authorization' ) );
-            $this->assertEquals( 'https://api.cohere.ai/v2/embed', (string) $request->getUri() );
+            $this->assertEquals( 'https://api.cohere.com/v2/embed', (string) $request->getUri() );
         } );
 
         $this->assertEquals( [[0.1, 0.2, 0.3]], $response->vectors() );

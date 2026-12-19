@@ -32,7 +32,7 @@ class OpenaiTest extends TestCase
             ->describe( $image );
 
         $this->assertStringContainsStringIgnoringCase( 'cartoon', $response->text() );
-        $this->assertStringContainsStringIgnoringCase( 'cat', $response->text() );
+        $this->assertMatchesRegularExpression( '/cat|kitten/i', $response->text() );
     }
 
 

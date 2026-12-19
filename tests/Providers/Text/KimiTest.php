@@ -47,7 +47,7 @@ class KimiTest extends TestCase
             $this->assertEquals( 'https://api.moonshot.ai/v1/chat/completions', (string) $request->getUri() );
 
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'kimi-k3', $body['model'] );
+            $this->assertEquals( 'kimi-k3.1-pro', $body['model'] );
             $this->assertTrue( $body['stream'] );
             $this->assertTrue( $body['stream_options']['include_usage'] );
         } );
@@ -115,7 +115,7 @@ class KimiTest extends TestCase
             $this->assertStringContainsString( 'Bearer test', $request->getHeaderLine( 'Authorization' ) );
 
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'kimi-k3', $body['model'] );
+            $this->assertEquals( 'kimi-k3.1-pro', $body['model'] );
             $this->assertEquals( 'Say hello', $body['messages'][0]['content'][0]['text'] );
         } );
 

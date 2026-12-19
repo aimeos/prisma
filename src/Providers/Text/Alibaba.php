@@ -45,7 +45,7 @@ class Alibaba extends Base implements Stream, Structure, Vectorize, Write
     {
         $options = $this->allowed( $options, ['encoding_format', 'instruct'] );
 
-        return $this->embeddings( 'compatible-mode/v1/embeddings', 'text-embedding-v4', $texts, $size, $options );
+        return $this->embeddings( 'compatible-mode/v1/embeddings', 'qwen3.7-text-embedding', $texts, $size, $options );
     }
 
 

@@ -86,7 +86,7 @@ class AzureTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals(
-                'https://westeurope.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2024-11-15',
+                'https://westeurope.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15',
                 (string) $request->getUri()
             );
             $this->assertEquals( 'test', $request->getHeaderLine( 'Ocp-Apim-Subscription-Key' ) );
@@ -132,7 +132,7 @@ class AzureTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals(
-                'https://myspeech.cognitiveservices.azure.com/speechtotext/transcriptions:transcribe?api-version=2024-11-15',
+                'https://myspeech.cognitiveservices.azure.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15',
                 (string) $request->getUri()
             );
         } );

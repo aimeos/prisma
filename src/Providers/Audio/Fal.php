@@ -91,7 +91,7 @@ class Fal extends Base
             $input['voice'] = $voice;
         }
 
-        return $this->submit( 'fal-ai/elevenlabs/tts/eleven-v3', $input, $options );
+        return $this->submit( 'elevenlabs/tts/eleven-v4', $input, $options );
     }
 
 
@@ -103,7 +103,7 @@ class Fal extends Base
             $input['duration_seconds'] = (float) $options['duration'];
         }
 
-        return $this->submit( 'fal-ai/elevenlabs/sound-effects/v2', $input, $options );
+        return $this->submit( 'elevenlabs/sound-effects/v3', $input, $options );
     }
 
 

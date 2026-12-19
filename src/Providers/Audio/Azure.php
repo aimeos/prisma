@@ -56,7 +56,7 @@ class Azure extends Base implements Speak, Transcribe
         }
 
         $request = $this->payload( ['definition' => json_encode( $definition ?: new \stdClass() )], ['audio' => $audio] );
-        $response = $this->client()->post( 'speechtotext/transcriptions:transcribe?api-version=2024-11-15', ['multipart' => $request] );
+        $response = $this->client()->post( 'speechtotext/transcriptions:transcribe?api-version=2025-10-15', ['multipart' => $request] );
 
         $this->validate( $response );
 

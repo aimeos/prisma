@@ -29,7 +29,7 @@ class Meta extends Base implements Imagine, Repaint
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
         $request = [
-            'model' => $this->modelName( 'muse-image-1.0' ),
+            'model' => $this->modelName( 'muse-image-2.0' ),
             'prompt' => $prompt,
         ] + $this->resize( $this->allowed( $options, ['n', 'size', 'response_format', 'output_format', 'reasoning_strength', 'moderation', 'user'] ) );
 

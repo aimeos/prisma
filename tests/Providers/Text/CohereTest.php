@@ -46,7 +46,7 @@ class CohereTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'https://api.cohere.ai/v2/chat', (string) $request->getUri() );
+            $this->assertEquals( 'https://api.cohere.com/v2/chat', (string) $request->getUri() );
             $this->assertEquals( 'json_object', $body['response_format']['type'] );
             $this->assertArrayHasKey( 'json_schema', $body['response_format'] );
             $this->assertFalse( $body['response_format']['json_schema']['additionalProperties'] );
@@ -136,7 +136,7 @@ class CohereTest extends TestCase
             ->write( 'Say hello' );
 
         $this->assertPrismaRequest( function( $request, $options ) {
-            $this->assertEquals( 'https://api.cohere.ai/v2/chat', (string) $request->getUri() );
+            $this->assertEquals( 'https://api.cohere.com/v2/chat', (string) $request->getUri() );
             $this->assertEquals( 'POST', $request->getMethod() );
             $this->assertEquals( 'Bearer test', $request->getHeaderLine( 'Authorization' ) );
 
@@ -305,7 +305,7 @@ class CohereTest extends TestCase
             ->vectorize( ['Hello world'], 256 );
 
         $this->assertPrismaRequest( function( $request, $options ) {
-            $this->assertEquals( 'https://api.cohere.ai/v2/embed', (string) $request->getUri() );
+            $this->assertEquals( 'https://api.cohere.com/v2/embed', (string) $request->getUri() );
             $body = json_decode( $request->getBody()->getContents(), true );
             $this->assertEquals( 'embed-v5.0-pro', $body['model'] );
             $this->assertEquals( ['Hello world'], $body['texts'] );

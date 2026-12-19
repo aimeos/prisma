@@ -381,7 +381,7 @@ class AlibabaTest extends TestCase
                 'data' => [
                     ['object' => 'embedding', 'index' => 0, 'embedding' => [0.1, 0.2, 0.3]],
                 ],
-                'model' => 'text-embedding-v4',
+                'model' => 'qwen3.7-text-embedding',
                 'usage' => ['prompt_tokens' => 5, 'total_tokens' => 5],
             ] )
             ->ensure( 'vectorize' )
@@ -390,7 +390,7 @@ class AlibabaTest extends TestCase
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals( 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/embeddings', (string) $request->getUri() );
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'text-embedding-v4', $body['model'] );
+            $this->assertEquals( 'qwen3.7-text-embedding', $body['model'] );
             $this->assertEquals( ['Hello world'], $body['input'] );
             $this->assertEquals( 512, $body['dimensions'] );
         } );

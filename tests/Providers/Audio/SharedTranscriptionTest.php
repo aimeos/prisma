@@ -59,7 +59,7 @@ class SharedTranscriptionTest extends TestCase
     public static function descriptions() : array
     {
         return [
-            'openai' => ['openai', '/v1/chat/completions', 'gpt-5.6-luna'],
+            'openai' => ['openai', '/v1/chat/completions', 'gpt-6-luna'],
             'groq' => ['groq', '/openai/v1/chat/completions', 'openai/gpt-oss-120b'],
             'mistral' => ['mistral', '/v1/chat/completions', 'mistral-large-latest'],
         ];
