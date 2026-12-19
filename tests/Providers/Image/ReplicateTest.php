@@ -23,7 +23,7 @@ class ReplicateTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals(
-                'https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions',
+                'https://api.replicate.com/v1/models/black-forest-labs/flux-2-klein-4b/predictions',
                 (string) $request->getUri()
             );
             $this->assertEquals( 'Bearer test', $request->getHeaderLine( 'authorization' ) );
