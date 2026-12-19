@@ -93,12 +93,8 @@ trait OpenaiApi
             $params['max_tokens'] = $this->maxTokens();
         }
 
-        if( $thinkingBudget = $this->thinkingBudget() ) {
-            $params['reasoning_effort'] = match( true ) {
-                $thinkingBudget <= 1024 => 'low',
-                $thinkingBudget <= 8192 => 'medium',
-                default => 'high',
-            };
+        if( $effort = $this->effort() ) {
+            $params['reasoning_effort'] = $effort;
         }
 
         $params += $this->reasoningParams();
@@ -130,6 +126,25 @@ trait OpenaiApi
         }
 
         return $params;
+    }
+
+
+    /**
+     * Maps the thinking budget to the reasoning effort level.
+     *
+     * @return string|null Reasoning effort or null if no thinking budget is set
+     */
+    private function effort() : ?string
+    {
+        if( !( $budget = $this->thinkingBudget() ) ) {
+            return null;
+        }
+
+        return match( true ) {
+            $budget <= 1024 => 'low',
+            $budget <= 8192 => 'medium',
+            default => 'high',
+        };
     }
 
 
@@ -442,6 +457,10 @@ trait OpenaiApi
 
         if( $prompt = $this->systemPrompt() ) {
             $params['instructions'] = $prompt;
+        }
+
+        if( $effort = $this->effort() ) {
+            $params['reasoning'] = ['effort' => $effort] + ( is_array( $params['reasoning'] ?? null ) ? $params['reasoning'] : [] );
         }
 
         $params += $this->reasoningParams();

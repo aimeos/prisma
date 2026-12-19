@@ -2378,7 +2378,7 @@ Iterating `$response->stream()` yields:
 
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 * [Anthropic](https://docs.anthropic.com/en/api/messages-streaming)
-* [Azure](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/latest#create-chat-completion)
+* [Azure](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
 * [Deepseek](https://api-docs.deepseek.com/api/create-chat-completion)
 * [fal](https://fal.ai/models/openrouter/router/openai/v1/chat/completions/api)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/text-generation)
@@ -2504,7 +2504,7 @@ public function structure( string $prompt, Schema $schema, array $files = [], ar
 
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/developer-reference/api-details)
 * [Anthropic](https://docs.anthropic.com/en/docs/build-with-claude/structured-output)
-* [Azure](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/latest#create-chat-completion)
+* [Azure](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)
 * [Cohere](https://docs.cohere.com/reference/chat)
 * [Deepseek](https://api-docs.deepseek.com/api/create-chat-completion)

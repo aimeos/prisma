@@ -18,10 +18,6 @@ class Openai extends Base implements Stream, Structure, Vectorize, Write
     {
         $options = $this->allowed( $options, ['temperature', 'top_p', 'store', 'reasoning'] );
 
-        if( $budget = $this->thinkingBudget() ) {
-            $options['reasoning'] = ['budget_tokens' => $budget];
-        }
-
         $input = $this->responsesInput( $prompt, $files );
 
         return $this->streamResponses( 'v1/responses', 'gpt-6.1-sol', $input, $options );
@@ -33,10 +29,6 @@ class Openai extends Base implements Stream, Structure, Vectorize, Write
     {
         $mode = $options['mode'] ?? null;
         $options = $this->allowed( $options, ['temperature', 'top_p', 'store', 'reasoning'] );
-
-        if( $budget = $this->thinkingBudget() ) {
-            $options['reasoning'] = ['budget_tokens' => $budget];
-        }
 
         return $this->structuredResponses(
             'v1/responses', 'gpt-6.1-sol',
@@ -56,10 +48,6 @@ class Openai extends Base implements Stream, Structure, Vectorize, Write
     public function write( string $prompt, array $files = [], array $options = [] ) : TextResponse
     {
         $options = $this->allowed( $options, ['temperature', 'top_p', 'store', 'reasoning'] );
-
-        if( $budget = $this->thinkingBudget() ) {
-            $options['reasoning'] = ['budget_tokens' => $budget];
-        }
 
         return $this->responses(
             'v1/responses', 'gpt-6.1-sol',
