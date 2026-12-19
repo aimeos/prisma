@@ -326,6 +326,28 @@ For gateways that expose only Chat Completions, use a matching provider such as
 Always set `model()` because the default model names won't exist there. If the
 service path has a prefix before `/v1`, the `url` must end with a slash.
 
+### Anthropic-compatible gateways
+
+The `anthropic` text provider sends the key as `x-api-key`. Gateways serving the
+Messages API with a bearer token, like the Anthropic endpoint of AWS Bedrock,
+need `'auth' => 'bearer'` and their base `url` ending with a slash:
+
+```php
+$text = Prisma::text()
+    ->using( 'anthropic', [
+        'api_key' => 'xxx', // Bedrock API key
+        'auth' => 'bearer',
+        'url' => 'https://bedrock-runtime.eu-central-1.amazonaws.com/anthropic/',
+    ] )
+    ->model( 'eu.anthropic.claude-sonnet-5' )
+    ->write( 'Summarize this document', $files, ['effort' => 'medium', 'prompt_first' => true] )
+    ->text();
+```
+
+The `effort` option is sent as `output_config.effort`. Anthropic places the files
+before the prompt; `prompt_first` sends the prompt first instead. An empty prompt
+sends the files alone.
+
 ### ensure
 
 Ensures that the provider has implemented the method.
@@ -830,6 +852,10 @@ $rateLimit?->retryAfter(); // int|null — retry after seconds
 ```
 
 Returns `null` if the provider does not return rate limit headers.
+
+A failed request throws an exception typed by its HTTP status, e.g. `RateLimitException`
+for 429 or `OverloadedException` for 502, 503, 504 and 529, and `getCode()` returns the
+status itself, so a caller running its own retries can tell a 500 from other failures.
 
 ## Schemas
 
