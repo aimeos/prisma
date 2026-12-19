@@ -133,7 +133,7 @@ class OpenaiTest extends TestCase
     }
 
 
-    public function testImagineSizeListUnsupported() : void
+    public function testImagineSizeListClosest() : void
     {
         $this->prisma( 'image', 'openai', ['api_key' => 'test'] )
             ->response( json_encode( ['created' => 1713833628, 'data' => [['b64_json' => 'iVBORw0KGgo=']]] ) )
@@ -143,7 +143,8 @@ class OpenaiTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertArrayNotHasKey( 'size', $body );
+            // dall-e-2 only supports square sizes
+            $this->assertEquals( '1024x1024', $body['size'] );
         } );
     }
 

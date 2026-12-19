@@ -22,8 +22,8 @@ class AlibabaTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $body = json_decode( $request->getBody()->getContents(), true );
-            // 3:2 isn't supported, the native 16:9 size is used instead of 1792x1024
-            $this->assertEquals( '1664*928', $body['parameters']['size'] );
+            // 3:2 isn't supported, the native size with the closest aspect ratio (4:3) is used
+            $this->assertEquals( '1472*1104', $body['parameters']['size'] );
         } );
     }
 
