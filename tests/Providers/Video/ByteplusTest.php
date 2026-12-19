@@ -75,7 +75,7 @@ class ByteplusTest extends TestCase
         $body = json_decode( (string) $request->getBody(), true );
 
         $this->assertSame( 'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks', (string) $request->getUri() );
-        $this->assertSame( 'dreamina-seedance-2-0-260128', $body['model'] );
+        $this->assertSame( 'dreamina-seedance-2-5-260628', $body['model'] );
         $this->assertSame( 'Extend [Video 1] backward. Show the museum entrance', $body['content'][0]['text'] );
         $this->assertSame( 'reference_video', $body['content'][1]['role'] );
         $this->assertSame( 'https://example.com/input.mp4', $body['content'][1]['video_url']['url'] );
@@ -154,7 +154,7 @@ class ByteplusTest extends TestCase
         $body = json_decode( (string) $request->getBody(), true );
 
         $this->assertSame( 'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks', (string) $request->getUri() );
-        $this->assertSame( 'dreamina-seedance-2-0-260128', $body['model'] );
+        $this->assertSame( 'dreamina-seedance-2-5-260628', $body['model'] );
         $this->assertSame( 'Add falling snow', $body['content'][0]['text'] );
         $this->assertSame( 'reference_video', $body['content'][1]['role'] );
         $this->assertSame( 'https://example.com/input.mp4', $body['content'][1]['video_url']['url'] );

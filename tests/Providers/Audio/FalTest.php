@@ -34,7 +34,7 @@ class FalTest extends TestCase
         $this->assertFalse( isset( $response->meta()['audio'] ) );
 
         $requests = $this->requests();
-        $this->assertSame( 'https://queue.fal.run/fal-ai/elevenlabs/tts/eleven-v3', (string) $requests[0]->getUri() );
+        $this->assertSame( 'https://queue.fal.run/elevenlabs/tts/eleven-v4', (string) $requests[0]->getUri() );
         $this->assertSame( 'Key test', $requests[0]->getHeaderLine( 'Authorization' ) );
         $this->assertSame( ['stability' => 0.4, 'text' => 'Hello', 'voice' => 'Aria'], json_decode( (string) $requests[0]->getBody(), true ) );
         $this->assertSame( self::URL . '/status', (string) $requests[1]->getUri() );
@@ -75,7 +75,7 @@ class FalTest extends TestCase
 
         $this->provider()->ensure( 'synthesize' )->synthesize( 'Thunder', ['duration' => 5] );
 
-        $this->assertSame( 'https://queue.fal.run/fal-ai/elevenlabs/sound-effects/v2', (string) $this->requests()[0]->getUri() );
+        $this->assertSame( 'https://queue.fal.run/elevenlabs/sound-effects/v3', (string) $this->requests()[0]->getUri() );
         $this->assertSame( ['duration' => 5, 'text' => 'Thunder', 'duration_seconds' => 5], json_decode( (string) $this->requests()[0]->getBody(), true ) );
     }
 

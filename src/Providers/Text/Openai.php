@@ -20,7 +20,7 @@ class Openai extends Base implements Stream, Structure, Vectorize, Write
 
         $input = $this->responsesInput( $prompt, $files );
 
-        return $this->streamResponses( 'v1/responses', 'gpt-6.1-sol', $input, $options );
+        return $this->streamResponses( 'v1/responses', 'gpt-6.2-sol', $input, $options );
     }
 
 
@@ -31,7 +31,7 @@ class Openai extends Base implements Stream, Structure, Vectorize, Write
         $options = $this->allowed( $options, ['temperature', 'top_p', 'store', 'reasoning'] );
 
         return $this->structuredResponses(
-            'v1/responses', 'gpt-6.1-sol',
+            'v1/responses', 'gpt-6.2-sol',
             $prompt, $files, $schema, $options, $mode
         );
     }
@@ -50,7 +50,7 @@ class Openai extends Base implements Stream, Structure, Vectorize, Write
         $options = $this->allowed( $options, ['temperature', 'top_p', 'store', 'reasoning'] );
 
         return $this->responses(
-            'v1/responses', 'gpt-6.1-sol',
+            'v1/responses', 'gpt-6.2-sol',
             $this->responsesInput( $prompt, $files ),
             $options
         );

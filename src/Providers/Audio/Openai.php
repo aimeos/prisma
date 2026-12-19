@@ -30,7 +30,7 @@ class Openai extends Base implements Describe, Speak, Transcribe
 
     public function describe( Audio $audio, ?string $lang = null, array $options = [] ) : TextResponse
     {
-        return $this->describeAudio( 'v1/chat/completions', 'gpt-5.6-luna', $audio, $lang, $options );
+        return $this->describeAudio( 'v1/chat/completions', 'gpt-6-luna', $audio, $lang, $options );
     }
 
 

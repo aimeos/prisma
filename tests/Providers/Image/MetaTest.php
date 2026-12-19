@@ -48,7 +48,7 @@ class MetaTest extends TestCase
             $this->assertStringContainsString( 'Bearer test', $request->getHeaderLine( 'Authorization' ) );
 
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'muse-image-1.0', $body['model'] );
+            $this->assertEquals( 'muse-image-2.0', $body['model'] );
             $this->assertEquals( 'a fox', $body['prompt'] );
             $this->assertEquals( 2, $body['n'] );
             $this->assertEquals( '1024x1536', $body['size'] );
@@ -127,7 +127,7 @@ class MetaTest extends TestCase
             $this->assertEquals( 'https://api.meta.ai/v1/images/edits', (string) $request->getUri() );
 
             $body = json_decode( $request->getBody()->getContents(), true );
-            $this->assertEquals( 'muse-image-1.0', $body['model'] );
+            $this->assertEquals( 'muse-image-2.0', $body['model'] );
             $this->assertEquals( [
                 ['image_url' => 'data:image/png;base64,' . base64_encode( 'PNG' )],
                 ['image_url' => 'https://example.com/hat.png'],
