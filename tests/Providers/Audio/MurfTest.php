@@ -51,7 +51,7 @@ class MurfTest extends TestCase
             ->speak( 'This is a test.', 'test', ['locale' => 'en-US', 'multiNativeLocale' => 'en-US'] );
 
         $this->assertPrismaRequest( function( $request, $options ) {
-            $this->assertEquals( 'https://global.api.murf.ai/v1/speech/stream', (string) $request->getUri() );
+            $this->assertEquals( 'https://api.murf.ai/v1/speech/stream', (string) $request->getUri() );
 
             $body = json_decode( $request->getBody()->getContents(), true );
             $this->assertEquals( 'FALCON-2.1', $body['model'] );

@@ -24,7 +24,7 @@ class Murf extends Base implements Revoice, Speak
 
         $this->header( 'api-key', $this->config( $config, 'api_key' ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.murf.ai' ) );
-        $this->streamUrl = $this->config( $config, 'stream_url', 'https://global.api.murf.ai/v1/speech/stream' );
+        $this->streamUrl = $this->config( $config, 'stream_url', 'https://api.murf.ai/v1/speech/stream' );
     }
 
 
