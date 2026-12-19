@@ -1918,7 +1918,7 @@ $landscape = $first->binary(); // Waits for completion if needed, then downloads
 $sticker = $second->binary();
 ```
 
-Each response polls its own [generation ID](https://developer.ideogram.ai/api-reference/generate-images/get-generation).
+Each response polls its own [generation ID](https://developer.ideogram.ai/v2/api-reference/generations/get-generation).
 File access, including `url()`, `first()`, `files()`, and iteration, waits for completion; completed responses do not poll again.
 Submissions and individual status requests still use blocking HTTP. Waiting polls every two seconds, with a default
 900-second deadline. Configure `poll_timeout` in the provider configuration in seconds; `0` disables the deadline.
