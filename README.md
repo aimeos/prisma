@@ -1604,7 +1604,7 @@ public function background( Image $image, string $prompt, array $options = [] ) 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/generateObjectCompositeV3Async)
 * Clipdrop
 * [fal](https://fal.ai/models/fal-ai/bria/background/replace/api) (any fal endpoint via `model()`)
-* [Ideogram](https://developer.ideogram.ai/api-reference/api-reference/replace-background-v3#request)
+* [Ideogram](https://developer.ideogram.ai/v2/api-reference/images/replace-background/ideogram-3)
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/ai-backgrounds)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#replace-background) ([masked background](https://www.recraft.ai/docs/api-reference/endpoints#generate-background))
 
@@ -1673,7 +1673,7 @@ public function describe( Image $image, ?string $lang = null, array $options = [
 * [fal](https://fal.ai/models/openrouter/router/vision/api) (any OpenRouter vision model via the `model` option)
 * Google Gemini
 * Groq
-* [Ideogram V4](https://developer.ideogram.ai/api-reference/describe-prompts/describe-v4)
+* [Ideogram V4](https://developer.ideogram.ai/v2/api-reference/images/describe/ideogram-4)
 * OpenAI
 * Openrouter
 
@@ -1708,7 +1708,7 @@ public function detext( Image $image, array $options = [] ) : FileResponse
 
 * Clipdrop
 * [fal](https://fal.ai/models/fal-ai/image-editing/text-removal/api) (any fal endpoint via `model()`)
-* [Ideogram](https://developer.ideogram.ai/api-reference/tools/layerize-text-v3#request)
+* [Ideogram](https://developer.ideogram.ai/v2/api-reference/layerize/ideogram-3)
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/ai-text-removal)
 
 **Example:**
@@ -1746,7 +1746,7 @@ to remove.
 
 * [Clipdrop](https://clipdrop.co/apis/docs/cleanup)
 * [fal](https://fal.ai/models/fal-ai/bria/eraser/api) (any fal endpoint via `model()`)
-* [Ideogram](https://developer.ideogram.ai/api-reference/tools/remove-object#request)
+* [Ideogram](https://developer.ideogram.ai/v2/api-reference/remove-object/ideogram-1)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#erase-region)
 
 **Example:**
@@ -1808,7 +1808,7 @@ Prisma::image()
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
 * [Hydracept](https://docs.hydracept.com)
 * [ImagineArt](https://platform.imagine.art/docs)
-* [Ideogram V4](https://developer.ideogram.ai/api-reference/generate-images/generate-v4) ([V3 fallback for reference and style options](https://developer.ideogram.ai/api-reference/generate-images/generate-v3))
+* [Ideogram V4](https://developer.ideogram.ai/v2/api-reference/generate/ideogram-4) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/generate/ideogram-3))
 * [Meta Muse Image](https://dev.meta.ai/docs/api-reference/images/create-image) ([Editing](https://dev.meta.ai/docs/api-reference/images/edit-image))
 * [ModelsLab](https://docs.modelslab.com/image-generation/community-models/text2img)
 * [OpenAI Dall-e-2](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-2#customize-image-output)
@@ -1890,19 +1890,18 @@ $fileResponse = Prisma::image()
     ] );
 ```
 
-This selects [Ideogram V4 transparent generation](https://developer.ideogram.ai/api-reference/generate-images/generate-transparent-v4).
-Supported options are `aspect_ratio` (including `AUTO`), `output_resolution` (`1K`, `2K`, `4K`, or `8K`),
-`rendering_speed` (`TURBO`, `DEFAULT`, or `QUALITY`), and `enable_copyright_detection`.
+This selects [Ideogram V4 transparent generation](https://developer.ideogram.ai/v2/api-reference/generate/ideogram-4-transparent).
+Supported options are `aspect_ratio` (including `auto`), `output_resolution` (`1k`, `2k`, `4k`, or `8k`),
+`rendering_speed` (`turbo`, `default`, or `quality`), `magic_prompt`, `seed` and `enable_copyright_detection`.
+Ideogram option values are case-insensitive.
 Use `output_resolution` for the output size; the ordinary `resolution` option is unavailable on this endpoint.
 Reference images and other options, including V3 style controls and `seed`, throw `BadRequestException` when
 `transparent` is true. To use reference images, generate normally and then call `isolate()` on the result.
 Omitting `transparent` or setting it to false keeps the existing V4/V3 routing.
 
-Ideogram V4 generation also supports `async => true`, independently of `transparent`.
-Omitting `async` or setting it to false keeps synchronous behavior. Both modes return a `FileResponse`.
-The async routes are [V4 generation](https://developer.ideogram.ai/api-reference/generate-images/generate-v4-async)
-and [V4 transparent generation](https://developer.ideogram.ai/api-reference/generate-images/generate-transparent-v4-async),
-with the same generation options as their synchronous counterparts.
+Ideogram generation also supports `async => true`, independently of `transparent` and for V3 reference/style options.
+Omitting `async` or setting it to false keeps synchronous behavior. Both modes return a `FileResponse` and
+accept the same generation options. `background()` and `erase()` are always asynchronous and poll the same way.
 
 ```php
 $provider = Prisma::image()->using( 'ideogram', [
@@ -1954,7 +1953,7 @@ to edit.
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/stable-image-services.html#stable-image-services-8)
 * [Black Forest Labs](https://docs.bfl.ai/api-reference/models/generate-an-image-with-flux1-fill-[pro]-using-an-input-image-and-mask)
 * [fal](https://fal.ai/models/fal-ai/flux-pro/v1/fill/api) (any fal endpoint via `model()`)
-* [Ideogram](https://developer.ideogram.ai/api-reference/api-reference/edit-v3#request)
+* [Ideogram](https://developer.ideogram.ai/v2/api-reference/inpaint/ideogram-3)
 * [OpenAI Dall-e-2](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-2#customize-image-output)
 * [OpenAI Dall-e-3](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-3#customize-image-output)
 * [OpenAI GPT image 1](https://platform.openai.com/docs/guides/image-generation?image-generation-model=gpt-image-1#customize-image-output)
@@ -1995,7 +1994,7 @@ public function isolate( Image $image, array $options = [] ) : FileResponse
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/stable-image-services.html)
 * [Clipdrop](https://clipdrop.co/apis/docs/remove-background)
 * [fal](https://fal.ai/models/fal-ai/birefnet/v2/api) (any fal endpoint via `model()`)
-* [Ideogram](https://developer.ideogram.ai/api-reference/tools/remove-background#request)
+* [Ideogram](https://developer.ideogram.ai/v2/api-reference/remove-background/ideogram-1)
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/hd-background-removal)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#remove-background)
 
@@ -2114,7 +2113,7 @@ public function repaint( Image $image, string $prompt, array $options = [] ) : F
 * [Black Forest Labs](https://docs.bfl.ai/flux_2/flux2_image_editing)
 * [fal](https://fal.ai/models/fal-ai/flux-pro/kontext/api) (any fal endpoint via `model()`)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
-* [Ideogram V4](https://developer.ideogram.ai/api-reference/edit-images/remix-v4) ([V3 fallback for reference and style options](https://developer.ideogram.ai/api-reference/edit-images/remix-v3))
+* [Ideogram V4](https://developer.ideogram.ai/v2/api-reference/remix/ideogram-4) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/remix/ideogram-3))
 * [Meta Muse Image](https://dev.meta.ai/docs/api-reference/images/edit-image)
 * Openrouter
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/edit-with-ai)
@@ -2156,7 +2155,7 @@ public function resume( string $jobId ) : FileResponse
 * fal: The job ID is the response URL of the `queue.fal.run` HTTPS host or the configured API host
 * Hydracept: The job ID is the Hydracept job ID
 * ImagineArt: The job ID is the ImagineArt generation ID
-* Ideogram: Only for `imagine()` with the `async` option
+* Ideogram: For `imagine()` with the `async` option, `background()` and `erase()`
 * ModelsLab: Only for queued generations; the job ID is the fetch URL of the `modelslab.com` HTTPS host or the configured API host
 * Replicate: Only for predictions not finished while the request was open; the job ID is the prediction URL of the `api.replicate.com` HTTPS host or the configured API host
 
@@ -2243,7 +2242,7 @@ public function upscale( Image $image, int $factor, array $options = [] ) : File
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/preciseUpsamplerV3Async)
 * Clipdrop
 * [fal](https://fal.ai/models/fal-ai/seedvr/upscale/image/api) (any fal endpoint via `model()`)
-* [Ideogram](https://developer.ideogram.ai/api-reference/api-reference/upscale#request)
+* [Ideogram](https://developer.ideogram.ai/v2/api-reference/upscale/auto) (factor 2, 4 or 8)
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/preview-ai-upscale)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#crisp-upscale) ([creative upscale](https://www.recraft.ai/docs/api-reference/endpoints#creative-upscale))
 

@@ -10,6 +10,20 @@ use PHPUnit\Framework\TestCase;
 
 class IdeogramTest extends TestCase
 {
+    public function testBackground() : void
+    {
+        $image = Image::fromLocalPath( __DIR__ . '/assets/cat.png' );
+        $response = Prisma::image()
+            ->using( 'ideogram', ['api_key' => $_ENV['IDEOGRAM_API_KEY']] )
+            ->ensure( 'background' )
+            ->background( $image, 'A sunny beach', ['rendering_speed' => 'TURBO'] );
+
+        $this->assertGreaterThan( 0, strlen( (string) $response->binary() ) );
+
+        file_put_contents( __DIR__ . '/results/ideogram_background.png', $response->binary() );
+    }
+
+
     public function testDescribe() : void
     {
         $image = Image::fromLocalPath( __DIR__ . '/assets/cat.png' );
@@ -78,6 +92,38 @@ class IdeogramTest extends TestCase
     }
 
 
+    public function testImagineV3() : void
+    {
+        $image = Image::fromLocalPath( __DIR__ . '/assets/cat.png' );
+        $response = Prisma::image()
+            ->using( 'ideogram', ['api_key' => $_ENV['IDEOGRAM_API_KEY']] )
+            ->imagine( 'A cat sitting beside a vase of flowers', [$image], [
+                'rendering_speed' => 'TURBO',
+                'size' => '16:9',
+            ] );
+
+        $this->assertGreaterThan( 0, strlen( (string) $response->binary() ) );
+
+        file_put_contents( __DIR__ . '/results/ideogram_imagine_v3.png', $response->binary() );
+    }
+
+
+    public function testInpaint() : void
+    {
+        $image = Image::fromLocalPath( __DIR__ . '/assets/cat.png' );
+        $mask = Image::fromLocalPath( __DIR__ . '/assets/mask.png' );
+
+        $response = Prisma::image()
+            ->using( 'ideogram', ['api_key' => $_ENV['IDEOGRAM_API_KEY']] )
+            ->ensure( 'inpaint' )
+            ->inpaint( $image, $mask, 'add eye glasses', ['rendering_speed' => 'TURBO'] );
+
+        $this->assertGreaterThan( 0, strlen( (string) $response->binary() ) );
+
+        file_put_contents( __DIR__ . '/results/ideogram_inpaint.png', $response->binary() );
+    }
+
+
     public function testIsolate() : void
     {
         $image = Image::fromLocalPath( __DIR__ . '/assets/cat.png' );
@@ -118,6 +164,21 @@ class IdeogramTest extends TestCase
 
         $this->assertGreaterThan( 0, strlen( (string) $response->binary() ) );
         $this->assertSame( 'completed', $response->meta()['status'] );
+    }
+
+
+    public function testUpscale() : void
+    {
+        $image = Image::fromLocalPath( __DIR__ . '/assets/cat.png' );
+        $response = Prisma::image()
+            ->using( 'ideogram', ['api_key' => $_ENV['IDEOGRAM_API_KEY']] )
+            ->ensure( 'upscale' )
+            ->upscale( $image, 2 );
+
+        $this->assertGreaterThan( 0, strlen( (string) $response->binary() ) );
+        $this->assertSame( 640, $response->meta()['width'] );
+
+        file_put_contents( __DIR__ . '/results/ideogram_upscale.png', $response->binary() );
     }
 
 

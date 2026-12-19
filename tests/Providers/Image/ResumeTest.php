@@ -37,7 +37,7 @@ class ResumeTest extends TestCase
                 'https://firefly-api.adobe.io/v3/status/urn:ff:jobs:1', ['status' => 'running']],
             'blackforestlabs' => ['blackforestlabs', 'https://api.eu1.bfl.ai/v1/get_result?id=1',
                 'https://api.eu1.bfl.ai/v1/get_result?id=1', ['status' => 'Pending']],
-            'ideogram' => ['ideogram', 'gen-1', 'https://api.ideogram.ai/v1/generations/gen-1', ['status' => 'pending']],
+            'ideogram' => ['ideogram', 'gen-1', 'https://api.ideogram.ai/v2/generations/gen-1', ['status' => 'pending']],
             'modelslab' => ['modelslab', 'https://modelslab.com/api/v6/images/fetch/123',
                 'https://modelslab.com/api/v6/images/fetch/123', ['status' => 'processing']],
             'replicate' => ['replicate', 'https://api.replicate.com/v1/predictions/p1',
