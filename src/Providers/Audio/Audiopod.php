@@ -158,9 +158,12 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
         ] );
 
         $files = [];
-        $request = [
-            'model_type' => $this->modelName( 'faster-whisper' ),
-        ] + $allowed + ['enable_word_timestamps' => 0];
+        $request = $allowed + ['enable_word_timestamps' => 0];
+
+        // without a model, Audiopod uses its default "Standard" accuracy tier
+        if( $model = $this->modelName() ) {
+            $request['model_type'] = $model;
+        }
 
         if( $lang ) {
             $request['language'] = $lang;
@@ -351,7 +354,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
                 return false;
             }
 
-            $data = $this->toData( $this->getResponse( "api/v1/transcription/transcript/{$id}" ) );
+            $data = $this->toData( $this->getResponse( "api/v1/transcription/jobs/{$id}/transcript" ) );
 
             /** @var array<int, array<string, mixed>> */
             $segments = $data['segments'] ?? [];

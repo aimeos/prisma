@@ -155,9 +155,35 @@ class AudiopodTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals( 'https://api.audiopod.ai/api/v1/transcription/transcribe-upload', (string) $request->getUri() );
+            // no model selects the default accuracy tier of Audiopod
+            $this->assertStringNotContainsString( 'name="model_type"', (string) $request->getBody() );
         } );
 
         $this->assertFalse( $response->ready() );
         $this->assertEquals( 'Hello', $response->text() );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            return (string) $request->getUri() === 'https://api.audiopod.ai/api/v1/transcription/jobs/12345/transcript';
+        }, 'Transcript not fetched from the jobs endpoint' );
+    }
+
+
+    public function testTranscribeModel() : void
+    {
+        $prisma = $this->prisma( 'audio', 'audiopod', ['api_key' => 'test'] );
+        $prisma->response( '{"job_id": "12345", "status": "PENDING"}' );
+        $prisma->response( '{"job_id": "12345", "status": "COMPLETED"}' );
+
+        $response = $prisma->response( '{"segments": [{"text": "Hello"}]}' )
+            ->ensure( 'transcribe' )
+            ->model( 'premium' )
+            ->transcribe( Audio::fromBinary( 'MP3', 'audio/mpeg' ) );
+
+        $this->assertEquals( 'Hello', $response->text() );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = (string) $request->getBody();
+            $this->assertMatchesRegularExpression( '/name="model_type"\r\n(.*\r\n)*\r\npremium\r\n/', $body );
+        } );
     }
 }
