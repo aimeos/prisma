@@ -3406,4 +3406,4 @@ $url = $result->first()?->url();
 The default model is `auto`. Use `model()` for an explicit ID. Image references and
 video `start` and `end` frames require HTTPS image URLs. For `Prisma::video()`,
 pass `duration` in seconds. The default USD cap is 0.10 for images and 0.80
-for videos. Save signed outputs promptly. Polling stops after 1800 seconds.
+for videos. Save signed outputs promptly. Polling defaults to 1800 seconds for images and 5520 for videos, including time to retrieve the final receipt.

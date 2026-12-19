@@ -31,7 +31,7 @@ abstract class Pixelrouter extends Base implements Resume
         $this->limit = (float) $limit;
         $this->header( 'Authorization', 'Bearer ' . $key );
         $this->baseUrl( 'https://pixelrouter.ai/v1/' );
-        $this->pollTimeout( $config + ['poll_timeout' => 1800] );
+        $this->pollTimeout( $config + ['poll_timeout' => static::TYPE === 'video' ? 5520 : 1800] );
     }
 
 
