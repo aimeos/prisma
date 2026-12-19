@@ -1783,7 +1783,7 @@ like `"16:9"` or a list of them in the order of preference. Aspect ratios become
 with exactly that ratio. For providers with fixed sizes or aspect ratios, Prisma picks the one with the closest
 aspect ratio of the same orientation (or square) and then the closest number of pixels, e.g. `1536x1024` for
 `16:9` with OpenAI. For providers accepting any size, the size must be within their limits. Prisma sends the size
-in the provider's own format, e.g. `1664*928` for Alibaba, `aspect_ratio` for Ideogram or `width` and `height`
+in the provider's own format, e.g. `1664*928` for Alibaba, `aspect_ratio` for Replicate or `width` and `height`
 for Black Forest Labs. If no entry fits, the option is dropped and the provider uses its default size.
 Native values like `"auto"` are passed unchanged:
 
@@ -1808,7 +1808,7 @@ Prisma::image()
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
 * [Hydracept](https://docs.hydracept.com)
 * [ImagineArt](https://platform.imagine.art/docs)
-* [Ideogram V4](https://developer.ideogram.ai/v2/api-reference/generate/ideogram-4) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/generate/ideogram-3))
+* [Ideogram 4.6](https://developer.ideogram.ai/v2/api-reference/images/generate/ideogram-4-6) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/images/generate/ideogram-3))
 * [Meta Muse Image](https://dev.meta.ai/docs/api-reference/images/create-image) ([Editing](https://dev.meta.ai/docs/api-reference/images/edit-image))
 * [ModelsLab](https://docs.modelslab.com/image-generation/community-models/text2img)
 * [OpenAI Dall-e-2](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-2#customize-image-output)
@@ -1897,7 +1897,7 @@ Ideogram option values are case-insensitive.
 Use `output_resolution` for the output size; the ordinary `resolution` option is unavailable on this endpoint.
 Reference images and other options, including V3 style controls and `seed`, throw `BadRequestException` when
 `transparent` is true. To use reference images, generate normally and then call `isolate()` on the result.
-Omitting `transparent` or setting it to false keeps the existing V4/V3 routing.
+Omitting `transparent` or setting it to false keeps the existing 4.6/V3 routing.
 
 Ideogram generation also supports `async => true`, independently of `transparent` and for V3 reference/style options.
 Omitting `async` or setting it to false keeps synchronous behavior. Both modes return a `FileResponse` and
@@ -2113,7 +2113,7 @@ public function repaint( Image $image, string $prompt, array $options = [] ) : F
 * [Black Forest Labs](https://docs.bfl.ai/flux_2/flux2_image_editing)
 * [fal](https://fal.ai/models/fal-ai/flux-pro/kontext/api) (any fal endpoint via `model()`)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
-* [Ideogram V4](https://developer.ideogram.ai/v2/api-reference/remix/ideogram-4) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/remix/ideogram-3))
+* [Ideogram 4.6](https://developer.ideogram.ai/v2/api-reference/images/remix/ideogram-4-6) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/images/remix/ideogram-3))
 * [Meta Muse Image](https://dev.meta.ai/docs/api-reference/images/edit-image)
 * Openrouter
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/edit-with-ai)

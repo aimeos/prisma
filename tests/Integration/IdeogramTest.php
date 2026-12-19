@@ -74,7 +74,7 @@ class IdeogramTest extends TestCase
         $response = Prisma::image()
             ->using( 'ideogram', ['api_key' => $_ENV['IDEOGRAM_API_KEY']] )
             ->ensure( 'imagine' )
-            ->imagine( 'A watercolor painting of a cat sitting beside a vase of flowers', [], ['async' => $async] );
+            ->imagine( 'A watercolor painting of a cat sitting beside a vase of flowers', [], ['async' => $async, 'quality' => 'low'] );
 
         if( $async ) {
             $this->assertNotEmpty( $response->meta()['generation_id'] );
@@ -144,7 +144,7 @@ class IdeogramTest extends TestCase
         $response = Prisma::image()
             ->using( 'ideogram', ['api_key' => $_ENV['IDEOGRAM_API_KEY']] )
             ->ensure( 'repaint' )
-            ->repaint( $image, 'Repaint the scene as a watercolor illustration' );
+            ->repaint( $image, 'Repaint the scene as a watercolor illustration', ['quality' => 'low'] );
 
         $this->assertGreaterThan( 0, strlen( $response->binary() ) );
 
