@@ -15,6 +15,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
     <li><a href="#ensure">ensure</a><span>: Ensures that the provider has implemented the method</span></li>
     <li><a href="#has">has</a><span>: Tests if the provider has implemented the method</span></li>
     <li><a href="#model">model</a><span>: Use the model passed by its name</span></li>
+    <li><a href="#observe">observe</a><span>: Get notified about each provider operation</span></li>
     <li><a href="#withclientoptions">withClientOptions</a><span>: Add options for the Guzzle HTTP client</span></li>
     <li><a href="#withclientretry">withClientRetry</a><span>: Configure automatic retry for failed HTTP requests</span></li>
     <li><a href="#withinternalhosts">withInternalHosts</a><span>: Allow requests to hosts with internal IP addresses</span></li>
@@ -41,12 +42,14 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
     <li><a href="#creating-tools">Creating tools</a><span>: Create tools using the Tools facade</span></li>
     <li><a href="#provider-tools">Provider tools</a><span>: Built-in tools executed server-side</span></li>
     <li><a href="#tool-state">Tool state</a><span>: Inspect the configured call limit</span></li>
+    <li><a href="#tool-approval">Tool approval</a><span>: Let a human approve tool calls</span></li>
     <li><a href="#error-handling">Error handling</a><span>: Customize how tool errors are returned</span></li>
     <li><a href="#concurrent-tools">Concurrent tools</a><span>: Run tools in parallel</span></li>
     <li><a href="#decorating-tools">Decorating tools</a><span>: Wrap tools with additional behavior</span></li>
 </ul>
 <div class="method-header"><a href="#audio-api">Audio API</a></div>
 <ul class="method-list">
+    <li><a href="#cancel">cancel</a><span>: Cancel a pending audio job</span></li>
     <li><a href="#compose">compose</a><span>: Generate music from a prompt</span></li>
     <li><a href="#demix">demix</a><span>: Separate an audio file into its individual tracks</span></li>
     <li><a href="#denoise">denoise</a><span>: Remove noise from an audio file</span></li>
@@ -60,7 +63,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 <div class="method-header"><a href="#image-api">Image API</a></div>
 <ul class="method-list">
     <li><a href="#background">background</a><span>: Replace background according to the prompt</span></li>
-    <li><a href="#cancel">cancel</a><span>: Cancel a pending image job</span></li>
+    <li><a href="#cancel-1">cancel</a><span>: Cancel a pending image job</span></li>
     <li><a href="#describe-1">describe</a><span>: Describe the content of an image</span></li>
     <li><a href="#detext">detext</a><span>: Remove all text from the image</span></li>
     <li><a href="#erase">erase</a><span>: Erase parts of the image</span></li>
@@ -86,7 +89,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 </ul>
 <div class="method-header"><a href="#video-api">Video API</a></div>
 <ul class="method-list">
-    <li><a href="#cancel-1">cancel</a><span>: Cancel a pending video job</span></li>
+    <li><a href="#cancel-2">cancel</a><span>: Cancel a pending video job</span></li>
     <li><a href="#describe-2">describe</a><span>: Describe the content of a video</span></li>
     <li><a href="#extend">extend</a><span>: Continue a video according to the prompt</span></li>
     <li><a href="#imagine-1">imagine</a><span>: Generate a video from text and optional media</span></li>
@@ -176,23 +179,23 @@ Chat Completions (use `ollama`):
 
 ### Audio
 
-|                       | compose | demix | denoise | describe | resume | revoice | speak | synthesize | transcribe |
-| :---                  | :---:   | :---: | :---:   | :---:    | :---:  | :---:   | :---: | :---:      | :---:      |
-| **Alibaba**           | -       | -     | -       | -        |        | -       | yes   | -          | -          |
-| **AudioPod**          | -       | yes   | yes     | -        | yes    | yes     | yes   | -          | yes        |
-| **Azure**             | -       | -     | -       | -        |        | -       | beta  | -          | beta       |
-| **Deepgram**          | -       | -     | -       | -        |        | -       | yes   | -          | yes        |
-| **ElevenLabs**        | -       | -     | -       | -        |        | yes     | yes   | -          | yes        |
-| **fal**               | beta    | beta  | beta    | beta     | beta   | beta    | beta  | beta       | beta       |
-| **Google Gemini**     | -       | -     | -       | yes      |        | -       | -     | -          | -          |
-| **Groq**              | -       | -     | -       | yes      |        | -       | yes   | -          | yes        |
-| **Hydracept**         | yes     | -     | -       | -        | yes    | -       | yes   | yes        | -          |
-| **Meta**              | -       | -     | -       | beta     |        | -       | -     | -          | beta       |
-| **Mistral**           | -       | -     | -       | yes      |        | -       | -     | -          | yes        |
-| **Murf**              | -       | -     | -       | -        |        | yes     | yes   | -          | -          |
-| **OpenAI**            | -       | -     | -       | yes      |        | -       | yes   | -          | yes        |
-| **Openrouter**        | -       | -     | -       | yes      |        | -       | yes   | -          | yes        |
-| **Z.AI**              | -       | -     | -       | -        |        | -       | -     | -          | yes        |
+|                       | cancel | compose | demix | denoise | describe | resume | revoice | speak | synthesize | transcribe |
+| :---                  | :---:  | :---:   | :---: | :---:   | :---:    | :---:  | :---:   | :---: | :---:      | :---:      |
+| **Alibaba**           |        | -       | -     | -       | -        |        | -       | yes   | -          | -          |
+| **AudioPod**          | -      | -       | yes   | yes     | -        | yes    | yes     | yes   | -          | yes        |
+| **Azure**             |        | -       | -     | -       | -        |        | -       | beta  | -          | beta       |
+| **Deepgram**          |        | -       | -     | -       | -        |        | -       | yes   | -          | yes        |
+| **ElevenLabs**        |        | -       | -     | -       | -        |        | yes     | yes   | -          | yes        |
+| **fal**               | beta   | beta    | beta  | beta    | beta     | beta   | beta    | beta  | beta       | beta       |
+| **Google Gemini**     |        | -       | -     | -       | yes      |        | -       | -     | -          | -          |
+| **Groq**              |        | -       | -     | -       | yes      |        | -       | yes   | -          | yes        |
+| **Hydracept**         | yes    | yes     | -     | -       | -        | yes    | -       | yes   | yes        | -          |
+| **Meta**              |        | -       | -     | -       | beta     |        | -       | -     | -          | beta       |
+| **Mistral**           |        | -       | -     | -       | yes      |        | -       | -     | -          | yes        |
+| **Murf**              |        | -       | -     | -       | -        |        | yes     | yes   | -          | -          |
+| **OpenAI**            |        | -       | -     | -       | yes      |        | -       | yes   | -          | yes        |
+| **Openrouter**        |        | -       | -     | -       | yes      |        | -       | yes   | -          | yes        |
+| **Z.AI**              |        | -       | -     | -       | -        |        | -       | -     | -          | yes        |
 
 ### Image
 
@@ -405,6 +408,48 @@ public function model( ?string $model ) : self
     ->using( '<provider>', ['api_key' => 'xxx'])
     ->model( 'dall-e-3' );
 ```
+
+### observe
+
+Get notified after each provider operation, e.g. for logging, metrics or cost tracking.
+
+```php
+public function observe( callable $callback ) : self
+```
+
+* @param **callable** `$callback` Function receiving an `Observation` object: `fn( Observation $o ) : void`
+* @return **self** Same Prisma instance for fluent chaining
+
+Call `observe()` before `using()`; the observers apply to the provider objects created
+by that Prisma instance only:
+
+```php
+use Aimeos\Prisma\Prisma;
+use Aimeos\Prisma\Values\Observation;
+
+$response = Prisma::text()
+    ->observe( function( Observation $o ) {
+        Log::info( 'prisma', $o->toArray() );
+    } )
+    ->using( 'openai', ['api_key' => 'xxx'] )
+    ->write( 'Summarize the text' );
+```
+
+The `Observation` object offers these read-only properties:
+
+* `operation`: Method name, e.g. `write`, `imagine` or `cancel`
+* `type`: Media type (`audio`, `image`, `text` or `video`)
+* `provider`: Provider name passed to `using()`
+* `model`: Model name reported by the provider or set by `model()`, NULL if unknown
+* `durationMs`: Duration of the call in milliseconds
+* `error`: Exception thrown by the provider or NULL on success; it's rethrown afterwards
+* `usage`: `Usage` object or NULL, e.g. for jobs still running
+* `meta`: `Meta` object or NULL
+
+`toArray()` and `json_encode()` return the same data as array, with the error message instead
+of the exception. Streams are reported when they are complete, asynchronous jobs when they are
+submitted. Exceptions thrown by observers are logged with `error_log()` and don't affect the
+operation.
 
 ### withClientOptions
 
@@ -690,6 +735,25 @@ foreach( $response as $name => $file ) {
 ```
 
 File content is loaded and converted lazily when the requested representation is accessed.
+
+**File** objects, e.g. returned by `first()` or `files()`:
+
+```php
+$binary = $file->binary(); // file content as binary data
+$base64 = $file->base64(); // file content as base64 data
+$stream = $file->stream(); // file content as readable PHP stream
+$url = $file->url(); // file URL or NULL
+$uri = $file->uri(); // file URL or the content as data URI
+$dataUri = $file->dataUri(); // content as "data:<mime>;base64,..." URI
+$mime = $file->mimeType(); // mime type of the file or NULL
+$name = $file->filename(); // file name or NULL, set by as( 'name.png' )
+$size = $file->bytes(); // size without reading the content, NULL if unknown (e.g. URLs not fetched yet)
+
+// process large files with little memory
+foreach( $file->chunks( 1024 * 1024 ) as $chunk ) {
+    fwrite( $fh, $chunk );
+}
+```
 
 **TextResponse** objects:
 
@@ -1167,6 +1231,27 @@ up to 3 times in each request. Every executed call counts against the budget,
 including calls whose handler throws. Once the budget is exhausted within a
 request, further calls to that tool return an error to the model.
 
+### Tool approval
+
+Tools with the `needs_approval` option are only executed if a callback registered by
+`withToolApproval()` allows it, e.g. to let a user confirm actions with side effects:
+
+```php
+$tool = Tools::make( 'delete', 'Delete a file', $schema, fn( $args ) => unlink( $args['path'] ) )
+    ->with( ['needs_approval' => true] );
+
+$response = Prisma::text()
+    ->using( 'openai', ['api_key' => 'xxx'] )
+    ->withTools( [$tool] )
+    ->withToolApproval( fn( string $name, array $arguments ) : bool => $user->confirms( $name, $arguments ) )
+    ->write( 'Remove the old log files' );
+```
+
+The callback receives the tool name and the arguments of the model and must return `true`
+to execute the tool. Denied calls and approval-required tools without a callback return
+`Error: call to tool "..." was denied` to the model instead, so it can choose another
+action. Pass `null` to remove the callback.
+
 ### Error handling
 
 By default, when a tool handler throws an exception, the error message is returned to the model as `"Error: {message}"` instead of propagating the exception. You can override this with a custom error handler using `failed()`:
@@ -1278,6 +1363,34 @@ $tool = new LoggingTool( Tools::make( 'search', 'Search', $schema, fn( $args ) =
 Decorators delegate all `Adapter` interface methods to the wrapped tool. Override any [adapter method](https://github.com/aimeos/prisma/blob/master/src/Tools/Adapter/Adapter.php) to add custom behavior.
 
 ## Audio API
+
+### cancel
+
+Cancel an asynchronous audio job, e.g. if its result isn't needed anymore.
+
+```php
+public function cancel( string $jobId ) : void
+```
+
+* @param **string** `$jobId` Job ID returned by `jobId()` of a pending response
+
+**Supported providers:**
+
+* [fal](https://docs.fal.ai/model-apis/model-endpoints/queue#cancelling-a-request): Queued and running requests; the job ID is the response URL
+* [Hydracept](https://docs.hydracept.com): Pending and running jobs; the job ID is the Hydracept job ID
+
+**Example:**
+
+```php
+use Aimeos\Prisma\Prisma;
+
+Prisma::audio()
+    ->using( 'fal', config( 'services.fal' ) )
+    ->ensure( 'cancel' )
+    ->cancel( $jobId );
+```
+
+See the video [cancel()](#cancel-2) method for details about the exceptions.
 
 ### compose
 
@@ -1652,7 +1765,7 @@ Prisma::image()
 ```
 
 Adobe throws a `BadRequestException` for finished jobs and a `NotFoundException` for
-jobs that were already canceled. See the video [cancel()](#cancel-1) method for
+jobs that were already canceled. See the video [cancel()](#cancel-2) method for
 details about the exceptions.
 
 ### describe
