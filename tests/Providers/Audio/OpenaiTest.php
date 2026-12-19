@@ -128,6 +128,10 @@ class OpenaiTest extends TestCase
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals( 'https://api.openai.com/v1/audio/transcriptions', (string) $request->getUri() );
+
+            $body = $request->getBody()->getContents();
+            $this->assertMatchesRegularExpression( '/name="model"\r\n.*\r\n\r\ngpt-transcribe\r\n/', $body );
+            $this->assertMatchesRegularExpression( '/name="response_format"\r\n.*\r\n\r\njson\r\n/', $body );
         } );
 
         $this->assertEquals( 'Hello.', $response->text() );

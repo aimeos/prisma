@@ -58,7 +58,7 @@ class OpenrouterTest extends TestCase
             $body = json_decode( (string) $request->getBody(), true );
 
             $this->assertSame( 'https://openrouter.ai/api/v1/images', (string) $request->getUri() );
-            $this->assertSame( 'openai/gpt-image-2', $body['model'] );
+            $this->assertSame( 'openai/gpt-image-2.6-sunburst', $body['model'] );
             $this->assertSame( 'A red fox', $body['prompt'] );
             $this->assertSame( '16:9', $body['aspect_ratio'] );
             $this->assertSame( 'high', $body['quality'] );
