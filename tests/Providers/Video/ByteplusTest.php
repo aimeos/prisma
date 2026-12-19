@@ -39,7 +39,7 @@ class ByteplusTest extends TestCase
             $content = $body['input'][0]['content'];
 
             $this->assertSame( 'https://ark.ap-southeast.bytepluses.com/api/v3/responses', (string) $request->getUri() );
-            $this->assertSame( 'seed-2-0-lite-260228', $body['model'] );
+            $this->assertSame( 'seed-2-0-lite-260428', $body['model'] );
             $this->assertSame( 'https://example.com/video.mp4', $content[0]['video_url'] );
             $this->assertSame( 0.5, $content[0]['fps'] );
             $this->assertStringContainsString( '"fr"', $content[1]['text'] );

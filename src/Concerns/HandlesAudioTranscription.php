@@ -21,7 +21,11 @@ trait HandlesAudioTranscription
      */
     protected function describeAudio( string $endpoint, string $defaultModel, Audio $audio, ?string $lang, array $options ) : TextResponse
     {
-        $text = $this->transcribe( $audio, $lang, $options )->text();
+        // the configured model is the summary model, so transcribe with the default transcription model
+        $provider = clone $this;
+        $provider->model( null );
+
+        $text = $provider->transcribe( $audio, $lang, $options )->text();
         $cmd = 'Summarize the text in a few words in plain text format in the language of ISO code "' . ( $lang ?? 'en' ) . '":';
 
         $request = [
