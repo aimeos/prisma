@@ -141,6 +141,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 - [OpenRouter](https://openrouter.ai/docs/quickstart)
 - [Perplexity](https://docs.perplexity.ai/)
 - [Photoroom](https://docs.photoroom.com/)
+- [PixelDojo](https://pixeldojo.ai/api)
 - [Pixel Router](https://pixelrouter.ai/docs)
 - [Recraft](https://www.recraft.ai/docs/api-reference/getting-started)
 - [Requesty](https://docs.requesty.ai/api-reference/overview)
@@ -224,6 +225,7 @@ Chat Completions (use `ollama`):
 | **OpenAI**            | -          |        | yes      | -      | -     | yes     | yes     | -       | -         | -        | -       |        | -      | -       | -         |
 | **OpenRouter**        | -          |        | yes      | -      | -     | yes     | -       | -       | yes       | -        | yes     |        | -      | -       | yes       |
 | **Photoroom**         | yes        |        | -        | yes    | -     | yes     | -       | yes     | -         | yes      | yes     |        | -      | beta    | -         |
+| **PixelDojo**         | -          | -      | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
 | **Pixel Router**      | -          | -      | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
 | **Recraft**           | yes        |        | -        | -      | yes   | yes     | yes     | yes     | -         | -        | yes     |        | yes    | yes     | -         |
 | **Replicate**         | -          | beta   | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
@@ -279,6 +281,7 @@ must accept the mapped token budget or effort level; see [withThinkingBudget](#w
 | **Meta**              |        | beta     | -      | -       | -       |        | -      | -       |
 | **MiniMax**           | -      | -        | -      | beta    | -       | beta   | -      | -       |
 | **OpenRouter**        | -      | yes      | -      | beta    | -       | beta   | -      | -       |
+| **PixelDojo**         | -      | -        | -      | beta    | -       | beta   | -      | -       |
 | **Pixel Router**      | -      | -        | -      | beta    | -       | beta   | -      | -       |
 | **Runway**            | beta   | -        | -      | beta    | beta    | beta   | -      | beta    |
 | **xAI**               | -      | -        | beta   | beta    | beta    | beta   | -      | -       |
@@ -948,7 +951,7 @@ Most video jobs and some audio and image jobs run asynchronously. Their response
 
 Rate limited polls don't abort waiting unless the `Retry-After` time exceeds the deadline.
 Alibaba, fal, Google Gemini (file processing), Hydracept, Ideogram, ImagineArt and OpenRouter
-stop waiting after 900 seconds by default; Pixel Router after 1800 seconds for images and 5520
+stop waiting after 900 seconds by default; PixelDojo and Pixel Router after 1800 seconds for images and 5520
 seconds for videos. Set `poll_timeout` in the provider configuration to
 another number of seconds or `0` for no deadline:
 
@@ -2044,6 +2047,7 @@ Prisma::image()
 * OpenAI GPT image 2.6 (default)
 * OpenRouter
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/create-any-image)
+* [PixelDojo](https://pixeldojo.ai/api)
 * [Pixel Router](https://pixelrouter.ai/docs)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#generate-image)
 * [Replicate FLUX.2 klein](https://replicate.com/black-forest-labs/flux-2-klein-4b/api) (any Replicate model via `model()`)
@@ -2053,6 +2057,8 @@ Prisma::image()
 *Note: Bedrock uses Stable Diffusion 3.5 Large in `us-west-2` by default, the only region offering Stability text to image models. A `url` in the configuration replaces it, also for the other Bedrock image methods, which use `us-east-1` otherwise.*
 
 *Note: ImagineArt uses `imagineart-2.0` (`imagineart-2.0-edit` with reference images); other models can be set by `model()`, e.g. `imagineart-1.5-pro` for the `style` option. Prisma maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio`, `style` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
+
+*Note: PixelDojo selects `p-image` for prompts or `p-image-edit` for one to five public HTTPS image URLs. Pass `aspect_ratio` or use `size` for 1:1, 16:9 or 9:16. Each run spends PixelDojo credits.*
 
 *Note: Pixel Router uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.10`). Prisma maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
 
@@ -2319,6 +2325,7 @@ public function resume( string $jobId ) : FileResponse
 * Ideogram: For `imagine()` with the `async` option, `background()` and `erase()`
 * ImagineArt: The job ID is the ImagineArt generation ID
 * ModelsLab: Only for queued generations; the job ID is the fetch URL of the `modelslab.com` HTTPS host or the configured API host
+* PixelDojo: Save the returned `jobId` and resume with the same API account to avoid submitting a second paid job.
 * Pixel Router: The job ID is the Pixel Router generation ID
 * Replicate: Only for predictions not finished while the request was open; the job ID is the prediction URL of the `api.replicate.com` HTTPS host or the configured API host
 
@@ -3052,6 +3059,7 @@ forwards audio-only references; the selected model determines whether they are a
 | Luma Ray          | image | image | -        |
 | MiniMax H3        | image | image | image, video, audio; frames take precedence |
 | OpenRouter        | image | image | image, video, audio |
+| PixelDojo         | image | image | -        |
 | Pixel Router      | image | image | -        |
 | Runway            | image | image | -        |
 | xAI Grok Imagine  | image | -     | image    |
@@ -3077,6 +3085,7 @@ Most video jobs are asynchronous and wait when the files are accessed, see
 * [Luma Ray](https://docs.agents.lumalabs.ai/api/resources/generations/methods/create/)
 * [MiniMax H3](https://platform.minimax.io/docs/api-reference/video-generation-v2-create)
 * OpenRouter
+* [PixelDojo](https://pixeldojo.ai/api)
 * [Pixel Router](https://pixelrouter.ai/docs)
 * [Runway](https://docs.dev.runwayml.com/api/)
 * [xAI Grok Imagine](https://docs.x.ai/developers/model-capabilities/video/generation)
@@ -3088,6 +3097,7 @@ Most video jobs are asynchronous and wait when the files are accessed, see
 * Hydracept: videos are limited to 8 seconds; reference images are only used if the selected execution target supports them
 * ImagineArt: uses `seedance-2.5` (`seedance-2.5-frames` with a start frame, `seedance-2.5-references` with references); other models set by `model()`, e.g. `kling-4.5`, must support the media passed. Prisma maps `aspectRatio` and `audio` and passes all other options unchanged, e.g. the duration as string (`'5'`) for `kling-4.0`. Input media must be public HTTPS URLs
 * Kling: uses `kling-4.0` or the model set by `model()`, e.g. `kling-4.0-flash`. It always generates audio and supports `dynamic_range` (`sdr` or `hdr`) for 1080p and 4k. References get the IDs `image_1`, ... and `video_1`, ... in the order passed, e.g. for `@image_1` in the prompt. Use an API key from the Kling console; legacy access/secret key pairs aren't supported
+* PixelDojo: The `p-video` model accepts `duration` in seconds, `aspectRatio`, `resolution`, `fps` and `draft`. Supply a public HTTPS start image and optionally an end image. Runs spend PixelDojo credits.
 * Pixel Router: uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.80`). Prisma maps `duration` and `aspectRatio` and passes `aspect_ratio` and `resolution` unchanged. Frames must be public HTTPS URLs
 
 ### repaint
@@ -3165,7 +3175,7 @@ public function resume( string $jobId ) : FileResponse
 
 **Supported providers:**
 
-Alibaba, Bedrock, BytePlus, fal, Hydracept, ImagineArt, Kling, Luma, MiniMax, OpenRouter, Pixel Router, Runway and xAI
+Alibaba, Bedrock, BytePlus, fal, Hydracept, ImagineArt, Kling, Luma, MiniMax, OpenRouter, PixelDojo, Pixel Router, Runway and xAI
 
 **Example:**
 
