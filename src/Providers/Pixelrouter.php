@@ -54,7 +54,8 @@ abstract class Pixelrouter extends Base implements Resume
         $this->baseUrl( $this->config( $config, 'url', 'https://pixelrouter.ai/v1/' ) );
 
         $this->maxCost = is_numeric( $config['max_cost'] ?? null ) && $config['max_cost'] > 0 ? (float) $config['max_cost'] : static::LIMIT;
-        $this->pollTimeout( $config + ['poll_timeout' => static::TIMEOUT] );
+        $this->pollTimeout = static::TIMEOUT;
+        $this->pollTimeout( $config );
     }
 
 
