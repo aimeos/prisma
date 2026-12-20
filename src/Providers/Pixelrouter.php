@@ -38,8 +38,6 @@ abstract class Pixelrouter extends Base implements Resume
     /** Polling interval in seconds */
     protected const RETRY = 5;
 
-    protected int $pollTimeout = 1800;
-
 
     public function __construct( array $config )
     {

@@ -26,6 +26,9 @@ class Pixelrouter extends Base implements Imagine
 
     protected const TYPE = 'image';
     protected const FILE = Image::class;
+    protected const LIMIT = 0.10;
+
+    protected int $pollTimeout = 1800;
 
 
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
