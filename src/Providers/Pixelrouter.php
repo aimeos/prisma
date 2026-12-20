@@ -8,7 +8,6 @@ use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\FileResponse;
-use Psr\Http\Message\ResponseInterface;
 
 
 /**
@@ -76,7 +75,7 @@ abstract class Pixelrouter extends Base implements Resume
             $this->validate( $response );
 
             $data = $this->fromJson( $response );
-            $result->withMeta( array_diff_key( $data, ['output' => null] ) )->withRetry( $this->wait( $response ) );
+            $result->withMeta( array_diff_key( $data, ['output' => null] ) )->withRetry( $this->retryHeader( $response ) ?: static::RETRY );
 
             if( ( $data['status'] ?? null ) === 'failed' ) {
                 throw new FailedException( $this->errorMessage( $data ) ?: 'Pixel Router generation failed' );
@@ -117,7 +116,7 @@ abstract class Pixelrouter extends Base implements Resume
             throw new FailedException( $this->errorMessage( $data ) ?: 'No Pixel Router generation ID in response' );
         }
 
-        return $this->resume( $id )->withRetry( $this->wait( $response ) );
+        return $this->resume( $id )->withRetry( $this->retryHeader( $response ) ?: static::RETRY );
     }
 
 
@@ -137,17 +136,5 @@ abstract class Pixelrouter extends Base implements Resume
         }
 
         return $url;
-    }
-
-
-    /**
-     * Returns the seconds to wait before polling again.
-     *
-     * @param ResponseInterface $response Response with an optional Retry-After header
-     * @return int Retry-After seconds or the default polling interval
-     */
-    protected function wait( ResponseInterface $response ) : int
-    {
-        return (int) $response->getHeaderLine( 'Retry-After' ) ?: static::RETRY;
     }
 }
