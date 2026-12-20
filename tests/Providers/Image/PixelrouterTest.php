@@ -39,8 +39,8 @@ class PixelrouterTest extends TestCase
         $this->assertSame( 'Bearer test', $requests[0]->getHeaderLine( 'Authorization' ) );
         $this->assertNotEmpty( $requests[0]->getHeaderLine( 'Idempotency-Key' ) );
         $this->assertSame( [
-            'type' => 'image', 'model' => 'auto', 'max_cost' => 0.1,
-            'prompt' => 'Lake', 'aspect_ratio' => '16:9',
+            'type' => 'image', 'model' => 'auto',
+            'prompt' => 'Lake', 'aspect_ratio' => '16:9', 'max_cost' => 0.1,
         ], json_decode( (string) $requests[0]->getBody(), true ) );
         $this->assertSame( 'https://pixelrouter.ai/v1/generations/gen-1', (string) $requests[1]->getUri() );
     }
@@ -48,12 +48,12 @@ class PixelrouterTest extends TestCase
 
     public function testImagineReferences() : void
     {
-        $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test', 'max_cost' => 0.5] )
+        $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test'] )
             ->response( ['id' => 'gen-2', 'status' => 'pending'], [], 202 );
 
         $this->provider()->model( 'test/edit' )->imagine( 'Make it winter', [
             Image::fromUrl( 'https://example.com/lake.png', 'image/png' ),
-        ] )->jobId();
+        ], ['max_cost' => 0.5] )->jobId();
 
         $body = json_decode( (string) $this->requests()[0]->getBody(), true );
         $this->assertSame( 'test/edit', $body['model'] );

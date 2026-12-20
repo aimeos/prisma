@@ -15,7 +15,7 @@ use Aimeos\Prisma\Responses\FileResponse;
  *
  * Generations are asynchronous: submitting returns a generation ID which is
  * polled until the signed output URL is ready. Each job is capped by the
- * "max_cost" configuration in USD. Input files must be public HTTPS URLs
+ * "max_cost" option in USD. Input files must be public HTTPS URLs
  * because the API fetches them while the generation runs.
  */
 abstract class Pixelrouter extends Base implements Resume
@@ -41,8 +41,6 @@ abstract class Pixelrouter extends Base implements Resume
     /** Default polling timeout in seconds */
     protected const TIMEOUT = 1800;
 
-    private float $maxCost;
-
 
     public function __construct( array $config )
     {
@@ -53,7 +51,6 @@ abstract class Pixelrouter extends Base implements Resume
         $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://pixelrouter.ai/v1/' ) );
 
-        $this->maxCost = is_numeric( $config['max_cost'] ?? null ) && $config['max_cost'] > 0 ? (float) $config['max_cost'] : static::LIMIT;
         $this->pollTimeout = static::TIMEOUT;
         $this->pollTimeout( $config );
     }
@@ -110,11 +107,7 @@ abstract class Pixelrouter extends Base implements Resume
     {
         $response = $this->client()->post( 'generations', [
             'headers' => ['Idempotency-Key' => bin2hex( random_bytes( 16 ) )],
-            'json' => [
-                'type' => static::TYPE,
-                'model' => $this->modelName( 'auto' ),
-                'max_cost' => $this->maxCost,
-            ] + $input,
+            'json' => ['type' => static::TYPE, 'model' => $this->modelName( 'auto' )] + $input + ['max_cost' => static::LIMIT],
         ] );
         $this->validate( $response );
 

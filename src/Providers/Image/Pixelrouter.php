@@ -14,7 +14,7 @@ use Aimeos\Prisma\Responses\FileResponse;
  *
  * Uses the "auto" model unless another catalog model is selected with model().
  * The size option is mapped to the common aspect ratios and the native
- * aspect_ratio and resolution options are passed through. Reference images
+ * aspect_ratio, max_cost and resolution options are passed through. Reference images
  * must be public HTTPS URLs.
  */
 class Pixelrouter extends Base implements Imagine
@@ -31,7 +31,7 @@ class Pixelrouter extends Base implements Imagine
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
         $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspect_ratio' => $ratio] );
-        $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'resolution'] );
+        $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'max_cost', 'resolution'] );
 
         if( !empty( $images ) ) {
             $input['reference_images'] = array_values( array_map( $this->url(...), $images ) );

@@ -14,7 +14,7 @@ use Aimeos\Prisma\Responses\FileResponse;
  *
  * Uses the "auto" model unless another catalog model is selected with model().
  * The common duration and aspectRatio options are mapped and the native
- * aspect_ratio and resolution options are passed through. Start and end frames
+ * aspect_ratio, max_cost and resolution options are passed through. Start and end frames
  * must be public HTTPS URLs and an end frame needs a start frame. The polling
  * timeout covers the 90 minute server deadline plus the final status request.
  */
@@ -29,7 +29,7 @@ class Pixelrouter extends Base implements Imagine
 
     public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse
     {
-        $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'duration', 'resolution'] );
+        $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'duration', 'max_cost', 'resolution'] );
 
         if( is_string( $options['aspectRatio'] ?? null ) ) {
             $input['aspect_ratio'] = $options['aspectRatio'];

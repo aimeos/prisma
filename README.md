@@ -391,16 +391,6 @@ Prisma::image()->using( 'hydracept', [
 ] );
 ```
 
-**Pixel Router** routes each job to a catalog model (`auto` by default, others by `model()`) and
-caps its price by `max_cost` in USD (default: `0.10` for images, `0.80` for videos):
-
-```php
-Prisma::video()->using( 'pixelrouter', [
-    'api_key' => 'xxx',
-    'max_cost' => 1.50,
-] );
-```
-
 ### ensure
 
 Ensures that the provider has implemented the method.
@@ -2064,7 +2054,7 @@ Prisma::image()
 
 *Note: ImagineArt uses `imagineart-2.0` (`imagineart-2.0-edit` with reference images); other models can be set by `model()`, e.g. `imagineart-1.5-pro` for the `style` option. Prisma maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio`, `style` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
 
-*Note: Pixel Router maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
+*Note: Pixel Router uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.10`). Prisma maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
 
 **Example:**
 
@@ -3098,7 +3088,7 @@ Most video jobs are asynchronous and wait when the files are accessed, see
 * Hydracept: videos are limited to 8 seconds; reference images are only used if the selected execution target supports them
 * ImagineArt: uses `seedance-2.5` (`seedance-2.5-frames` with a start frame, `seedance-2.5-references` with references); other models set by `model()`, e.g. `kling-4.5`, must support the media passed. Prisma maps `aspectRatio` and `audio` and passes all other options unchanged, e.g. the duration as string (`'5'`) for `kling-4.0`. Input media must be public HTTPS URLs
 * Kling: uses `kling-4.0` or the model set by `model()`, e.g. `kling-4.0-flash`. It always generates audio and supports `dynamic_range` (`sdr` or `hdr`) for 1080p and 4k. References get the IDs `image_1`, ... and `video_1`, ... in the order passed, e.g. for `@image_1` in the prompt. Use an API key from the Kling console; legacy access/secret key pairs aren't supported
-* Pixel Router: maps `duration` and `aspectRatio` and passes `aspect_ratio` and `resolution` unchanged. Frames must be public HTTPS URLs
+* Pixel Router: uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.80`). Prisma maps `duration` and `aspectRatio` and passes `aspect_ratio` and `resolution` unchanged. Frames must be public HTTPS URLs
 
 ### repaint
 

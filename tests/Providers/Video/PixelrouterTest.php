@@ -29,10 +29,10 @@ class PixelrouterTest extends TestCase
         $this->assertInstanceOf( Video::class, $response->first() );
         $this->assertSame( 'video/mp4', $response->first()?->mimeType() );
         $this->assertSame( [
-            'type' => 'video', 'model' => 'auto', 'max_cost' => 0.8,
+            'type' => 'video', 'model' => 'auto',
             'prompt' => 'Lake', 'duration' => 5, 'aspect_ratio' => '16:9',
             'first_frame' => 'https://example.com/start.png',
-            'last_frame' => 'https://example.com/end.png',
+            'last_frame' => 'https://example.com/end.png', 'max_cost' => 0.8,
         ], json_decode( (string) $this->requests()[0]->getBody(), true ) );
     }
 
