@@ -10,97 +10,137 @@ use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\FileResponse;
 
 
-/** Shared, resumable Pixel Router generation jobs. */
+/**
+ * Shared Pixel Router generation handling.
+ *
+ * Generations are asynchronous: submitting returns a generation ID which is
+ * polled until the signed output URL is ready. Each job is capped by the
+ * "max_cost" configuration in USD. Input files must be public HTTPS URLs
+ * because the API fetches them while the generation runs.
+ */
 abstract class Pixelrouter extends Base implements Resume
 {
+    /** Generation type, e.g. "image" or "video" */
     protected const TYPE = '';
+
+    /** Class of the generated files */
     protected const FILE = File::class;
+
+    /** Mime type of the generated files, NULL to detect it from the content */
+    protected const MIME = null;
+
+    /** Default maximum cost per job in USD */
     protected const LIMIT = 0.10;
-    private float $limit;
+
+    /** Maximum size of the downloaded output files in bytes */
+    protected const MAX_BYTES = 64 * 1024 * 1024;
+
+    /** Polling interval in seconds */
+    protected const RETRY = 5;
+
+    /** Default polling timeout in seconds */
+    protected const TIMEOUT = 1800;
+
+    private float $maxCost;
 
 
     public function __construct( array $config )
     {
-        $key = $this->config( $config, 'api_key' );
-        $limit = $config['max_cost'] ?? static::LIMIT;
-
-        if( !str_starts_with( $key, 'pr_live_' ) || !is_numeric( $limit ) || !is_finite( (float) $limit ) || $limit <= 0 ) {
-            throw new PrismaException( 'A live Pixel Router key and positive max_cost are required' );
+        if( !isset( $config['api_key'] ) ) {
+            throw new PrismaException( 'No API key' );
         }
 
-        $this->limit = (float) $limit;
-        $this->header( 'Authorization', 'Bearer ' . $key );
-        $this->baseUrl( 'https://pixelrouter.ai/v1/' );
-        $this->pollTimeout( $config + ['poll_timeout' => static::TYPE === 'video' ? 5520 : 1800] );
+        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->baseUrl( $this->config( $config, 'url', 'https://pixelrouter.ai/v1/' ) );
+
+        $this->maxCost = is_numeric( $config['max_cost'] ?? null ) && $config['max_cost'] > 0 ? (float) $config['max_cost'] : static::LIMIT;
+        $this->pollTimeout( $config + ['poll_timeout' => static::TIMEOUT] );
     }
 
 
     public function resume( string $jobId ) : FileResponse
     {
-        if( !preg_match( '/^live_[0-9a-f-]{36}$/D', $jobId ) ) {
-            throw new BadRequestException( 'Invalid Pixel Router job ID' );
-        }
+        $jobId = $this->jobId( $jobId );
 
-        $poll = function( FileResponse $result ) use ( $jobId ) : bool {
-            $response = $this->client()->get( 'generations/' . $jobId, ['allow_redirects' => false] );
-            $this->validate( $response );
-            $data = $this->fromJson( $response );
-
-            if( ( $data['id'] ?? null ) !== $jobId || ( $data['sandbox'] ?? null ) !== false ) {
-                throw new FailedException( 'Unexpected Pixel Router receipt' );
-            }
-
-            $status = $data['status'] ?? null;
-            $result->withMeta( array_intersect_key( $data, array_flip( ['status', 'model', 'cost_usd'] ) ) );
-
-            if( in_array( $status, ['pending', 'unknown'], true ) ) {
-                return false;
-            }
-
-            $url = $data['output'] ?? null;
-            $cost = $data['cost_usd'] ?? null;
-
-            if( $status !== 'completed' || ( $data['type'] ?? null ) !== static::TYPE
-                || !is_string( $url ) || !str_starts_with( $url, 'https://' )
-                || !is_numeric( $cost ) || $cost < 0 || $cost > $this->limit ) {
-                throw new FailedException( 'Failed or invalid Pixel Router job ' . $jobId );
-            }
-
-            $result->addUrl( $url, static::FILE );
-            return true;
-        };
-
-        return $this->asyncResponse( $poll, 5, $this->pollTimeout, $jobId )->withMaxSize( 64 * 1024 * 1024 );
+        return $this->asyncResponse( $this->poll( $jobId ), static::RETRY, $this->pollTimeout, $jobId )->withMaxSize( static::MAX_BYTES );
     }
 
 
-    /** @param array<string, mixed> $input */
+    /**
+     * Returns a closure that polls a Pixel Router generation.
+     *
+     * @param string $id Generation identifier
+     * @return \Closure Polling closure that populates the file response
+     */
+    protected function poll( string $id ) : \Closure
+    {
+        return function( FileResponse $result ) use ( $id ) : bool {
+            $response = $this->client()->get( 'generations/' . rawurlencode( $id ) );
+            $this->validate( $response );
+
+            $data = $this->fromJson( $response );
+            $result->withMeta( array_diff_key( $data, ['output' => null] ) );
+
+            if( ( $data['status'] ?? null ) === 'failed' ) {
+                throw new FailedException( $this->errorMessage( $data ) ?: 'Pixel Router generation failed' );
+            }
+
+            if( ( $data['status'] ?? null ) !== 'completed' ) {
+                return false;
+            }
+
+            if( !is_string( $data['output'] ?? null ) || $data['output'] === '' ) {
+                throw new FailedException( 'Pixel Router generation returned no file' );
+            }
+
+            $result->addUrl( $data['output'], static::FILE, static::MIME );
+            return true;
+        };
+    }
+
+
+    /**
+     * Submits a Pixel Router generation.
+     *
+     * @param array<string, mixed> $input Generation fields
+     * @return FileResponse Deferred file response
+     */
     protected function submit( array $input ) : FileResponse
     {
         $response = $this->client()->post( 'generations', [
-            'allow_redirects' => false,
             'headers' => ['Idempotency-Key' => bin2hex( random_bytes( 16 ) )],
             'json' => [
-                'type' => static::TYPE, 'model' => $this->modelName( 'auto' ), 'max_cost' => $this->limit,
+                'type' => static::TYPE,
+                'model' => $this->modelName( 'auto' ),
+                'max_cost' => $this->maxCost,
             ] + $input,
         ] );
         $this->validate( $response );
-        $id = $this->fromJson( $response )['id'] ?? null;
 
-        if( !is_string( $id ) ) {
-            throw new FailedException( 'Missing Pixel Router job ID' );
+        $data = $this->fromJson( $response );
+        $id = $data['id'] ?? null;
+
+        if( !is_string( $id ) || $id === '' ) {
+            throw new FailedException( $this->errorMessage( $data ) ?: 'No Pixel Router generation ID in response' );
         }
 
         return $this->resume( $id );
     }
 
 
+    /**
+     * Returns the public HTTPS URL of an input file.
+     *
+     * @param File $file Input file
+     * @return string Public HTTPS URL of the file
+     * @throws BadRequestException If the file has no public HTTPS URL
+     */
     protected function url( File $file ) : string
     {
         $url = $file->url();
 
         if( !is_string( $url ) || !str_starts_with( $url, 'https://' ) ) {
-            throw new BadRequestException( 'Pixel Router input files require public HTTPS URLs' );
+            throw new BadRequestException( 'Pixel Router input files must be public HTTPS URLs' );
         }
 
         return $url;

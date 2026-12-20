@@ -3,18 +3,28 @@
 namespace Aimeos\Prisma\Providers\Video;
 
 use Aimeos\Prisma\Contracts\Video\Imagine;
-use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Pixelrouter as Base;
 use Aimeos\Prisma\Responses\FileResponse;
 
 
+/**
+ * Video models of the Pixel Router API.
+ *
+ * Uses the "auto" model unless another catalog model is selected with model().
+ * The common duration and aspectRatio options are mapped and the native
+ * aspect_ratio and resolution options are passed through. Start and end frames
+ * must be public HTTPS URLs and an end frame needs a start frame. The polling
+ * timeout covers the 90 minute server deadline plus the final status request.
+ */
 class Pixelrouter extends Base implements Imagine
 {
-    protected const LIMIT = 0.80;
     protected const TYPE = 'video';
     protected const FILE = Video::class;
+    protected const MIME = 'video/mp4';
+    protected const LIMIT = 0.80;
+    protected const TIMEOUT = 5520;
 
 
     public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse
@@ -25,23 +35,31 @@ class Pixelrouter extends Base implements Imagine
             $input['aspect_ratio'] = $options['aspectRatio'];
         }
 
-        if( array_diff_key( array_filter( $media ), ['start' => true, 'end' => true] )
-            || ( isset( $media['end'] ) && !isset( $media['start'] ) ) ) {
-            throw new BadRequestException( 'Expected a start image and optional end image' );
+        return $this->submit( $input + $this->frames( $media ) );
+    }
+
+
+    /**
+     * Returns the frame fields for the input media.
+     *
+     * @param array<string, mixed> $media Input media by semantic role
+     * @return array<string, string> Frame fields
+     */
+    protected function frames( array $media ) : array
+    {
+        $start = $media['start'] ?? null;
+        $end = $media['end'] ?? null;
+
+        if( !( $start instanceof Image ) ) {
+            return [];
         }
 
-        foreach( ['start' => 'first_frame', 'end' => 'last_frame'] as $name => $field )
-        {
-            if( isset( $media[$name] ) )
-            {
-                if( !( $media[$name] instanceof Image ) ) {
-                    throw new BadRequestException( 'Expected image frames' );
-                }
+        $fields = ['first_frame' => $this->url( $start )];
 
-                $input[$field] = $this->url( $media[$name] );
-            }
+        if( $end instanceof Image ) {
+            $fields['last_frame'] = $this->url( $end );
         }
 
-        return $this->submit( $input );
+        return $fields;
     }
 }

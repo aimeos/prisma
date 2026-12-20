@@ -9,11 +9,19 @@ use Aimeos\Prisma\Providers\Pixelrouter as Base;
 use Aimeos\Prisma\Responses\FileResponse;
 
 
+/**
+ * Image models of the Pixel Router API.
+ *
+ * Uses the "auto" model unless another catalog model is selected with model().
+ * The size option is mapped to the common aspect ratios and the native
+ * aspect_ratio and resolution options are passed through. Reference images
+ * must be public HTTPS URLs.
+ */
 class Pixelrouter extends Base implements Imagine
 {
     use HasImageSize;
 
-    // Supported aspect ratios of the default models
+    // Common aspect ratios of the catalog models
     private const RATIOS = ['1:1', '16:9', '9:16'];
 
     protected const TYPE = 'image';
