@@ -18,7 +18,6 @@ class PixelrouterTest extends TestCase
     {
         $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test'] )
             ->response( ['id' => 'gen-1', 'status' => 'pending'], ['Retry-After' => '8'], 202 );
-        $this->response( ['id' => 'gen-1', 'status' => 'unknown'], ['Retry-After' => '12'] );
         $this->response( [
             'id' => 'gen-1', 'status' => 'completed', 'type' => 'image', 'model' => 'test/image',
             'cost_usd' => 0.02, 'output' => 'https://example.com/lake.png?sig=abc',
@@ -28,8 +27,6 @@ class PixelrouterTest extends TestCase
 
         $this->assertSame( 'gen-1', $response->jobId() );
         $this->assertSame( 8, $response->retryAfter() );
-        $this->assertFalse( $response->ready() );
-        $this->assertSame( 12, $response->retryAfter() );
         $this->assertTrue( $response->ready() );
         $this->assertInstanceOf( Image::class, $response->first() );
         $this->assertSame( 'https://example.com/lake.png?sig=abc', $response->first()?->url() );
@@ -81,6 +78,18 @@ class PixelrouterTest extends TestCase
         $this->expectException( FailedException::class );
         $this->expectExceptionMessage( 'Content rejected' );
         $this->provider()->ensure( 'resume' )->resume( 'gen-3' )->ready();
+    }
+
+
+    public function testResumePending() : void
+    {
+        $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test'] )
+            ->response( ['id' => 'gen-1', 'status' => 'unknown'], ['Retry-After' => '12'] );
+
+        $response = $this->provider()->resume( 'gen-1' );
+
+        $this->assertFalse( $response->ready() );
+        $this->assertSame( 12, $response->retryAfter() );
     }
 
 
