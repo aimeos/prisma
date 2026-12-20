@@ -89,7 +89,14 @@ abstract class Pixelrouter extends Base implements Resume
                 throw new FailedException( 'Pixel Router generation returned no file' );
             }
 
-            $result->addUrl( $data['output'], static::FILE, static::MIME );
+            // Sandbox samples are relative to the API origin, outside /v1/.
+            $url = $data['output'];
+
+            if( ( $data['sandbox'] ?? false ) === true && str_starts_with( $url, '/media/' ) ) {
+                $url = $this->apiUrl( $url );
+            }
+
+            $result->addUrl( $url, static::FILE, static::MIME );
             return true;
         };
     }

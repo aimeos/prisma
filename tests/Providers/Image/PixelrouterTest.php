@@ -70,6 +70,21 @@ class PixelrouterTest extends TestCase
     }
 
 
+    public function testResumeSandboxSample() : void
+    {
+        $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test'] )
+            ->response( [
+                'id' => 'gen-1', 'status' => 'completed', 'sandbox' => true,
+                'output' => '/media/sample.jpg',
+            ] );
+
+        $response = $this->provider()->resume( 'gen-1' );
+
+        $this->assertTrue( $response->ready() );
+        $this->assertSame( 'https://pixelrouter.ai/media/sample.jpg', $response->first()?->url() );
+    }
+
+
     public function testResumeFailed() : void
     {
         $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test'] )
