@@ -44,7 +44,7 @@ class PixelrouterTest extends TestCase
 
         $this->provider()->imagine( 'Lake', [
             'end' => Image::fromUrl( 'https://example.com/end.png', 'image/png' ),
-        ] )->jobId();
+        ] );
 
         $body = json_decode( (string) $this->requests()[0]->getBody(), true );
         $this->assertArrayNotHasKey( 'last_frame', $body );

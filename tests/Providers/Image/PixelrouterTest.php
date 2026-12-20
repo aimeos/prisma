@@ -52,7 +52,7 @@ class PixelrouterTest extends TestCase
 
         $this->provider()->model( 'test/edit' )->imagine( 'Make it winter', [
             Image::fromUrl( 'https://example.com/lake.png', 'image/png' ),
-        ], ['max_cost' => 0.5] )->jobId();
+        ], ['max_cost' => 0.5] );
 
         $body = json_decode( (string) $this->requests()[0]->getBody(), true );
         $this->assertSame( 'test/edit', $body['model'] );
