@@ -49,4 +49,14 @@ class PixelrouterTest extends TestCase
         $body = json_decode( (string) $this->requests()[0]->getBody(), true );
         $this->assertArrayNotHasKey( 'last_frame', $body );
     }
+
+
+    public function testPollTimeout() : void
+    {
+        $this->prisma( 'video', 'pixelrouter', ['api_key' => 'test'] );
+        $this->assertSame( 5520, ( fn() => $this->pollTimeout )->call( $this->provider() ) );
+
+        $this->prisma( 'video', 'pixelrouter', ['api_key' => 'test', 'poll_timeout' => 60] );
+        $this->assertSame( 60, ( fn() => $this->pollTimeout )->call( $this->provider() ) );
+    }
 }

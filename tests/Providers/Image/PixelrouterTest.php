@@ -80,4 +80,28 @@ class PixelrouterTest extends TestCase
         $this->expectExceptionMessage( 'Content rejected' );
         $this->provider()->ensure( 'resume' )->resume( 'gen-3' )->ready();
     }
+
+
+    public function testPollTimeout() : void
+    {
+        $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test'] );
+        $this->assertSame( 1800, ( fn() => $this->pollTimeout )->call( $this->provider() ) );
+
+        $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test', 'poll_timeout' => 60] );
+        $this->assertSame( 60, ( fn() => $this->pollTimeout )->call( $this->provider() ) );
+    }
+
+
+    public function testUrl() : void
+    {
+        $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test', 'url' => 'https://gateway.example/pixelrouter/'] )
+            ->response( ['id' => 'gen-4', 'status' => 'pending'], [], 202 );
+        $this->response( ['id' => 'gen-4', 'status' => 'pending'] );
+
+        $this->provider()->imagine( 'Lake' )->ready();
+
+        $requests = $this->requests();
+        $this->assertSame( 'https://gateway.example/pixelrouter/generations', (string) $requests[0]->getUri() );
+        $this->assertSame( 'https://gateway.example/pixelrouter/generations/gen-4', (string) $requests[1]->getUri() );
+    }
 }
