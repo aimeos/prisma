@@ -17,8 +17,8 @@ class PixelrouterTest extends TestCase
     public function testImagine() : void
     {
         $this->prisma( 'image', 'pixelrouter', ['api_key' => 'test'] )
-            ->response( ['id' => 'gen-1', 'status' => 'pending'], [], 202 );
-        $this->response( ['id' => 'gen-1', 'status' => 'unknown'] );
+            ->response( ['id' => 'gen-1', 'status' => 'pending'], ['Retry-After' => '8'], 202 );
+        $this->response( ['id' => 'gen-1', 'status' => 'unknown'], ['Retry-After' => '12'] );
         $this->response( [
             'id' => 'gen-1', 'status' => 'completed', 'type' => 'image', 'model' => 'test/image',
             'cost_usd' => 0.02, 'output' => 'https://example.com/lake.png?sig=abc',
@@ -27,7 +27,9 @@ class PixelrouterTest extends TestCase
         $response = $this->provider()->ensure( 'imagine' )->imagine( 'Lake', [], ['size' => '1920x1080', 'seed' => 42] );
 
         $this->assertSame( 'gen-1', $response->jobId() );
+        $this->assertSame( 8, $response->retryAfter() );
         $this->assertFalse( $response->ready() );
+        $this->assertSame( 12, $response->retryAfter() );
         $this->assertTrue( $response->ready() );
         $this->assertInstanceOf( Image::class, $response->first() );
         $this->assertSame( 'https://example.com/lake.png?sig=abc', $response->first()?->url() );
