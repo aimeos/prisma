@@ -948,7 +948,7 @@ Most video jobs and some audio and image jobs run asynchronously. Their response
 
 Rate limited polls don't abort waiting unless the `Retry-After` time exceeds the deadline.
 Alibaba, fal, Google Gemini (file processing), Hydracept, Ideogram, ImagineArt and OpenRouter
-stop waiting after 900 seconds by default, Pixel Router after 1800 seconds for images and 5520
+stop waiting after 900 seconds by default; Pixel Router after 1800 seconds for images and 5520
 seconds for videos. Set `poll_timeout` in the provider configuration to
 another number of seconds or `0` for no deadline:
 

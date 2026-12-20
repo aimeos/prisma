@@ -73,13 +73,15 @@ abstract class Pixelrouter extends Base implements Resume
             $this->validate( $response );
 
             $data = $this->fromJson( $response );
+            $status = $data['status'] ?? null;
+
             $result->withMeta( array_diff_key( $data, ['output' => null] ) )->withRetry( $this->retryHeader( $response ) ?: static::RETRY );
 
-            if( ( $data['status'] ?? null ) === 'failed' ) {
+            if( $status === 'failed' ) {
                 throw new FailedException( $this->errorMessage( $data ) ?: 'Pixel Router generation failed' );
             }
 
-            if( ( $data['status'] ?? null ) !== 'completed' ) {
+            if( $status !== 'completed' ) {
                 return false;
             }
 
