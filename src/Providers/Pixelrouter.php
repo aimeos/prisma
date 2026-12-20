@@ -29,8 +29,8 @@ abstract class Pixelrouter extends Base implements Resume
     /** Mime type of the generated files, NULL to detect it from the content */
     protected const MIME = null;
 
-    /** Default maximum cost per job in USD */
-    protected const LIMIT = 0.10;
+    /** Default maximum cost per job in USD, must be positive */
+    protected const LIMIT = 0.0;
 
     /** Maximum size of the downloaded output files in bytes */
     protected const MAX_BYTES = 64 * 1024 * 1024;
