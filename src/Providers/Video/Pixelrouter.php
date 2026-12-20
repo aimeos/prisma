@@ -24,7 +24,8 @@ class Pixelrouter extends Base implements Imagine
     protected const FILE = Video::class;
     protected const MIME = 'video/mp4';
     protected const LIMIT = 0.80;
-    protected const TIMEOUT = 5520;
+
+    protected int $pollTimeout = 5520;
 
 
     public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse

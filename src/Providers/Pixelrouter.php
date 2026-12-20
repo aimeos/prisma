@@ -38,8 +38,7 @@ abstract class Pixelrouter extends Base implements Resume
     /** Polling interval in seconds */
     protected const RETRY = 5;
 
-    /** Default polling timeout in seconds */
-    protected const TIMEOUT = 1800;
+    protected int $pollTimeout = 1800;
 
 
     public function __construct( array $config )
@@ -51,7 +50,6 @@ abstract class Pixelrouter extends Base implements Resume
         $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://pixelrouter.ai/v1/' ) );
 
-        $this->pollTimeout = static::TIMEOUT;
         $this->pollTimeout( $config );
     }
 
