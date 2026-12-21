@@ -11,6 +11,16 @@ use PHPUnit\Framework\TestCase;
 
 class AzureTest extends TestCase
 {
+    public function testImagine() : void
+    {
+        $response = $this->mai()
+            ->ensure( 'imagine' )
+            ->imagine( 'A watercolor lighthouse at dusk', [], ['size' => '1024x1024'] );
+
+        $this->assertNotEmpty( $response->binary() );
+    }
+
+
     public function testRecognize() : void
     {
         $response = $this->image()
@@ -18,6 +28,18 @@ class AzureTest extends TestCase
             ->recognize( Image::fromLocalPath( __DIR__ . '/assets/text.png' ) );
 
         $this->assertStringContainsString( 'This is text', $response->text() );
+    }
+
+
+    public function testRepaint() : void
+    {
+        $image = Image::fromLocalPath( __DIR__ . '/assets/cat.png' );
+
+        $response = $this->mai()
+            ->ensure( 'repaint' )
+            ->repaint( $image, 'Add a small red wool hat' );
+
+        $this->assertNotEmpty( $response->binary() );
     }
 
 
@@ -140,6 +162,22 @@ class AzureTest extends TestCase
         }
 
         return Prisma::image()->using( 'azure', ['api_key' => $_ENV['AZURE_API_KEY'], 'region' => $_ENV['AZURE_REGION']] );
+    }
+
+
+    /**
+     * Builds an Azure image provider for the MAI models configured from the environment.
+     *
+     * @return \Aimeos\Prisma\Contracts\Provider Configured Azure provider
+     */
+    protected function mai() : \Aimeos\Prisma\Contracts\Provider
+    {
+        if( empty( $_ENV['AZURE_MAI_URL'] ) ) {
+            $this->markTestSkipped( 'AZURE_MAI_URL is not defined in the environment' );
+        }
+
+        return Prisma::image()->using( 'azure', ['api_key' => $_ENV['AZURE_MAI_API_KEY'] ?? $_ENV['AZURE_API_KEY'], 'url' => $_ENV['AZURE_MAI_URL']] )
+            ->model( $_ENV['AZURE_MAI_DEPLOYMENT'] ?? null );
     }
 
 

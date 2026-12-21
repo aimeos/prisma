@@ -4,6 +4,7 @@ namespace Tests\Providers\Image;
 
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
 
@@ -11,6 +12,106 @@ use Tests\MakesPrismaRequests;
 class AzureTest extends TestCase
 {
     use MakesPrismaRequests;
+
+
+    public function testImagine() : void
+    {
+        $base64 = base64_encode( 'PNG' );
+
+        $response = $this->prisma( 'image', 'azure', ['api_key' => 'test', 'url' => 'https://myres.services.ai.azure.com'] )
+            ->response( json_encode( ['data' => [['b64_json' => $base64]]] ) )
+            ->ensure( 'imagine' )
+            ->imagine( 'a fox', [], ['size' => '1536x1024', 'background' => 'transparent', 'web_grounding' => true, 'unknown' => 'x'] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertEquals( 'POST', $request->getMethod() );
+            $this->assertEquals( 'https://myres.services.ai.azure.com/mai/v1/images/generations', (string) $request->getUri() );
+            $this->assertEquals( 'test', $request->getHeaderLine( 'Ocp-Apim-Subscription-Key' ) );
+
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( 'MAI-Image-2.7', $body['model'] );
+            $this->assertEquals( 'a fox', $body['prompt'] );
+            $this->assertEquals( 1536, $body['width'] );
+            $this->assertEquals( 1024, $body['height'] );
+            $this->assertEquals( 'transparent', $body['background'] );
+            $this->assertTrue( $body['web_grounding'] );
+            $this->assertArrayNotHasKey( 'size', $body );
+            $this->assertArrayNotHasKey( 'unknown', $body );
+        } );
+
+        $this->assertEquals( $base64, $response->base64() );
+    }
+
+
+    public function testImagineError() : void
+    {
+        $this->expectException( PrismaException::class );
+
+        $this->prisma( 'image', 'azure', ['api_key' => 'test', 'url' => 'https://myres.services.ai.azure.com'] )
+            ->response( ['error' => ['code' => 'BadRequest', 'message' => 'Invalid size']], status: 400, reason: 'Bad Request' )
+            ->ensure( 'imagine' )
+            ->imagine( 'a fox' );
+    }
+
+
+    #[TestWith( [[]] )]
+    #[TestWith( [['url' => '']] )]
+    #[TestWith( [['url' => 123]] )]
+    public function testImagineNoUrl( array $config ) : void
+    {
+        $this->expectException( PrismaException::class );
+        $this->expectExceptionMessage( 'Foundry resource' );
+
+        $this->prisma( 'image', 'azure', ['api_key' => 'test'] + $config )
+            ->response( ['data' => []] )
+            ->ensure( 'imagine' )
+            ->imagine( 'a fox' );
+    }
+
+
+    public function testImagineSizeList() : void
+    {
+        $this->prisma( 'image', 'azure', ['api_key' => 'test', 'url' => 'https://myres.services.ai.azure.com'] )
+            ->response( json_encode( ['data' => [['b64_json' => 'iVBORw0KGgo=']]] ) )
+            ->model( 'my-deployment' )
+            ->ensure( 'imagine' )
+            ->imagine( 'a fox', [], ['size' => ['21:9', '16:9']] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( 'my-deployment', $body['model'] );
+            $this->assertEquals( 1536, $body['width'] );
+            $this->assertEquals( 864, $body['height'] );
+        } );
+    }
+
+
+    public function testImagineWithReferences() : void
+    {
+        $this->prisma( 'image', 'azure', ['api_key' => 'test', 'url' => 'https://myres.services.ai.azure.com'] )
+            ->response( ['data' => [['b64_json' => base64_encode( 'PNG' )]]] )
+            ->ensure( 'imagine' )
+            ->imagine( 'combine both', [Image::fromBinary( 'PNG1', 'image/png' ), Image::fromBinary( 'JPG2', 'image/jpeg' )], [
+                'auto_aspect_ratio' => true,
+                'size' => '1024x1024',
+            ] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertEquals( 'https://myres.services.ai.azure.com/mai/v1/images/edits', (string) $request->getUri() );
+            $this->assertStringStartsWith( 'multipart/form-data', $request->getHeaderLine( 'Content-Type' ) );
+
+            $body = $request->getBody()->getContents();
+            $this->assertStringContainsString( 'name="model"', $body );
+            $this->assertStringContainsString( 'MAI-Image-2.7', $body );
+            $this->assertStringContainsString( 'combine both', $body );
+            $this->assertStringContainsString( "name=\"auto_aspect_ratio\"\r\nContent-Length: 4\r\n\r\ntrue", $body );
+            $this->assertEquals( 2, substr_count( $body, 'name="image"' ) );
+            $this->assertStringContainsString( 'PNG1', $body );
+            $this->assertStringContainsString( 'JPG2', $body );
+            $this->assertStringContainsString( 'image/jpeg', $body );
+            $this->assertStringNotContainsString( 'name="width"', $body );
+        } );
+    }
 
 
     public function testNoApiKey() : void
@@ -93,5 +194,22 @@ class AzureTest extends TestCase
         } );
 
         $this->assertEquals( '', $response->text() );
+    }
+
+
+    public function testRepaint() : void
+    {
+        $this->prisma( 'image', 'azure', ['api_key' => 'test', 'url' => 'https://myres.services.ai.azure.com'] )
+            ->response( ['data' => [['b64_json' => base64_encode( 'PNG' )]]] )
+            ->ensure( 'repaint' )
+            ->repaint( Image::fromBinary( 'PNG1', 'image/png' ), 'add a hat' );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertStringEndsWith( '/mai/v1/images/edits', (string) $request->getUri() );
+
+            $body = $request->getBody()->getContents();
+            $this->assertStringContainsString( 'add a hat', $body );
+            $this->assertEquals( 1, substr_count( $body, 'name="image"' ) );
+        } );
     }
 }

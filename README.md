@@ -211,7 +211,7 @@ Chat Completions (use `ollama`):
 | **Adobe Firefly**     | beta       | beta   | -        | -      | -     | beta    | beta    | -       | -         | beta     | beta    | beta   | beta   | beta    | -         |
 | **Alibaba**           | -          |        | -        | -      | -     | yes     | -       | -       | -         | -        | -       |        | -      | -       | yes       |
 | **API4AI**            | -          |        | -        | -      | -     | -       | -       | beta    | -         | beta     | -       |        | -      | -       | -         |
-| **Azure**             | -          |        | -        | -      | -     | -       | -       | -       | beta      | -        | -       |        | -      | -       | -         |
+| **Azure**             | -          |        | -        | -      | -     | beta    | -       | -       | beta      | -        | beta    |        | -      | -       | -         |
 | **Bedrock**           | -          |        | -        | -      | -     | yes     | yes     | yes     | -         | -        | -       |        | -      | -       | yes       |
 | **Black Forest Labs** | -          | -      | -        | -      | -     | beta    | beta    | -       | -         | -        | beta    | beta   | beta   | -       | -         |
 | **Bria**              | beta       | -      | -        | -      | beta  | beta    | beta    | beta    | -         | beta     | beta    | beta   | beta   | beta    | -         |
@@ -363,13 +363,20 @@ sends the files alone.
 
 **Azure** uses the regional endpoint `https://{region}.api.cognitive.microsoft.com` of the
 `region` in the configuration (default: `eastus`) for speech and vision. Pass the endpoint of
-your resource as `url` instead if required (for `translate()`, see [translate](#translate)):
+your resource as `url` instead if required (for `translate()`, see [translate](#translate)). The MAI
+image models for `imagine()` and `repaint()` require the `https://<resource>.services.ai.azure.com`
+endpoint of your Foundry resource as `url` and the deployment name by `model()`:
 
 ```php
 Prisma::audio()->using( 'azure', [
     'api_key' => 'xxx',
     'url' => 'https://myres.cognitiveservices.azure.com',
 ] );
+
+Prisma::image()->using( 'azure', [
+    'api_key' => 'xxx',
+    'url' => 'https://myres.services.ai.azure.com',
+] )->model( 'my-mai-deployment' );
 ```
 
 **fal** hosts hundreds of models, so each method uses a default endpoint and `model()` selects
@@ -2039,6 +2046,7 @@ Prisma::image()
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/firefly_image_v5_generate_async_v4) ([Image3/4](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/generateImagesV3Async))
 * [Alibaba Qwen/Wan/Z-Image](https://www.alibabacloud.com/help/en/model-studio/qwen-image-api)
+* [Azure MAI Image](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-mai-image#request-parameters)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-diffusion-3-5-large.html)
 * [Black Forest Labs](https://docs.bfl.ai/api-reference/utility/generate-an-image-with-flux-3-1)
 * [Bria Fibo](https://docs.bria.ai/image-generation/generation/image-generate)
@@ -2061,6 +2069,8 @@ Prisma::image()
 * [Replicate FLUX.2 klein](https://replicate.com/black-forest-labs/flux-2-klein-4b/api) (any Replicate model via `model()`)
 * [xAI Grok Image](https://docs.x.ai/docs/guides/image-generations) ([Multi-image editing](https://docs.x.ai/developers/model-capabilities/images/multi-image-editing))
 * [Z.AI](https://docs.z.ai/api-reference/image/generate-image)
+
+*Note: For the Azure MAI endpoint and deployment, see [Provider settings](#provider-settings) (default model: `MAI-Image-2.7`). Prisma maps `size` to `width` and `height` of at least 768 pixels each and accepts up to five JPEG or PNG reference images.*
 
 *Note: Bria only generates images with `resolution: '4MP'` asynchronously. Prisma maps `size` to the closest supported aspect ratio and accepts one reference image.*
 
@@ -2291,6 +2301,7 @@ public function repaint( Image $image, string $prompt, array $options = [] ) : F
 **Supported options:**
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/firefly_image_v5_generate_async_v4)
+* [Azure MAI Image](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-mai-image#run-an-image-to-image-edit)
 * [Black Forest Labs](https://docs.bfl.ai/api-reference/utility/generate-an-image-with-flux-3-1)
 * [Bria Fibo](https://docs.bria.ai/image-editing/editing/edit-image)
 * [fal](https://fal.ai/models/fal-ai/flux-pro/kontext/api) (any fal endpoint via `model()`)
