@@ -37,7 +37,7 @@ class Pixelrouter extends Base implements Imagine
         $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'max_cost', 'resolution'] );
 
         if( !empty( $images ) ) {
-            $input['reference_images'] = $this->publicUrls( $images );
+            $input['reference_images'] = $this->urls( $images );
         }
 
         return $this->submit( $input );

@@ -59,17 +59,17 @@ class Pixeldojo extends Base implements Imagine
 
         if( $start instanceof Image )
         {
-            $fields['image'] = $this->publicUrl( $start );
+            $fields['image'] = $this->httpsUrl( $start );
 
             if( $end instanceof Image ) {
-                $fields['last_frame_image'] = $this->publicUrl( $end );
+                $fields['last_frame_image'] = $this->httpsUrl( $end );
             }
         }
 
         foreach( is_array( $media['references'] ?? null ) ? $media['references'] : [] as $file )
         {
             if( $file instanceof Audio ) {
-                return $fields + ['audio' => $this->publicUrl( $file )];
+                return $fields + ['audio' => $this->httpsUrl( $file )];
             }
         }
 

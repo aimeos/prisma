@@ -5,7 +5,10 @@ namespace Tests\Providers;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Tools;
 use Aimeos\Prisma\Schema\Schema;
+use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\NotImplementedException;
+use Aimeos\Prisma\Files\File;
+use Aimeos\Prisma\Files\Image;
 use PHPUnit\Framework\TestCase;
 
 
@@ -41,6 +44,33 @@ class BaseTest extends TestCase
         // interface_exists() and instanceof ignore the case, so the contract name does too
         $this->assertFalse( $provider->has( 'provider' ) );
         $this->assertFalse( $provider->has( 'PROVIDER' ) );
+    }
+
+
+    public function testHttpsUrl() : void
+    {
+        $httpsUrl = fn( File $file ) => $this->httpsUrl( $file );
+
+        $this->assertSame( 'https://example.com/a.png', $httpsUrl->call( $this->provider(), Image::fromUrl( 'https://example.com/a.png' ) ) );
+
+        foreach( [Image::fromUrl( 'http://example.com/a.png' ), Image::fromBinary( 'PNG' )] as $file )
+        {
+            try {
+                $httpsUrl->call( $this->provider(), $file );
+                $this->fail( 'BadRequestException expected' );
+            } catch( BadRequestException $e ) {
+                $this->assertSame( 'Input files must be public HTTPS URLs', $e->getMessage() );
+            }
+        }
+    }
+
+
+    public function testUrls() : void
+    {
+        $urls = fn( array $files ) => $this->urls( $files );
+        $files = ['a' => Image::fromUrl( 'https://example.com/a.png' ), 'b' => Image::fromUrl( 'https://example.com/b.png' )];
+
+        $this->assertSame( ['https://example.com/a.png', 'https://example.com/b.png'], $urls->call( $this->provider(), $files ) );
     }
 
 

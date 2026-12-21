@@ -22,6 +22,7 @@ class ResumeTest extends TestCase
             'alibaba' => ['alibaba', 'task-1', 'https://dashscope-intl.aliyuncs.com/api/v1/tasks/task-1'],
             'bedrock' => ['bedrock', 'arn:aws:bedrock:us-west-2:123:async-invoke/job-1',
                 'https://bedrock-runtime.us-west-2.amazonaws.com/async-invoke/arn%3Aaws%3Abedrock%3Aus-west-2%3A123%3Aasync-invoke%2Fjob-1'],
+            'bria' => ['bria', 'req-1', 'https://engine.prod.bria-api.com/v2/status/req-1', ['status' => 'IN_PROGRESS']],
             'byteplus' => ['byteplus', 'task-1', 'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks/task-1'],
             'kling' => ['kling', 'task-1', 'https://api-singapore.klingai.com/tasks?task_ids=task-1'],
             'luma' => ['luma', 'gen-1', 'https://agents.lumalabs.ai/v1/generations/gen-1'],
@@ -49,6 +50,7 @@ class ResumeTest extends TestCase
 
     #[TestWith( ['alibaba'] )]
     #[TestWith( ['bedrock'] )]
+    #[TestWith( ['bria'] )]
     #[TestWith( ['byteplus'] )]
     #[TestWith( ['kling'] )]
     #[TestWith( ['luma'] )]

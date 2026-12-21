@@ -7,7 +7,6 @@ use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
 use Aimeos\Prisma\Contracts\Video\Repaint;
 use Aimeos\Prisma\Exceptions\PrismaException;
-use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Base;
@@ -65,7 +64,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
         $images = array_filter( $this->references( $media ), fn( array $item ) => $item['type'] === 'refer_image' );
         $contents = array_merge( [
             ['type' => 'prompt', 'text' => $prompt],
-            ['type' => 'base_video', 'url' => $this->source( $video )],
+            ['type' => 'base_video', 'url' => $video->source()],
         ], $images );
 
         // the edited video keeps its original sound or gets new audio generated, it can't be silent
@@ -99,10 +98,10 @@ class Kling extends Base implements Imagine, Repaint, Resume
             return [];
         }
 
-        $frames = [['type' => 'first_frame', 'url' => $this->source( $media['start'] )]];
+        $frames = [['type' => 'first_frame', 'url' => $media['start']->source()]];
 
         if( ( $media['end'] ?? null ) instanceof Image ) {
-            $frames[] = ['type' => 'last_frame', 'url' => $this->source( $media['end'] )];
+            $frames[] = ['type' => 'last_frame', 'url' => $media['end']->source()];
         }
 
         return $frames;
@@ -164,9 +163,9 @@ class Kling extends Base implements Imagine, Repaint, Resume
         {
             // IDs are required for multiple references of the same type, e.g. @image_1 in the prompt
             if( $reference instanceof Image && count( $images ) < 10 ) {
-                $images[] = ['type' => 'refer_image', 'url' => $this->source( $reference ), 'id' => 'image_' . ( count( $images ) + 1 )];
+                $images[] = ['type' => 'refer_image', 'url' => $reference->source(), 'id' => 'image_' . ( count( $images ) + 1 )];
             } elseif( $reference instanceof Video && count( $videos ) < 5 ) {
-                $videos[] = ['type' => 'feature_video', 'url' => $this->source( $reference ), 'id' => 'video_' . ( count( $videos ) + 1 )];
+                $videos[] = ['type' => 'feature_video', 'url' => $reference->source(), 'id' => 'video_' . ( count( $videos ) + 1 )];
             }
         }
 
@@ -202,18 +201,6 @@ class Kling extends Base implements Imagine, Repaint, Resume
         }
 
         return $settings;
-    }
-
-
-    /**
-     * Returns the public URL or the plain base64 encoded content of the file.
-     *
-     * @param File $file Input media file
-     * @return string URL or base64 encoded content without data URI prefix
-     */
-    protected function source( File $file ) : string
-    {
-        return $file->url() ?: (string) $file->base64();
     }
 
 

@@ -105,6 +105,13 @@ class FileTest extends TestCase
     }
 
 
+    public function testSource() : void
+    {
+        $this->assertSame( 'https://example.com/a.txt', File::fromUrl( 'https://example.com/a.txt' )->source() );
+        $this->assertSame( 'aGVsbG8=', File::fromBinary( 'hello', 'text/plain' )->source() );
+    }
+
+
     public function testUri() : void
     {
         $this->assertSame( 'https://example.com/a.txt', File::fromUrl( 'https://example.com/a.txt' )->uri() );

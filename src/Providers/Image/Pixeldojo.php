@@ -37,7 +37,7 @@ class Pixeldojo extends Base implements Imagine
         $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'seed', 'width', 'height'] );
 
         if( !empty( $images ) ) {
-            $input['images'] = $this->publicUrls( $images );
+            $input['images'] = $this->urls( $images );
         }
 
         return $this->submit( $this->modelName( empty( $images ) ? 'p-image' : 'p-image-edit' ), $input );
