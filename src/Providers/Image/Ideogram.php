@@ -48,7 +48,7 @@ class Ideogram
         $allowed = $this->allowed( $options, ['rendering_speed'] );
         $allowed = $this->sanitize( $allowed, $this->options() );
 
-        $request = $this->multipart( ['prompt' => $prompt] + $allowed, ['image' => $image] );
+        $request = $this->payload( ['prompt' => $prompt] + $allowed, ['image' => $image] );
         $response = $this->client()->post( 'v2/image/replace-background/ideogram-3', ['multipart' => $request] );
 
         return $this->toAsyncResponse( $response );
@@ -58,7 +58,7 @@ class Ideogram
     public function describe( Image $image, ?string $lang = null, array $options = [] ) : TextResponse
     {
         $this->rejectAsync( $options );
-        $request = $this->multipart( [], ['image' => $image] );
+        $request = $this->payload( [], ['image' => $image] );
         $response = $this->client()->post( 'v2/image/describe/ideogram-4', ['multipart' => $request] );
 
         $this->validate( $response );
@@ -82,7 +82,7 @@ class Ideogram
         $this->rejectAsync( $options );
         $allowed = $this->allowed( $options, ['prompt', 'seed'] );
 
-        $request = $this->multipart( $allowed, ['image' => $image] );
+        $request = $this->payload( $allowed, ['image' => $image] );
         $response = $this->client()->post( 'v2/design/layerize/ideogram-3', ['multipart' => $request] );
 
         $this->validate( $response );
@@ -106,7 +106,7 @@ class Ideogram
         $this->rejectAsync( $options );
         $allowed = $this->allowed( $options, ['seed'] );
 
-        $request = $this->multipart( $allowed, ['image' => $image, 'mask' => $mask] );
+        $request = $this->payload( $allowed, ['image' => $image, 'mask' => $mask] );
         $response = $this->client()->post( 'v2/image/remove-object/ideogram-1', ['multipart' => $request] );
 
         return $this->toAsyncResponse( $response );
@@ -148,9 +148,9 @@ class Ideogram
             'magic_prompt', 'rendering_speed', 'seed', 'style_codes', 'style_preset', 'style_type'
         ] );
         $allowed = $this->sanitize( $allowed, $this->options() );
-        $files = $this->toFiles( $options, ['character_reference_images', 'character_reference_mask', 'style_reference_images'] );
+        $files = $this->allowed( $options, ['character_reference_images', 'character_reference_mask', 'style_reference_images'] );
 
-        $request = $this->multipart( ['prompt' => $prompt] + $allowed, ['image' => $image, 'mask' => $mask] + $files );
+        $request = $this->payload( ['prompt' => $prompt] + $allowed, ['image' => $image, 'mask' => $mask] + $files );
         $response = $this->client()->post( 'v2/image/inpaint/' . $this->variant( $options ), ['multipart' => $request] );
 
         return $this->toFileResponse( $response );
@@ -160,7 +160,7 @@ class Ideogram
     public function isolate( Image $image, array $options = [] ) : FileResponse
     {
         $this->rejectAsync( $options );
-        $request = $this->multipart( [], ['image' => $image] );
+        $request = $this->payload( [], ['image' => $image] );
         $response = $this->client()->post( 'v2/image/remove-background/ideogram-1', ['multipart' => $request] );
 
         return $this->toFileResponse( $response );
@@ -209,7 +209,7 @@ class Ideogram
 
         $allowed = $this->allowed( $options, ['seed'] );
 
-        $request = $this->multipart( ['upscale_factor' => 'x' . $factor] + $allowed, ['image' => $image] );
+        $request = $this->payload( ['upscale_factor' => 'x' . $factor] + $allowed, ['image' => $image] );
         $response = $this->client()->post( 'v2/image/upscale/auto', ['multipart' => $request] );
 
         return $this->toFileResponse( $response );
@@ -269,7 +269,7 @@ class Ideogram
             'quality' => ['very_low', 'low', 'medium', 'high'],
         ] );
 
-        $request = $this->multipart( ['prompt' => $prompt] + $allowed + ( $async ? ['async' => true] : [] ), ['images' => $images] );
+        $request = $this->payload( ['prompt' => $prompt] + $allowed + ( $async ? ['async' => true] : [] ), ['images' => $images] );
         $response = $this->client()->post( 'v2/image/generate/ideogram-4-6', ['multipart' => $request] );
 
         return $async ? $this->toAsyncResponse( $response ) : $this->toFileResponse( $response );
@@ -293,46 +293,12 @@ class Ideogram
             'resolution', 'seed', 'style_codes', 'style_preset', 'style_type'
         ] );
         $allowed = $this->sanitize( $allowed, $this->options() ) + ( $async ? ['async' => true] : [] );
-        $files = $this->toFiles( $options, ['character_reference_images', 'character_reference_mask'] );
+        $files = $this->allowed( $options, ['character_reference_images', 'character_reference_mask'] );
 
-        $request = $this->multipart( ['prompt' => $prompt] + $allowed, ['style_reference_images' => $images] + $files );
+        $request = $this->payload( ['prompt' => $prompt] + $allowed, ['style_reference_images' => $images] + $files );
         $response = $this->client()->post( 'v2/image/generate/' . $this->variant( $options ), ['multipart' => $request] );
 
         return $async ? $this->toAsyncResponse( $response ) : $this->toFileResponse( $response );
-    }
-
-
-    /**
-     * Builds multipart form data with repeated field names for lists.
-     *
-     * Ideogram API v2 ignores indexed field names like "style_reference_images[0]".
-     *
-     * @param array<string, mixed> $options Request options
-     * @param array<string, Image|array<int, Image>> $files Files to upload
-     * @return array<int, array<string, mixed>> Multipart form data
-     */
-    protected function multipart( array $options, array $files = [] ) : array
-    {
-        $data = [];
-
-        foreach( $options as $name => $value )
-        {
-            foreach( is_array( $value ) && array_is_list( $value ) ? $value : [$value] as $entry )
-            {
-                if( $entry !== null ) {
-                    $data[] = ['name' => $name, 'contents' => $this->value( $entry )];
-                }
-            }
-        }
-
-        foreach( $files as $name => $list )
-        {
-            foreach( is_array( $list ) ? $list : [$list] as $file ) {
-                $data = array_merge( $data, $this->payload( [], [$name => $file] ) );
-            }
-        }
-
-        return $data;
     }
 
 
@@ -449,7 +415,7 @@ class Ideogram
         ] );
         $allowed = $this->sanitize( $allowed, ['quality' => ['low', 'medium', 'high']] );
 
-        $request = $this->multipart( ['prompt' => $prompt] + $allowed, ['image' => $image] );
+        $request = $this->payload( ['prompt' => $prompt] + $allowed, ['image' => $image] );
         $response = $this->client()->post( 'v2/image/remix/ideogram-4-6', ['multipart' => $request] );
 
         return $this->toFileResponse( $response );
@@ -471,9 +437,9 @@ class Ideogram
             'resolution', 'seed', 'style_codes', 'style_preset', 'style_type'
         ] );
         $allowed = $this->sanitize( $allowed, $this->options() );
-        $files = $this->toFiles( $options, ['character_reference_images', 'character_reference_mask', 'style_reference_images'] );
+        $files = $this->allowed( $options, ['character_reference_images', 'character_reference_mask', 'style_reference_images'] );
 
-        $request = $this->multipart( ['prompt' => $prompt] + $allowed, ['image' => $image] + $files );
+        $request = $this->payload( ['prompt' => $prompt] + $allowed, ['image' => $image] + $files );
         $response = $this->client()->post( 'v2/image/remix/' . $this->variant( $options ), ['multipart' => $request] );
 
         return $this->toFileResponse( $response );
@@ -537,30 +503,6 @@ class Ideogram
 
 
     /**
-     * Converts the given options into a list of files.
-     *
-     * @param array<string, mixed> $options Associative list of name/value pairs
-     * @param array<string> $names List of option names to convert
-     * @return array<string, array<int, Image>> Associative list of file name/Image instances
-     */
-    protected function toFiles( array $options, array $names ) : array
-    {
-        $files = [];
-
-        foreach( $names as $name )
-        {
-            foreach( (array) ( $options[$name] ?? [] ) as $file ) {
-                if( $file instanceof Image ) {
-                    $files[$name][] = $file;
-                }
-            }
-        }
-
-        return $files;
-    }
-
-
-    /**
      * Validates the options for transparent images and requests a transparent background.
      *
      * @param array<string, mixed> $options Provider specific options
@@ -603,21 +545,5 @@ class Ideogram
     protected function variant( array $options ) : string
     {
         return empty( $options['character_reference_images'] ) ? 'ideogram-3' : 'ideogram-3-character';
-    }
-
-
-    /**
-     * Encodes a multipart form value.
-     *
-     * @param mixed $value Option value
-     * @return string Encoded value
-     */
-    private function value( mixed $value ) : string
-    {
-        return match( true ) {
-            is_bool( $value ) => $value ? 'true' : 'false',
-            is_scalar( $value ) => (string) $value,
-            default => (string) json_encode( $value ),
-        };
     }
 }

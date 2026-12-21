@@ -198,6 +198,16 @@ class FileTest extends TestCase
     }
 
 
+    #[TestWith( ["audio/mpeg\r\nX-Injected: 1"] )]
+    #[TestWith( ["audio/mpeg\0"] )]
+    public function testSetMimeTypeControlChars( string $mimeType ) : void
+    {
+        $this->expectException( PrismaException::class );
+
+        Audio::fromBinary( 'MP3', $mimeType );
+    }
+
+
     public function testNonStrictFetchEnforcesLimit() : void
     {
         $reads = 0;

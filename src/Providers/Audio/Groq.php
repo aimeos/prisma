@@ -47,11 +47,9 @@ class Groq extends Base implements Describe, Speak, Transcribe
             'prompt', 'response_format', 'temperature', 'timestamp_granularities'
         ] ) + ['response_format' => 'verbose_json'];
 
-        if( $lang ) {
-            $allowed['language'] = $lang;
-        }
-
-        $request = $this->payload( ['model' => $model] + $allowed, ['file' => $audio] );
+        $request = ['language' => $lang ?: null, 'model' => $model, 'url' => $audio->url()] + $allowed;
+        $request = $this->transcriptionLists( $request, ['timestamp_granularities'] );
+        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( 'openai/v1/audio/transcriptions', ['multipart' => $request] );
 
         return $this->transcriptionResponse( $response, $allowed );

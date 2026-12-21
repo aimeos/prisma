@@ -26,19 +26,13 @@ class Mistral extends Base implements Describe, Transcribe
     {
         $allowed = $this->allowed( $options, ['temperature', 'timestamp_granularities', 'diarize'] );
 
-        $files = [];
         $request = [
-            'language' => $lang,
+            'file_url' => $audio->url(),
+            'language' => $lang ?: null,
             'model' => $this->modelName( 'voxtral-mini-transcribe-3-0' ),
         ] + $allowed + ['timestamp_granularities' => 'segment'];
 
-        if( $audio->url() ) {
-            $request['file_url'] = $audio->url();
-        } else {
-            $files['file'] = $audio;
-        }
-
-        $request = $this->payload( $request, $files );
+        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( 'v1/audio/transcriptions', ['multipart' => $request] );
 
         return $this->toTextResponse( $response );

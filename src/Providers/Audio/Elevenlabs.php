@@ -71,22 +71,13 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
             'file_format', 'temperature', 'seed', 'use_multi_channel', 'timestamps_granularity'
         ] );
 
-        $files = [];
         $request = [
+            'cloud_storage_url' => $audio->url(),
+            'language_code' => $lang ?: null,
             'model_id' => $this->modelName( 'scribe_v2' ),
         ] + $allowed;
 
-        if( $lang ) {
-            $request['language_code'] = $lang;
-        }
-
-        if( $audio->url() ) {
-            $request['cloud_storage_url'] = $audio->url();
-        } else {
-            $files = ['file' => $audio];
-        }
-
-        $request = $this->payload( $request, $files );
+        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( 'v1/speech-to-text', ['multipart' => $request] );
 
         $this->validate( $response );

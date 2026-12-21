@@ -9,6 +9,10 @@ use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\NotImplementedException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Files\Image;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 
@@ -223,6 +227,78 @@ class BaseTest extends TestCase
     }
 
 
+    public function testPayload() : void
+    {
+        $result = $this->provider()->getPayload( [
+            'bool' => true, 'false' => false, 'int' => 2, 'list' => ['a', null, 'b'], 'map' => ['k' => 'v'], 'null' => null, 'text' => 'x',
+        ] );
+
+        $this->assertEquals( [
+            ['name' => 'bool', 'contents' => 'true'],
+            ['name' => 'false', 'contents' => 'false'],
+            ['name' => 'int', 'contents' => '2'],
+            ['name' => 'list', 'contents' => 'a'],
+            ['name' => 'list', 'contents' => 'b'],
+            ['name' => 'map', 'contents' => '{"k":"v"}'],
+            ['name' => 'text', 'contents' => 'x'],
+        ], $result );
+    }
+
+
+    public function testPayloadFileUrl() : void
+    {
+        $image = Image::fromUrl( 'http://8.8.8.8/image.png', 'image/png' )
+            ->withClientHandler( HandlerStack::create( new MockHandler( [new Response( 200, [], 'PNG' )] ) ) );
+
+        $result = $this->provider()->getPayload( [], ['image' => $image] );
+
+        $this->assertIsResource( $result[0]['contents'] );
+        $this->assertEquals( 'PNG', stream_get_contents( $result[0]['contents'] ) );
+        $this->assertTrue( $image->urlOnly() );
+    }
+
+
+    public function testPayloadFilename() : void
+    {
+        $image = Image::fromBinary( 'PNG', 'image/png' )->as( "a\"b\\c\r\nX-Injected: 1.png" );
+
+        $result = $this->provider()->getPayload( [], ['image' => $image] );
+
+        $this->assertEquals( 'a_b_c__X-Injected: 1.png', $result[0]['filename'] );
+    }
+
+
+    public function testPayloadFiles() : void
+    {
+        $image = Image::fromBinary( 'PNG', 'image/png' );
+        $result = $this->provider()->getPayload( [], ['empty' => null, 'image' => $image, 'images' => [$image, $image]] );
+
+        $this->assertEquals( ['image', 'images', 'images'], array_column( $result, 'name' ) );
+        $this->assertEquals( 'PNG', $result[1]['contents'] );
+        $this->assertEquals( ['Content-Type' => 'image/png'], $result[2]['headers'] );
+    }
+
+
+    #[TestWith( ['not-a-file'] )]
+    #[TestWith( [false] )]
+    #[TestWith( [''] )]
+    public function testPayloadInvalidFile( mixed $file ) : void
+    {
+        $this->expectException( BadRequestException::class );
+
+        $this->provider()->getPayload( [], ['image' => [$file]] );
+    }
+
+
+    public function testPayloadInvalidJson() : void
+    {
+        $this->expectException( BadRequestException::class );
+        $this->expectExceptionMessage( 'Invalid value for "map"' );
+
+        $this->provider()->getPayload( ['map' => ['k' => "\xB1"]] );
+    }
+
+
     private function provider() : Base
     {
         return new class( [] ) extends Base {
@@ -231,6 +307,7 @@ class BaseTest extends TestCase
             public function getSystemPrompt() : ?string { return $this->systemPrompt(); }
             public function getTools() : array { return $this->tools(); }
             public function getModelName( ?string $default = null ) : ?string { return $this->modelName( $default ); }
+            public function getPayload( array $options, array $files = [] ) : array { return $this->payload( $options, $files ); }
             public function hasProviderToolNamed( string $name ) : bool { return $this->hasProviderTool( $name ); }
         };
     }

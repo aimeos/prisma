@@ -45,35 +45,23 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
 
     public function demix( Audio $audio, int $stems, array $options = [] ) : FileResponse
     {
-        foreach( [1, 2, 4, 6, 8, 12, 16] as $num ) {
-            if( $stems <= $num ) {
-                $stems = $num;
-                break;
-            }
-        }
-
-        $mode = match( $stems ) {
-            2 => 'two',
-            4 => 'four',
-            6 => 'six',
-            8 => 'producer',
-            12 => 'studio',
-            16 => 'mastering',
-            default => 'single'
+        $mode = match( true ) {
+            $stems <= 1 => 'single',
+            $stems <= 2 => 'two',
+            $stems <= 4 => 'four',
+            $stems <= 6 => 'six',
+            $stems <= 8 => 'producer',
+            $stems <= 12 => 'studio',
+            default => 'mastering',
         };
 
-        $params = ['mode' => $mode];
+        $request = [
+            'mode' => $mode,
+            'stem' => $mode === 'single' ? 'vocals' : null,
+            'url' => $audio->url(),
+        ];
 
-        if( $stems === 1 ) {
-            $params['stem'] = 'vocals';
-        }
-
-        if( $audio->url() ) {
-            $request = $this->payload( ['url' => $audio->url()] + $params );
-        } else {
-            $request = $this->payload( $params, ['file' => $audio] );
-        }
-
+        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( "api/v1/stem-extraction/api/extract", ['multipart' => $request] );
 
         $this->validate( $response );
@@ -88,13 +76,8 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
     {
         $allowed = $this->allowed( $options, ['quality_mode'] ) + ['quality_mode' => 'balanced'];
 
-        if( $audio->url() ) {
-            $request = ['json' => $this->payload( ['url' => $audio->url()] + $allowed )];
-        } else {
-            $request = ['multipart' => $this->payload( $allowed, ['file' => $audio] )];
-        }
-
-        $response = $this->client()->post( "api/v1/denoiser/denoise", $request );
+        $request = $this->payload( ['url' => $audio->url()] + $allowed, ['file' => $audio->url() ? null : $audio] );
+        $response = $this->client()->post( "api/v1/denoiser/denoise", ['multipart' => $request] );
 
         $this->validate( $response );
 
@@ -157,27 +140,15 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
             'enable_confidence_scores', 'enable_speaker_diarization', 'enable_word_timestamps'
         ] );
 
-        $files = [];
-        $request = $allowed + ['enable_word_timestamps' => 0];
+        $request = $allowed + [
+            'enable_word_timestamps' => 0,
+            'language' => $lang ?: null,
+            'model_type' => $this->modelName(), // without a model, Audiopod uses its default "Standard" accuracy tier
+            'source_urls' => $audio->url(),
+        ];
 
-        // without a model, Audiopod uses its default "Standard" accuracy tier
-        if( $model = $this->modelName() ) {
-            $request['model_type'] = $model;
-        }
-
-        if( $lang ) {
-            $request['language'] = $lang;
-        }
-
-        if( $audio->url() ) {
-            $url = 'api/v1/transcription/transcribe';
-            $request['source_urls'] = [$audio->url()];
-        } else {
-            $url = 'api/v1/transcription/transcribe-upload';
-            $files = ['files' => $audio];
-        }
-
-        $request = $this->payload( $request, $files );
+        $url = $audio->url() ? 'api/v1/transcription/transcribe' : 'api/v1/transcription/transcribe-upload';
+        $request = $this->payload( $request, ['files' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( $url, ['multipart' => $request] );
 
         $this->validate( $response );

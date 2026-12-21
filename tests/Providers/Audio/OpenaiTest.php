@@ -155,6 +155,30 @@ class OpenaiTest extends TestCase
     }
 
 
+    public function testTranscribeLists() : void
+    {
+        $this->prisma( 'audio', 'openai', ['api_key' => 'test'] )
+            ->response( '{"text":"Hello."}' )
+            ->ensure( 'transcribe' )
+            ->transcribe( Audio::fromBinary( 'MP3', 'audio/mpeg' ), null, [
+                'include' => ['logprobs'],
+                'known_speaker_names' => ['agent', 'customer'],
+                'timestamp_granularities' => ['word', 'segment'],
+            ] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = $request->getBody()->getContents();
+
+            $this->assertMatchesRegularExpression( '/name="include\[\]"\r\n.*\r\n\r\nlogprobs\r\n/', $body );
+            $this->assertMatchesRegularExpression( '/name="timestamp_granularities\[\]"\r\n.*\r\n\r\nword\r\n/', $body );
+            $this->assertMatchesRegularExpression( '/name="timestamp_granularities\[\]"\r\n.*\r\n\r\nsegment\r\n/', $body );
+            $this->assertMatchesRegularExpression( '/name="known_speaker_names\[\]"\r\n.*\r\n\r\nagent\r\n/', $body );
+            $this->assertMatchesRegularExpression( '/name="known_speaker_names\[\]"\r\n.*\r\n\r\ncustomer\r\n/', $body );
+            $this->assertStringNotContainsString( 'name="timestamp_granularities"', $body );
+        } );
+    }
+
+
     /**
      * @return array<string, array{string, string}>
      */

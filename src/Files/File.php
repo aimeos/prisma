@@ -435,7 +435,8 @@ class File
             default => $mimeType,
         };
 
-        if( $mimeType && !$this->acceptsMimeType( $mimeType ) ) {
+        // control characters would inject headers into multipart uploads
+        if( $mimeType && ( !$this->acceptsMimeType( $mimeType ) || preg_match( '/[\x00-\x1f\x7f]/', $mimeType ) ) ) {
             throw new PrismaException( sprintf( 'Invalid mime type "%2$s", expected %1$s*', $this->mimePrefix(), $mimeType ) );
         }
 
@@ -496,6 +497,17 @@ class File
     public function url() : ?string
     {
         return $this->url;
+    }
+
+
+    /**
+     * Tests if the file content is only available from its URL.
+     *
+     * @return bool TRUE if the file has a URL but no content or stream yet
+     */
+    public function urlOnly() : bool
+    {
+        return $this->url && $this->binary === null && $this->base64 === null && $this->stream === null;
     }
 
 
@@ -573,17 +585,6 @@ class File
         }
 
         return $stream;
-    }
-
-
-    /**
-     * Tests if the file content is only available from its URL.
-     *
-     * @return bool TRUE if the file has a URL but no content or stream yet
-     */
-    private function urlOnly() : bool
-    {
-        return $this->url && $this->binary === null && $this->base64 === null && $this->stream === null;
     }
 
 

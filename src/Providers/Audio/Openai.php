@@ -69,11 +69,9 @@ class Openai extends Base implements Describe, Speak, Transcribe
             'prompt', 'response_format', 'temperature', 'timestamp_granularities'
         ] ) + ['response_format' => 'json'];
 
-        if( $lang ) {
-            $allowed['language'] = $lang;
-        }
-
-        $request = $this->payload( ['model' => $this->modelName( 'gpt-transcribe' )] + $allowed, ['file' => $audio] );
+        $request = ['language' => $lang ?: null, 'model' => $this->modelName( 'gpt-transcribe' )] + $allowed;
+        $request = $this->transcriptionLists( $request, ['include', 'known_speaker_names', 'known_speaker_references', 'timestamp_granularities'] );
+        $request = $this->payload( $request, ['file' => $audio] );
         $response = $this->client()->post( 'v1/audio/transcriptions', ['multipart' => $request] );
 
         return $this->transcriptionResponse( $response, $allowed );

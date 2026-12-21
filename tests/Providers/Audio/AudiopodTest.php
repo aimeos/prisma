@@ -14,6 +14,31 @@ class AudiopodTest extends TestCase
     use MakesPrismaRequests;
 
 
+    #[TestWith( [1, 'single', true] )]
+    #[TestWith( [3, 'four', false] )]
+    #[TestWith( [16, 'mastering', false] )]
+    #[TestWith( [20, 'mastering', false] )]
+    public function testDemix( int $stems, string $mode, bool $vocals ) : void
+    {
+        $prisma = $this->prisma( 'audio', 'audiopod', ['api_key' => 'test'] );
+        $prisma->response( '{"id": "12345", "status": "PENDING"}' );
+
+        $prisma->response( '{"id": "12345", "status": "COMPLETED", "download_urls": {"vocals": "https://localhost/vocals.mp3"}}' )
+            ->ensure( 'demix' )
+            ->demix( Audio::fromBinary( 'MP3', 'audio/mpeg' ), $stems );
+
+        $this->assertPrismaRequest( function( $request, $options ) use ( $mode, $vocals ) {
+            $this->assertEquals( 'https://api.audiopod.ai/api/v1/stem-extraction/api/extract', (string) $request->getUri() );
+
+            $body = $request->getBody()->getContents();
+            $this->assertMatchesRegularExpression( '/name="mode"\r\n.*\r\n\r\n' . $mode . '\r\n/', $body );
+            $this->assertSame( $vocals, str_contains( $body, 'name="stem"' ) );
+            $this->assertStringNotContainsString( 'name="url"', $body );
+            $this->assertStringContainsString( 'name="file"', $body );
+        } );
+    }
+
+
     public function testDenoise() : void
     {
         $prisma = $this->prisma( 'audio', 'audiopod', ['api_key' => 'test'] );
@@ -39,6 +64,27 @@ class AudiopodTest extends TestCase
 
         $this->assertFalse( $file->ready() );
         $this->assertEquals( "https://localhost/test.mp3", $file->url() );
+    }
+
+
+    public function testDenoiseUrl() : void
+    {
+        $prisma = $this->prisma( 'audio', 'audiopod', ['api_key' => 'test'] );
+        $prisma->response( '{"id": "12345", "status": "PENDING"}' );
+
+        $prisma->response( '{"id": "12345", "status": "COMPLETED", "output_url": "https://localhost/test.mp3"}' )
+            ->ensure( 'denoise' )
+            ->denoise( Audio::fromUrl( 'https://example.com/noisy.wav' ), ['quality_mode' => 'high'] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertEquals( 'https://api.audiopod.ai/api/v1/denoiser/denoise', (string) $request->getUri() );
+            $this->assertStringStartsWith( 'multipart/form-data', $request->getHeaderLine( 'Content-Type' ) );
+
+            $body = $request->getBody()->getContents();
+            $this->assertStringContainsString( "name=\"url\"\r\nContent-Length: 29\r\n\r\nhttps://example.com/noisy.wav", $body );
+            $this->assertStringContainsString( "name=\"quality_mode\"\r\nContent-Length: 4\r\n\r\nhigh", $body );
+            $this->assertStringNotContainsString( 'name="file"', $body );
+        } );
     }
 
 

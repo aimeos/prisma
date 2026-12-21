@@ -66,6 +66,28 @@ trait HandlesAudioTranscription
 
 
     /**
+     * Appends "[]" to the names of list options as expected by OpenAI compatible transcription APIs.
+     *
+     * @param array<string, mixed> $options Transcription options
+     * @param array<int, string> $names Names of the list options
+     * @return array<string, mixed> Options with "[]" appended to the given names
+     */
+    protected function transcriptionLists( array $options, array $names ) : array
+    {
+        foreach( $names as $name )
+        {
+            if( isset( $options[$name] ) )
+            {
+                $options[$name . '[]'] = $options[$name];
+                unset( $options[$name] );
+            }
+        }
+
+        return $options;
+    }
+
+
+    /**
      * Validates and decodes a plain-text or JSON transcription response.
      *
      * @param ResponseInterface $response Provider transcription response

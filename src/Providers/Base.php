@@ -252,6 +252,9 @@ abstract class Base implements Provider
     /**
      * Builds multipart form data for file upload requests.
      *
+     * Lists of options or files are sent as repeated fields of the same name. NULL options and files
+     * are skipped, booleans are sent as "true"/"false" and other arrays as JSON.
+     *
      * @param array<string, mixed> $options Request options
      * @param array<string, mixed> $files Files to upload
      * @return array<int, array<string, mixed>> Multipart form data
@@ -260,47 +263,34 @@ abstract class Base implements Provider
     {
         $data = [];
 
-        foreach( $options as $key => $val ) {
-            $data[] = ['name' => $key, 'contents' => $val];
+        foreach( $options as $name => $value )
+        {
+            foreach( is_array( $value ) && array_is_list( $value ) ? $value : [$value] as $entry )
+            {
+                if( $entry !== null ) {
+                    $data[] = ['name' => $name, 'contents' => $this->payloadValue( $name, $entry )];
+                }
+            }
         }
 
         foreach( $files as $name => $entry )
         {
-            if( !$entry ) {
-                continue;
-            }
-
-            if( is_array( $entry ) )
+            foreach( is_array( $entry ) ? $entry : [$entry] as $file )
             {
-                foreach( $entry as $i => $file )
-                {
-                    if( !( $file instanceof File ) ) {
-                        throw new BadRequestException( sprintf( 'Invalid file object for "%s"', $name ) );
-                    }
-
-                    $data[] = [
-                        'name' => $name . "[$i]",
-                        'contents' => $file->binary(),
-                        'filename' => $this->payloadFilename( $file, "file-$i" ),
-                        'headers'  => [
-                            'Content-Type' => $file->mimeType()
-                        ]
-                    ];
+                if( $file === null ) {
+                    continue;
                 }
-            }
-            else
-            {
-                if( !( $entry instanceof File ) ) {
+
+                if( !( $file instanceof File ) ) {
                     throw new BadRequestException( sprintf( 'Invalid file object for "%s"', $name ) );
                 }
 
                 $data[] = [
                     'name' => $name,
-                    'contents' => $entry->binary(),
-                    'filename' => $this->payloadFilename( $entry, 'file' ),
-                    'headers'  => [
-                        'Content-Type' => $entry->mimeType()
-                    ]
+                    'filename' => $this->payloadFilename( $file, 'file' ),
+                    'headers' => ['Content-Type' => $file->mimeType()],
+                    // after probing the mime type, URL files not loaded yet are streamed instead of kept in memory
+                    'contents' => $file->urlOnly() ? $file->stream() : $file->binary(),
                 ];
             }
         }
@@ -311,11 +301,14 @@ abstract class Base implements Provider
 
     /**
      * Returns a provider-friendly upload filename when none was supplied.
+     *
+     * Control characters, quotes and backslashes are replaced because Guzzle doesn't escape them
+     * in the part headers, so a caller supplied name can't inject headers or form fields.
      */
     private function payloadFilename( File $file, string $default ) : string
     {
         if( $name = $file->filename() ) {
-            return $name;
+            return (string) preg_replace( '/[\x00-\x1f\x7f"\\\\]/', '_', $name );
         }
 
         if( !( $file instanceof Audio ) ) {
@@ -336,6 +329,31 @@ abstract class Base implements Provider
         };
 
         return 'audio.' . $extension;
+    }
+
+
+    /**
+     * Encodes a multipart form value.
+     *
+     * @param string $name Option name
+     * @param mixed $value Option value
+     * @return string Encoded value
+     * @throws BadRequestException If the value can't be encoded as JSON
+     */
+    private function payloadValue( string $name, mixed $value ) : string
+    {
+        try
+        {
+            return match( true ) {
+                is_bool( $value ) => $value ? 'true' : 'false',
+                is_scalar( $value ) => (string) $value,
+                default => json_encode( $value, JSON_THROW_ON_ERROR ),
+            };
+        }
+        catch( \JsonException $e )
+        {
+            throw new BadRequestException( sprintf( 'Invalid value for "%s"', $name ), 0, $e );
+        }
     }
 
 

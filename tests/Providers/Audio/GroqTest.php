@@ -85,4 +85,20 @@ class GroqTest extends TestCase
 
         $this->assertEquals( 'Hello.', $response->text() );
     }
+
+
+    public function testTranscribeUrl() : void
+    {
+        $this->prisma( 'audio', 'groq', ['api_key' => 'test'] )
+            ->response( '{"text":"Hello."}' )
+            ->ensure( 'transcribe' )
+            ->transcribe( Audio::fromUrl( 'https://example.com/hello.mp3' ) );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = $request->getBody()->getContents();
+
+            $this->assertMatchesRegularExpression( '/name="url"\r\n.*\r\n\r\nhttps:\/\/example.com\/hello.mp3\r\n/', $body );
+            $this->assertStringNotContainsString( 'name="file"', $body );
+        } );
+    }
 }
