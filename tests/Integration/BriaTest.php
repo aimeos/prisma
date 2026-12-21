@@ -3,6 +3,7 @@
 namespace Tests\Integration;
 
 use Aimeos\Prisma\Files\Image;
+use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Prisma;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -10,6 +11,9 @@ use PHPUnit\Framework\TestCase;
 
 class BriaTest extends TestCase
 {
+    private const ASSETS = 'https://raw.githubusercontent.com/aimeos/prisma/master/tests/Integration/assets/';
+
+
     protected function setUp() : void
     {
         \Dotenv\Dotenv::createImmutable( dirname( __DIR__, 2 ) )->safeLoad();
@@ -49,6 +53,28 @@ class BriaTest extends TestCase
             'repaint' => ['repaint', [$image, 'A watercolor painting']],
             'uncrop' => ['uncrop', [$image, 100, 100, 100, 100]],
             'upscale' => ['upscale', [$image, 2]],
+        ];
+    }
+
+
+    #[DataProvider('videoOperations')]
+    public function testVideoOperation( string $method, array $arguments ) : void
+    {
+        $response = Prisma::video()->using( 'bria', ['api_key' => $_ENV['BRIA_API_KEY']] )
+            ->ensure( $method )->$method( ...$arguments );
+
+        $this->assertNotEmpty( $response->binary() );
+    }
+
+
+    public static function videoOperations() : array
+    {
+        $video = Video::fromUrl( self::ASSETS . 'flower.mp4', 'video/mp4' );
+
+        return [
+            'isolate' => ['isolate', [$video]],
+            'relocate' => ['relocate', [$video, Image::fromUrl( self::ASSETS . 'photo.jpg', 'image/jpeg' )]],
+            'upscale' => ['upscale', [$video, 2]],
         ];
     }
 }

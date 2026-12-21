@@ -5,6 +5,7 @@ namespace Tests\Providers\Image;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Files\Image;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -68,6 +69,7 @@ class BriaTest extends TestCase
         $this->assertSame( 42, $response->meta()['seed'] );
         $this->assertSame( 'req-1', $response->meta()['request_id'] );
         $this->assertFalse( isset( $response->meta()['image_url'] ) );
+        $this->assertSame( 64 * 1024 * 1024, ( new \ReflectionProperty( File::class, 'maxBytes' ) )->getValue( $response->first() ) );
         $this->assertSame( 'test', $this->requests()[0]->getHeaderLine( 'api_token' ) );
         $this->assertRequest( $path, $body + ['sync' => true] );
     }

@@ -93,8 +93,11 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 <ul class="method-list">
     <li><a href="#cancel-2">cancel</a><span>: Cancel a pending video job</span></li>
     <li><a href="#describe-2">describe</a><span>: Describe the content of a video</span></li>
+    <li><a href="#erase-1">erase</a><span>: Erase parts of the video</span></li>
     <li><a href="#extend">extend</a><span>: Continue a video according to the prompt</span></li>
     <li><a href="#imagine-1">imagine</a><span>: Generate a video from text and optional media</span></li>
+    <li><a href="#isolate-1">isolate</a><span>: Remove the video background</span></li>
+    <li><a href="#relocate-1">relocate</a><span>: Place the foreground object on a new background</span></li>
     <li><a href="#repaint-1">repaint</a><span>: Repaint a video according to the prompt</span></li>
     <li><a href="#resume-2">resume</a><span>: Continue polling a video job in another process</span></li>
     <li><a href="#uncrop-1">uncrop</a><span>: Extend/outpaint the video frame</span></li>
@@ -266,24 +269,25 @@ must accept the mapped token budget or effort level; see [withThinkingBudget](#w
 
 ### Video
 
-|                       | cancel | describe | extend | imagine | repaint | resume | uncrop | upscale |
-| :---                  | :---:  | :---:    | :---:  | :---:   | :---:   | :---:  | :---:  | :---:   |
-| **Alibaba**           | beta   | yes      | beta   | beta    | beta    | beta   | beta   | -       |
-| **Bedrock**           | -      | beta     | -      | beta    | -       | beta   | -      | -       |
-| **BytePlus**          | beta   | beta     | beta   | beta    | beta    | beta   | -      | -       |
-| **fal**               | beta   | beta     | beta   | beta    | beta    | beta   | beta   | beta    |
-| **Google Gemini**     |        | yes      | -      | -       | -       |        | -      | -       |
-| **Google Omni**       |        | -        | -      | beta    | beta    |        | -      | -       |
-| **Hydracept**         | yes    | -        | -      | yes     | -       | yes    | -      | -       |
-| **ImagineArt**        | -      | -        | -      | beta    | -       | beta   | -      | -       |
-| **Kling**             | -      | -        | -      | beta    | beta    | beta   | -      | -       |
-| **Luma**              | -      | -        | -      | beta    | beta    | beta   | beta   | -       |
-| **Meta**              |        | beta     | -      | -       | -       |        | -      | -       |
-| **MiniMax**           | -      | -        | -      | beta    | -       | beta   | -      | -       |
-| **OpenRouter**        | -      | yes      | -      | beta    | -       | beta   | -      | -       |
-| **Pixel Router**      | -      | -        | -      | beta    | -       | beta   | -      | -       |
-| **Runway**            | beta   | -        | -      | beta    | beta    | beta   | -      | beta    |
-| **xAI**               | -      | -        | beta   | beta    | beta    | beta   | -      | -       |
+|                       | cancel | describe | erase | extend | imagine | isolate | relocate | repaint | resume | uncrop | upscale |
+| :---                  | :---:  | :---:    | :---: | :---:  | :---:   | :---:   | :---:    | :---:   | :---:  | :---:  | :---:   |
+| **Alibaba**           | beta   | yes      | -     | beta   | beta    | -       | -        | beta    | beta   | beta   | -       |
+| **Bedrock**           | -      | beta     | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
+| **Bria**              | -      | -        | beta  | -      | -       | beta    | beta     | -       | beta   | -      | beta    |
+| **BytePlus**          | beta   | beta     | -     | beta   | beta    | -       | -        | beta    | beta   | -      | -       |
+| **fal**               | beta   | beta     | -     | beta   | beta    | -       | -        | beta    | beta   | beta   | beta    |
+| **Google Gemini**     |        | yes      | -     | -      | -       | -       | -        | -       |        | -      | -       |
+| **Google Omni**       |        | -        | -     | -      | beta    | -       | -        | beta    |        | -      | -       |
+| **Hydracept**         | yes    | -        | -     | -      | yes     | -       | -        | -       | yes    | -      | -       |
+| **ImagineArt**        | -      | -        | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
+| **Kling**             | -      | -        | -     | -      | beta    | -       | -        | beta    | beta   | -      | -       |
+| **Luma**              | -      | -        | -     | -      | beta    | -       | -        | beta    | beta   | beta   | -       |
+| **Meta**              |        | beta     | -     | -      | -       | -       | -        | -       |        | -      | -       |
+| **MiniMax**           | -      | -        | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
+| **OpenRouter**        | -      | yes      | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
+| **Pixel Router**      | -      | -        | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
+| **Runway**            | beta   | -        | -     | -      | beta    | -       | -        | beta    | beta   | -      | beta    |
+| **xAI**               | -      | -        | -     | beta   | beta    | -       | -        | beta    | beta   | -      | -       |
 
 ## Installation
 
@@ -2964,6 +2968,39 @@ $german = $gemini->describe( $video, 'de' ); // reuses the uploaded video
 
 OpenRouter sends videos without URL inline, so pass large videos by URL.
 
+### erase
+
+Erase parts of the video.
+
+```php
+public function erase( Video $video, Video $mask, array $options = [] ) : FileResponse
+```
+
+* @param **Video** `$video` Input video object
+* @param **Video** `$mask` Mask video object
+* @param **array&#60;string, mixed&#62;** `$options` Provider specific options
+* @return **FileResponse** Response file
+
+**Supported options:**
+
+* [Bria](https://docs.bria.ai/video-editing/editing/erase-object) (public HTTPS URLs only, videos up to 5 seconds or `auto_trim`)
+
+**Example:**
+
+```php
+use Aimeos\Prisma\Files\Video;
+use Aimeos\Prisma\Prisma;
+
+$video = Video::fromUrl( 'https://example.com/video.mp4' );
+$mask = Video::fromUrl( 'https://example.com/mask.mp4' );
+
+$fileResponse = Prisma::video()
+    ->using( 'bria', ['api_key' => 'xxx'] )
+    ->erase( $video, $mask );
+
+$url = $fileResponse->first()?->url();
+```
+
 ### extend
 
 Continue a video according to the prompt.
@@ -3109,6 +3146,71 @@ Most video jobs are asynchronous and wait when the files are accessed, see
 * Kling: uses `kling-4.0` or the model set by `model()`, e.g. `kling-4.0-flash`. It always generates audio and supports `dynamic_range` (`sdr` or `hdr`) for 1080p and 4k. References get the IDs `image_1`, ... and `video_1`, ... in the order passed, e.g. for `@image_1` in the prompt. Use an API key from the Kling console; legacy access/secret key pairs aren't supported
 * Pixel Router: uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.80`). Prisma maps `duration` and `aspectRatio` and passes `aspect_ratio` and `resolution` unchanged. Frames must be public HTTPS URLs
 
+### isolate
+
+Remove the video background.
+
+```php
+public function isolate( Video $video, array $options = [] ) : FileResponse
+```
+
+* @param **Video** `$video` Input video object
+* @param **array&#60;string, mixed&#62;** `$options` Provider specific options
+* @return **FileResponse** Response file
+
+**Supported options:**
+
+* [Bria](https://docs.bria.ai/video-editing/editing/remove-background) (public HTTPS URLs only, `background_color: 'Green'` creates a green screen video)
+
+**Example:**
+
+```php
+use Aimeos\Prisma\Files\Video;
+use Aimeos\Prisma\Prisma;
+
+$video = Video::fromUrl( 'https://example.com/video.mp4' );
+
+$fileResponse = Prisma::video()
+    ->using( 'bria', ['api_key' => 'xxx'] )
+    ->isolate( $video, ['background_color' => 'Transparent', 'output_container_and_codec' => 'webm_vp9'] );
+
+$url = $fileResponse->first()?->url();
+```
+
+### relocate
+
+Place the foreground object on a new background.
+
+```php
+public function relocate( Video $video, Image|Video $bgfile, array $options = [] ) : FileResponse
+```
+
+* @param **Video** `$video` Input video with foreground object
+* @param **Image&#124;Video** `$bgfile` Background image or video
+* @param **array&#60;string, mixed&#62;** `$options` Provider specific options
+* @return **FileResponse** Response file
+
+**Supported options:**
+
+* [Bria](https://docs.bria.ai/video-editing/editing/replace-background) (public HTTPS URLs only)
+
+**Example:**
+
+```php
+use Aimeos\Prisma\Files\Image;
+use Aimeos\Prisma\Files\Video;
+use Aimeos\Prisma\Prisma;
+
+$video = Video::fromUrl( 'https://example.com/video.mp4' );
+$bgfile = Image::fromUrl( 'https://example.com/background.jpg' );
+
+$fileResponse = Prisma::video()
+    ->using( 'bria', ['api_key' => 'xxx'] )
+    ->relocate( $video, $bgfile );
+
+$url = $fileResponse->first()?->url();
+```
+
 ### repaint
 
 Repaint a video according to the prompt.
@@ -3184,7 +3286,7 @@ public function resume( string $jobId ) : FileResponse
 
 **Supported providers:**
 
-Alibaba, Bedrock, BytePlus, fal, Hydracept, ImagineArt, Kling, Luma, MiniMax, OpenRouter, Pixel Router, Runway and xAI
+Alibaba, Bedrock, Bria, BytePlus, fal, Hydracept, ImagineArt, Kling, Luma, MiniMax, OpenRouter, Pixel Router, Runway and xAI
 
 **Example:**
 
@@ -3305,9 +3407,11 @@ Runway maps factors of four or more to `4k` and lower factors to `2k`. Set
 Other supported options are `creativity`, `sharpen`, and `smartGrain` (integers
 from 0 to 100), `flavor` (`natural` or `vivid`), and `fpsBoost` (boolean).
 Unsupported values and options are ignored. fal uses SeedVR2 with factors up to
-10 by default and passes all options to the endpoint unchanged.
+10 by default and passes all options to the endpoint unchanged. Bria only
+supports the factors 2 and 4.
 
 **Supported options:**
 
+* [Bria](https://docs.bria.ai/video-editing/editing/increase-resolution) (public HTTPS URLs only)
 * [fal SeedVR2](https://fal.ai/models/fal-ai/seedvr/upscale/video/api) (any fal endpoint via `model()`)
 * [Runway Magnific Video Upscaler](https://dev.runwayml.com/endpoints/video_upscale?modelId=magnific_video_upscaler_creative)

@@ -56,10 +56,10 @@ class Pixelrouter extends Base implements Imagine
             return [];
         }
 
-        $fields = ['first_frame' => $this->url( $start )];
+        $fields = ['first_frame' => $this->httpsUrl( $start )];
 
         if( $end instanceof Image ) {
-            $fields['last_frame'] = $this->url( $end );
+            $fields['last_frame'] = $this->httpsUrl( $end );
         }
 
         return $fields;

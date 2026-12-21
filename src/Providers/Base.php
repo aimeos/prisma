@@ -158,6 +158,25 @@ abstract class Base implements Provider
 
 
     /**
+     * Returns the public HTTPS URL of an input file for APIs that fetch the files themselves.
+     *
+     * @param File $file Input file
+     * @return string Public HTTPS URL of the file
+     * @throws BadRequestException If the file has no public HTTPS URL
+     */
+    protected function httpsUrl( File $file ) : string
+    {
+        $url = $file->url();
+
+        if( !is_string( $url ) || !str_starts_with( $url, 'https://' ) ) {
+            throw new BadRequestException( 'Input files must be public HTTPS URLs' );
+        }
+
+        return $url;
+    }
+
+
+    /**
      * Validates an opaque job ID passed to resume() or cancel() by the application.
      *
      * Job IDs are sent as a single path segment of the status URL and must be URL encoded by the
@@ -354,6 +373,19 @@ abstract class Base implements Provider
         }
 
         return $options;
+    }
+
+
+    /**
+     * Returns the public HTTPS URLs of input files for APIs that fetch the files themselves.
+     *
+     * @param array<mixed, File> $files Input files
+     * @return array<int, string> Public HTTPS URLs of the files
+     * @throws BadRequestException If a file has no public HTTPS URL
+     */
+    protected function urls( array $files ) : array
+    {
+        return array_values( array_map( $this->httpsUrl(...), $files ) );
     }
 
 
