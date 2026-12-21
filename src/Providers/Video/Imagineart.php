@@ -68,10 +68,10 @@ class Imagineart extends Base implements Imagine
 
         if( $start instanceof Image )
         {
-            $fields = ['image_url' => $this->url( $start )];
+            $fields = ['image_url' => $this->httpsUrl( $start )];
 
             if( $end instanceof Image ) {
-                $fields['end_image_url'] = $this->url( $end );
+                $fields['end_image_url'] = $this->httpsUrl( $end );
             }
 
             return $fields;

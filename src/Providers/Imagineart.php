@@ -3,7 +3,6 @@
 namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Contracts\Resume;
-use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
@@ -135,36 +134,5 @@ abstract class Imagineart extends Base implements Resume
         }
 
         return $this->resume( $id );
-    }
-
-
-    /**
-     * Returns the public HTTPS URL of an input file.
-     *
-     * @param File $file Input file
-     * @return string Public HTTPS URL of the file
-     * @throws BadRequestException If the file has no public HTTPS URL
-     */
-    protected function url( File $file ) : string
-    {
-        $url = $file->url();
-
-        if( !is_string( $url ) || !str_starts_with( $url, 'https://' ) ) {
-            throw new BadRequestException( 'ImagineArt input files must be public HTTPS URLs' );
-        }
-
-        return $url;
-    }
-
-
-    /**
-     * Returns the public HTTPS URLs of the input files.
-     *
-     * @param array<mixed, File> $files Input files
-     * @return array<int, string> Public HTTPS URLs of the files
-     */
-    protected function urls( array $files ) : array
-    {
-        return array_values( array_map( $this->url(...), $files ) );
     }
 }
