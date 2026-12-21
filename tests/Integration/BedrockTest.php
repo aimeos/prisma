@@ -87,6 +87,61 @@ class BedrockTest extends TestCase
     }
 
 
+    public function testStream() : void
+    {
+        $deltas = [];
+
+        $response = Prisma::text()
+            ->using( 'bedrock', ['api_key' => $_ENV['BEDROCK_API_KEY']] )
+            ->ensure( 'stream' )
+            ->stream( 'What is the capital of France? Reply with only the city name.' );
+
+        foreach( $response->stream() as $chunk ) {
+            if( is_string( $chunk ) ) {
+                $deltas[] = $chunk;
+            }
+        }
+
+        $this->assertNotEmpty( $deltas );
+        $this->assertStringContainsStringIgnoringCase( 'Paris', $response->text() );
+    }
+
+
+    public function testStreamTools() : void
+    {
+        [$next, $ahead] = \Tests\Fixtures\PassphraseTools::make();
+
+        $steps = [];
+        $text = '';
+
+        $response = Prisma::text()
+            ->using( 'bedrock', ['api_key' => $_ENV['BEDROCK_API_KEY']] )
+            ->withTools( [$next, $ahead] )
+            ->withToolChoice( \Aimeos\Prisma\Providers\Base::REQUIRED )
+            ->withMaxSteps( 5 )
+            ->ensure( 'stream' )
+            ->stream( 'Give me the next passphrase and the passphrase for 2 days from now.' );
+
+        foreach( $response->stream() as $chunk ) {
+            if( $chunk instanceof \Aimeos\Prisma\Tools\Step ) {
+                $steps[] = $chunk->name() . ':' . ( $chunk->done() ? 'done' : 'start' );
+            } else {
+                $text .= $chunk;
+            }
+        }
+
+        // each executed tool is announced (start) and completed (done) over the stream
+        $this->assertContains( 'get_next_passphrase:start', $steps );
+        $this->assertContains( 'get_next_passphrase:done', $steps );
+
+        // the final answer is streamed after the tool loop folds the results back in
+        $this->assertNotEmpty( $text );
+        $this->assertGreaterThanOrEqual( 2, count( $response->steps() ) );
+        $this->assertStringContainsStringIgnoringCase( 'wobbly-marmalade-1987', $response->text() );
+        $this->assertStringContainsStringIgnoringCase( 'crimson-otter-4521', $response->text() );
+    }
+
+
     public function testStructured() : void
     {
         $schema = Schema::for( 'person', [

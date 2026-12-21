@@ -69,15 +69,18 @@ class OpenaiTest extends TestCase
     }
 
 
-    public function testStreamErrorIsEager() : void
+    public function testStreamErrorOnRead() : void
     {
-        // an HTTP/auth error must surface at the stream() call, before the body is iterated
-        $this->expectException( PrismaException::class );
-
-        $this->prisma( 'text', 'openai', ['api_key' => 'test'] )
+        // the request is sent lazily, so an HTTP/auth error surfaces when the stream is read first
+        $response = $this->prisma( 'text', 'openai', ['api_key' => 'test'] )
             ->response( ['error' => ['message' => 'Invalid API key']], [], 401 )
             ->ensure( 'stream' )
             ->stream( 'Say hello' );
+
+        $this->assertCount( 0, $this->requests() );
+        $this->expectException( PrismaException::class );
+
+        $response->text();
     }
 
 

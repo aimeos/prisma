@@ -730,7 +730,7 @@ contains the tool call ID, name, arguments and result:
 ```php
 use Aimeos\Prisma\Tools\Step;
 
-// after executing tools with execTools()
+// after executing tools in toolLoop()
 return TextResponse::fromText( $data['text'] ?? '' )
     ->withSteps( $allSteps );
 ```
@@ -887,8 +887,8 @@ mid-level base class.
 
 | Method | Purpose |
 |--------|---------|
-| `execTools( array $toolCalls, array &$calls )` | Execute tool calls with a per-request call budget, returns array of `Step` results |
-| `execStream( array $toolCalls, array &$calls )` | Yield `Step` objects before and after execution; returns completed steps |
+| `toolLoop( TextResponse $res, array $messages, Closure $turn, Closure $parse, Closure $append )` | Run the tool loop until no more tool calls or `maxSteps()`; yields text deltas and `Step` objects, adds texts, steps and rate limit to `$res` and returns the last result |
+| `execStream( array $toolCalls, array &$calls )` | Execute tool calls with a per-request call budget, yielding `Step` objects before and after execution; returns completed steps |
 | `tools()` | Returns user-provided tool adapters |
 | `providerTools()` | Returns built-in provider tool adapters |
 | `toolChoice()` | Returns tool choice setting (`self::AUTO`, `self::REQUIRED`, `self::NONE`) |
@@ -956,51 +956,51 @@ protected function toolResults( array $results ) : array
 
 #### Tool loop pattern
 
-The tool loop sends the request, checks for tool calls, executes them, appends
-results, and repeats until no more tool calls or `maxSteps()` is reached:
+The shared *toolLoop()* sends the request, checks for tool calls, executes them,
+appends the results, and repeats until no more tool calls or `maxSteps()` is
+reached. You only supply three closures: one sending a turn, one parsing the
+texts and tool calls from its result, and one appending the result and tool
+steps to the messages:
 
 ```php
-private function generate( array $messages, array $options ) : TextResponse
+public function write( string $prompt, array $files = [], array $options = [] ) : TextResponse
 {
-    $allSteps = [];
-    $calls = []; // initialize once per request; retain across tool-loop steps
+    $messages = [['role' => 'user', 'content' => $prompt]];
 
-    for( $step = 1; $step <= $this->maxSteps(); $step++ )
-    {
-        $params = [
-            'model' => $this->modelName( 'default-model' ),
-            'messages' => $messages,
-        ] + $options;
+    return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $messages, $options ) )->resolve();
+}
+
+
+private function run( TextResponse $res, array $messages, array $options ) : \Generator
+{
+    $turn = function( int $step, array $messages, ?RateLimit &$rateLimit ) use ( $options ) {
+        $params = ['model' => $this->modelName( 'default-model' ), 'messages' => $messages] + $options;
 
         if( $tools = $this->toolsParam() ) {
             $params['tools'] = $tools;
             $params['tool_choice'] = $step === 1 ? $this->toolChoice() : self::AUTO;
         }
 
-        $response = $this->client()->post( 'v1/chat/completions', ['json' => $params] );
-        $this->validate( $response );
-        $result = $this->fromJson( $response );
+        return $this->turn( 'v1/chat/completions', $params, null, $rateLimit );
+    };
 
-        $toolCalls = $this->toolCalls( $result );
+    $result = yield from $this->toolLoop( $res, $messages, $turn,
+        // return no empty texts, so a tool-only turn keeps the partial answer of the previous one
+        fn( array $result ) => [array_filter( [(string) ( $result['choices'][0]['message']['content'] ?? '' )], 'strlen' ), $this->toolCalls( $result )],
+        fn( array $messages, array $result, array $steps ) => array_merge(
+            $messages, [$result['choices'][0]['message'] ?? []], $this->toolResults( $steps )
+        )
+    );
 
-        if( !$toolCalls ) {
-            break;
-        }
-
-        $toolResults = $this->execTools( $toolCalls, $calls );
-        array_push( $allSteps, ...$toolResults );
-
-        $messages[] = $result['choices'][0]['message'] ?? [];
-        $messages = array_merge( $messages, $this->toolResults( $toolResults ) );
-    }
-
-    $text = $result['choices'][0]['message']['content'] ?? '';
-
-    return TextResponse::fromText( $text )
-        ->withSteps( $allSteps )
-        ->withReason( $toolCalls ? TextResponse::TOOL : TextResponse::STOP );
+    $res->withReason( $this->toolCalls( $result ) ? TextResponse::TOOL : TextResponse::STOP );
 }
 ```
+
+*resolve()* drains the generator, so `write()` returns the final response.
+To support `stream()` as well, return the same response without *resolve()* and
+pass a reader instead of `null` to *turn()*. It gets the open response body,
+yields the text deltas and returns the reassembled result, so the same loop
+backs both methods (see the built-in providers).
 
 #### Provider tools
 

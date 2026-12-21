@@ -22,6 +22,104 @@ class CohereTest extends TestCase
     }
 
 
+    public function testStream() : void
+    {
+        $deltas = [];
+
+        $response = $this->prisma( 'text', 'cohere', ['api_key' => 'test'] )
+            ->streamResponse( [
+                ['event' => 'message-start', 'data' => ['type' => 'message-start', 'id' => 'msg_1', 'delta' => ['message' => ['role' => 'assistant']]]],
+                ['event' => 'content-start', 'data' => ['type' => 'content-start', 'index' => 0, 'delta' => ['message' => ['content' => ['type' => 'thinking', 'thinking' => '']]]]],
+                ['event' => 'content-delta', 'data' => ['type' => 'content-delta', 'index' => 0, 'delta' => ['message' => ['content' => ['thinking' => 'Hmm']]]]],
+                ['event' => 'content-end', 'data' => ['type' => 'content-end', 'index' => 0]],
+                ['event' => 'content-start', 'data' => ['type' => 'content-start', 'index' => 1, 'delta' => ['message' => ['content' => ['type' => 'text', 'text' => '']]]]],
+                ['event' => 'content-delta', 'data' => ['type' => 'content-delta', 'index' => 1, 'delta' => ['message' => ['content' => ['text' => 'Hello']]]]],
+                ['event' => 'content-delta', 'data' => ['type' => 'content-delta', 'index' => 1, 'delta' => ['message' => ['content' => ['text' => ' world']]]]],
+                ['event' => 'content-end', 'data' => ['type' => 'content-end', 'index' => 1]],
+                ['event' => 'message-end', 'data' => ['type' => 'message-end', 'delta' => ['finish_reason' => 'COMPLETE', 'usage' => ['tokens' => ['input_tokens' => 5, 'output_tokens' => 7]]]]],
+            ] )
+            ->ensure( 'stream' )
+            ->stream( 'Say hello' );
+
+        foreach( $response->stream() as $chunk ) {
+            $deltas[] = $chunk;
+        }
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertEquals( 'https://api.cohere.com/v2/chat', (string) $request->getUri() );
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertTrue( $body['stream'] );
+        } );
+
+        // thinking content is reassembled but not streamed as text
+        $this->assertSame( ['Hello', ' world'], $deltas );
+        $this->assertEquals( 'Hello world', $response->text() );
+        $this->assertEquals( 'stop', $response->reason() );
+        $this->assertEquals( 12, $response->usage()['used'] );
+        $this->assertEquals( 'msg_1', $response->meta()['id'] );
+    }
+
+
+    public function testStreamError() : void
+    {
+        $this->expectException( PrismaException::class );
+
+        $response = $this->prisma( 'text', 'cohere', ['api_key' => 'test'] )
+            ->streamResponse( [
+                ['event' => 'message-start', 'data' => ['type' => 'message-start', 'id' => 'msg_1']],
+                ['event' => 'error', 'data' => ['error' => ['message' => 'Overloaded']]],
+            ] )
+            ->ensure( 'stream' )
+            ->stream( 'hi' );
+
+        foreach( $response->stream() as $chunk ) {}
+    }
+
+
+    public function testStreamWithTools() : void
+    {
+        $tool = \Aimeos\Prisma\Tools::make( 'ping', 'Returns pong', Schema::for( 'ping', [] ), fn() => 'pong' );
+
+        // turn 1 streams a tool call without argument deltas, turn 2 the final text
+        $provider = $this->prisma( 'text', 'cohere', ['api_key' => 'test'] )
+            ->streamResponse( [
+                ['event' => 'message-start', 'data' => ['type' => 'message-start', 'id' => 'msg_1']],
+                ['event' => 'tool-plan-delta', 'data' => ['type' => 'tool-plan-delta', 'delta' => ['message' => ['tool_plan' => 'I will ping']]]],
+                ['event' => 'tool-call-start', 'data' => ['type' => 'tool-call-start', 'index' => 0, 'delta' => ['message' => ['tool_calls' => ['id' => 'c1', 'type' => 'function', 'function' => ['name' => 'ping', 'arguments' => '']]]]]],
+                ['event' => 'tool-call-end', 'data' => ['type' => 'tool-call-end', 'index' => 0]],
+                ['event' => 'message-end', 'data' => ['type' => 'message-end', 'delta' => ['finish_reason' => 'TOOL_CALL']]],
+            ] );
+        $this->streamResponse( [
+            ['event' => 'message-start', 'data' => ['type' => 'message-start', 'id' => 'msg_2']],
+            ['event' => 'content-start', 'data' => ['type' => 'content-start', 'index' => 0, 'delta' => ['message' => ['content' => ['type' => 'text', 'text' => '']]]]],
+            ['event' => 'content-delta', 'data' => ['type' => 'content-delta', 'index' => 0, 'delta' => ['message' => ['content' => ['text' => 'Done']]]]],
+            ['event' => 'message-end', 'data' => ['type' => 'message-end', 'delta' => ['finish_reason' => 'COMPLETE']]],
+        ] );
+
+        $chunks = [];
+        $response = $provider->withTools( [$tool] )
+            ->ensure( 'stream' )
+            ->stream( 'ping it' );
+
+        foreach( $response->stream() as $chunk ) {
+            $chunks[] = $chunk instanceof \Aimeos\Prisma\Tools\Step
+                ? ['name' => $chunk->name(), 'done' => $chunk->done(), 'result' => $chunk->result()]
+                : $chunk;
+        }
+
+        $this->assertSame( ['name' => 'ping', 'done' => false, 'result' => ''], $chunks[0] );
+        $this->assertSame( ['name' => 'ping', 'done' => true, 'result' => 'pong'], $chunks[1] );
+        $this->assertSame( 'Done', $chunks[2] );
+        $this->assertEquals( 'Done', $response->text() );
+        $this->assertCount( 1, $response->steps() );
+
+        // the replayed assistant turn carries the tool plan and a JSON object as arguments
+        $body = json_decode( $this->requests()[1]->getBody()->getContents(), true );
+        $this->assertEquals( 'I will ping', $body['messages'][1]['tool_plan'] );
+        $this->assertEquals( '{}', $body['messages'][1]['tool_calls'][0]['function']['arguments'] );
+    }
+
+
     public function testStructured() : void
     {
         $schema = Schema::for( 'person', [

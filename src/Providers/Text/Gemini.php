@@ -11,6 +11,7 @@ use Aimeos\Prisma\Responses\TextResponse;
 use Aimeos\Prisma\Responses\VectorResponse;
 use Aimeos\Prisma\Schema\Schema;
 use Aimeos\Prisma\Values\Mode;
+use Aimeos\Prisma\Values\RateLimit;
 
 
 class Gemini extends Base implements Stream, Structure, Vectorize, Write
@@ -24,7 +25,7 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
         $options = $this->allowed( $options, ['temperature', 'topP', 'topK', 'serviceTier', 'thinkingConfig'] );
         $contents = array_merge( $this->mapMessages(), [['role' => 'user', 'parts' => $this->content( $prompt, $files )]] );
 
-        return $this->streamGenerate( $contents, $options );
+        return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $contents, $options, true ) );
     }
 
 
@@ -62,12 +63,7 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
             'content' => ['parts' => [['text' => $text]]],
         ] + ( $size ? ['outputDimensionality' => $size] : [] ) + $allowed, array_values( $texts ) );
 
-        $response = $this->client()->post( 'v1beta/models/' . $model . ':batchEmbedContents', ['json' => ['requests' => $requests]] );
-
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->post( $this->modelPath( $model ) . ':batchEmbedContents', ['requests' => $requests] );
 
         /** @var array<int, array<string, mixed>> $embeddings */
         $embeddings = $data['embeddings'] ?? [];
@@ -90,26 +86,68 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
 
 
     /**
-     * Returns the endpoint for a non-streaming generateContent request.
+     * Returns the path of the model resource.
      *
      * @param string|null $model Model name
-     * @return string Endpoint path
+     * @return string Model resource path
      */
-    protected function generateEndpoint( ?string $model ) : string
+    protected function modelPath( ?string $model ) : string
     {
-        return 'v1beta/models/' . $model . ':generateContent';
+        return 'v1beta/models/' . $model;
     }
 
 
     /**
-     * Returns the endpoint for a streaming generateContent request.
+     * Populates a TextResponse from a Gemini API result.
      *
-     * @param string|null $model Model name
-     * @return string Endpoint path
+     * Shared by the non-streaming and streaming paths so both assemble the same final response.
+     * Must run after toolLoop() added the texts, which the citation offsets refer to.
+     *
+     * @param TextResponse $res Response to populate
+     * @param array<string, mixed> $data API response data
      */
-    protected function streamEndpoint( ?string $model ) : string
+    private function apply( TextResponse $res, array $data ) : void
     {
-        return 'v1beta/models/' . $model . ':streamGenerateContent?alt=sse';
+        /** @var array<int, array<string, mixed>> $candidates */
+        $candidates = $data['candidates'] ?? [];
+        $first = current( $candidates ) ?: [];
+
+        /** @var array<string, mixed> $meta */
+        $meta = is_array( $first['metadata'] ?? null ) ? $first['metadata'] : [];
+
+        $thinking = null;
+
+        /** @var array<int, array<string, mixed>> $parts */
+        $parts = $first['content']['parts'] ?? [];
+
+        foreach( $parts as $part )
+        {
+            if( $part['thought'] ?? false ) {
+                $thinking = $part['text'] ?? null;
+            }
+        }
+
+        if( $thinking ) {
+            $meta['thinking'] = $thinking;
+        }
+
+        $citations = $this->parseCitations( $first, array_values( $res->texts() ) );
+
+        /** @var array<string, mixed> $usage */
+        $usage = $data['usageMetadata'] ?? [];
+
+        $res->withCitations( $citations )
+            ->withReason( match( $first['finishReason'] ?? null ) {
+                'STOP' => TextResponse::STOP,
+                'MAX_TOKENS' => TextResponse::LENGTH,
+                'SAFETY', 'RECITATION' => TextResponse::CONTENT,
+                default => TextResponse::UNKNOWN,
+            } )
+            ->withUsage(
+                $this->tokens( $usage, ['totalTokenCount'] ),
+                $usage,
+            )
+            ->withMeta( $meta );
     }
 
 
@@ -144,142 +182,20 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
      */
     private function generate( array $contents, array $options ) : TextResponse
     {
-        $endpoint = $this->generateEndpoint( $this->modelName( static::MODEL ) );
-
-        return TextResponse::fromStream( fn( TextResponse $res ) => $this->runGenerate( $res, $endpoint, $contents, $options, false, $this->toolsParam() ) )->resolve();
-    }
-
-
-    /**
-     * Streams the Gemini tool loop as a lazy TextResponse.
-     *
-     * Lazy dual of generate(): iterate the returned response for live deltas and tool steps,
-     * or call any accessor to drain and assemble the final response.
-     *
-     * @param array<int, array<string, mixed>> $contents Chat contents
-     * @param array<string, mixed> $options Pre-filtered request options
-     */
-    private function streamGenerate( array $contents, array $options ) : TextResponse
-    {
-        $endpoint = $this->streamEndpoint( $this->modelName( static::MODEL ) );
-        $toolsParam = $this->toolsParam();
-        $system = ( $prompt = $this->systemPrompt() ) ? [
-            'systemInstruction' => ['parts' => [['text' => $prompt]]]
-        ] : [];
-
-        $params = $this->generateRequest( $system, $contents, $options, 1, $toolsParam );
-
-        return $this->streamResponse( $endpoint, $params, fn( $res, $body ) =>
-            $this->runGenerate( $res, $endpoint, $contents, $options, true, $toolsParam, $body )
-        );
-    }
-
-
-    /**
-     * Runs the Gemini tool loop, optionally streaming.
-     *
-     * Single loop shared by write() (drained via generate()) and stream() (iterated lazily).
-     * The $stream flag selects the transport; tool calls always run through execStream(),
-     * the MALFORMED_FUNCTION_CALL force-retry is applied and the assembled result is folded
-     * into the response when the loop ends.
-     *
-     * @param TextResponse $res Response to populate when the loop ends
-     * @param string $endpoint API endpoint path for this mode (built once by the caller)
-     * @param array<int, array<string, mixed>> $contents Chat contents
-     * @param array<string, mixed> $options Pre-filtered request options
-     * @param bool $stream Whether to stream the generation over SSE
-     * @param array<int, array<string, mixed>> $toolsParam Pre-built tools payload, built once by the caller
-     * @param \Psr\Http\Message\StreamInterface|null $firstBody Eagerly opened body for the first streamed turn
-     * @return \Generator<int, mixed> Text deltas and tool steps (empty when not streaming)
-     */
-    private function runGenerate( TextResponse $res, string $endpoint, array $contents, array $options, bool $stream, array $toolsParam, ?\Psr\Http\Message\StreamInterface $firstBody = null ) : \Generator
-    {
-        $allSteps = [];
-        $calls = [];
-        $rateLimit = null;
-        $texts = [];
-        /** @var array<string, mixed> $data */
-        $data = [];
-
-        $system = ( $prompt = $this->systemPrompt() ) ? [
-            'systemInstruction' => [
-                'parts' => [['text' => $prompt]]
-            ]] : [];
-
-        for( $step = 1; $step <= $this->maxSteps(); $step++ )
-        {
-            $force = false;
-
-            do
-            {
-                if( $stream )
-                {
-                    if( $firstBody !== null ) {
-                        $body = $firstBody;     // first turn reuses the eagerly opened body
-                        $firstBody = null;
-                    } else {
-                        $body = $this->openStream( $endpoint, $this->generateRequest( $system, $contents, $options, $step, $toolsParam, $force ), $rateLimit );
-                    }
-
-                    $turn = $this->streamTurnGenerate( $body );
-                    yield from $turn;                       // answer text deltas
-                    $data = $turn->getReturn();
-                }
-                else
-                {
-                    $data = $this->post( $endpoint, $this->generateRequest( $system, $contents, $options, $step, $toolsParam, $force ), $rateLimit );
-                }
-
-                /** @var array<int, array<string, mixed>> $candidates */
-                $candidates = $data['candidates'] ?? [];
-
-                // keep the last step that produced text so a tool-only final step doesn't discard it
-                $texts = $this->candidateTexts( $candidates ) ?: $texts;
-
-                $toolCalls = $this->toolCalls( $data );
-
-                // Gemini 2.5 can return MALFORMED_FUNCTION_CALL with empty parts; retry once with
-                // $force so generateRequest() requests a function call (mode ANY) and gets one
-                $retry = !$force && !$toolCalls && $this->tools()
-                    && ( $candidates[0]['finishReason'] ?? null ) === 'MALFORMED_FUNCTION_CALL';
-                $force = true;
-            }
-            while( $retry );
-
-            if( !$toolCalls ) {
-                break;
-            }
-
-            $exec = $this->execStream( $toolCalls, $calls );
-            yield from $exec;                       // tool steps before and after execution
-            $toolResults = $exec->getReturn();
-
-            array_push( $allSteps, ...$toolResults );
-
-            $first = current( $candidates );
-            if( $first ) {
-                $contents[] = $this->assistantContent( $first['content'] ?? [] );
-            }
-
-            $contents = array_merge( $contents, $this->toolResults( $toolResults ) );
-        }
-
-        $this->applyGemini( $res, $data, $allSteps, $texts, $rateLimit );
+        return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $contents, $options ) )->resolve();
     }
 
 
     /**
      * Builds the request payload for the Gemini generateContent API.
      *
-     * @param array<string, mixed> $system System instruction block
      * @param array<int, array<string, mixed>> $contents Chat contents
      * @param array<string, mixed> $options Request options
      * @param int $step Current step in the tool loop (1-based)
-     * @param array<int, array<string, mixed>> $toolsParam Pre-built tools payload (hoisted out of the per-turn loop)
      * @param bool $force Force a function call (mode ANY) for the MALFORMED_FUNCTION_CALL retry
      * @return array<string, mixed> Request payload
      */
-    private function generateRequest( array $system, array $contents, array $options, int $step, array $toolsParam, bool $force = false ) : array
+    private function generateRequest( array $contents, array $options, int $step, bool $force = false ) : array
     {
         // service_tier (Flex Inference) is a top-level request field, not a generationConfig entry
         $serviceTier = $options['serviceTier'] ?? null;
@@ -301,41 +217,26 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
             $genConfig['thinkingConfig'] = ['thinkingBudget' => 0];
         }
 
-        $request = $system + [
+        $request = [
             'contents' => $contents,
             'generationConfig' => $genConfig,
         ];
+
+        if( $system = $this->systemPrompt() ) {
+            $request['systemInstruction'] = ['parts' => [['text' => $system]]];
+        }
 
         if( $serviceTier !== null ) {
             $request['service_tier'] = $serviceTier;
         }
 
-        if( $toolsParam ) {
-            $request['tools'] = $toolsParam;
+        if( $tools = $this->toolsParam() )
+        {
+            $request['tools'] = $tools;
 
-            // apply the configured tool choice only on the first step, so the model can answer after
-            $mode = $step === 1 ? match( $this->toolChoice() ) {
-                self::AUTO => 'AUTO',
-                self::REQUIRED => 'ANY',
-                self::NONE => 'NONE',
-                default => null,
-            } : 'AUTO';
-
-            $toolConfig = $mode ? ['functionCallingConfig' => ['mode' => $mode]] : [];
-
-            // run server-side provider tools in the same turn as custom function tools
-            if( $this->tools() && $this->providerTools() ) {
-                $toolConfig['includeServerSideToolInvocations'] = true;
-            }
-
-            if( $toolConfig ) {
+            if( $toolConfig = $this->toolConfig( $step, $force ) ) {
                 $request['toolConfig'] = $toolConfig;
             }
-        }
-
-        // the MALFORMED_FUNCTION_CALL retry forces a function call (mode ANY)
-        if( $force ) {
-            $request['toolConfig'] = ['functionCallingConfig' => ['mode' => 'ANY']];
         }
 
         return $request;
@@ -391,66 +292,6 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
 
 
     /**
-     * Populates a TextResponse from a Gemini API result.
-     *
-     * Shared by the non-streaming and streaming paths so both assemble the same final response.
-     *
-     * @param TextResponse $res Response to populate
-     * @param array<string, mixed> $data API response data
-     * @param array<int, \Aimeos\Prisma\Tools\Step> $allSteps Accumulated tool steps
-     * @param array<int, string|null> $texts Extracted text content
-     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Rate limit information
-     */
-    private function applyGemini( TextResponse $res, array $data, array $allSteps, array $texts, ?\Aimeos\Prisma\Values\RateLimit $rateLimit ) : void
-    {
-        /** @var array<int, array<string, mixed>> $candidates */
-        $candidates = $data['candidates'] ?? [];
-        $first = current( $candidates ) ?: [];
-
-        /** @var array<string, mixed> $meta */
-        $meta = is_array( $first['metadata'] ?? null ) ? $first['metadata'] : [];
-
-        $thinking = null;
-
-        /** @var array<int, array<string, mixed>> $parts */
-        $parts = $first['content']['parts'] ?? [];
-
-        foreach( $parts as $part )
-        {
-            if( $part['thought'] ?? false ) {
-                $thinking = $part['text'] ?? null;
-            }
-        }
-
-        if( $thinking ) {
-            $meta['thinking'] = $thinking;
-        }
-
-        $citations = $this->parseCitations( $first, $texts );
-
-        /** @var array<string, mixed> $usage */
-        $usage = $data['usageMetadata'] ?? [];
-
-        $res->addAll( $texts );
-
-        $res->withSteps( $allSteps )
-            ->withCitations( $citations )
-            ->withReason( match( $first['finishReason'] ?? null ) {
-                'STOP' => TextResponse::STOP,
-                'MAX_TOKENS' => TextResponse::LENGTH,
-                'SAFETY', 'RECITATION' => TextResponse::CONTENT,
-                default => TextResponse::UNKNOWN,
-            } )
-            ->withUsage(
-                isset( $usage['totalTokenCount'] ) && is_numeric( $usage['totalTokenCount'] ) ? (float) $usage['totalTokenCount'] : null,
-                $usage,
-            )
-            ->withRateLimit( $rateLimit )
-            ->withMeta( $meta );
-    }
-
-
-    /**
      * Streams a Gemini generateContent request, yielding deltas and returning the result.
      *
      * Accumulates the streamed parts (answer text, thinking and functionCall parts) into a
@@ -459,7 +300,7 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
      * @param \Psr\Http\Message\StreamInterface $body Open SSE body for this turn
      * @return \Generator<int, string, mixed, array<string, mixed>> Text deltas, returning the reassembled result
      */
-    private function streamTurnGenerate( \Psr\Http\Message\StreamInterface $body ) : \Generator
+    private function read( \Psr\Http\Message\StreamInterface $body ) : \Generator
     {
         $text = '';
         $thinking = '';
@@ -499,9 +340,7 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
                 }
             }
 
-            if( isset( $candidate['finishReason'] ) ) {
-                $finishReason = $candidate['finishReason'];
-            }
+            $finishReason = $candidate['finishReason'] ?? $finishReason;
 
             // grounding metadata and usage arrive complete in a later chunk, so the latest wins
             if( !empty( $candidate['groundingMetadata'] ) && is_array( $candidate['groundingMetadata'] ) ) {
@@ -511,17 +350,6 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
             if( !empty( $event['usageMetadata'] ) && is_array( $event['usageMetadata'] ) ) {
                 $usage = $event['usageMetadata'];
             }
-        }
-
-        // rebuild the parts in the non-streaming order (thinking, answer, tool calls)
-        $parts = [];
-
-        if( $thinking !== '' ) {
-            $parts[] = ['text' => $thinking, 'thought' => true];
-        }
-
-        if( $text !== '' ) {
-            $parts[] = ['text' => $text];
         }
 
         // Gemini 3 rejects the follow-up turn unless each replayed functionCall carries a
@@ -538,21 +366,94 @@ class Gemini extends Base implements Stream, Structure, Vectorize, Write
             unset( $call );
         }
 
-        $parts = array_merge( $parts, $functionCalls );
-
-        $candidate = ['content' => ['role' => 'model', 'parts' => $parts]];
-
-        if( $finishReason !== null ) {
-            $candidate['finishReason'] = $finishReason;
-        }
-
-        if( $grounding ) {
-            $candidate['groundingMetadata'] = $grounding;
-        }
+        // rebuild the parts in the non-streaming order (thinking, answer, tool calls)
+        $parts = array_merge(
+            $thinking !== '' ? [['text' => $thinking, 'thought' => true]] : [],
+            $text !== '' ? [['text' => $text]] : [],
+            $functionCalls
+        );
 
         return [
-            'candidates' => [$candidate],
+            'candidates' => [array_filter( [
+                'content' => ['role' => 'model', 'parts' => $parts],
+                'finishReason' => $finishReason,
+                'groundingMetadata' => $grounding,
+            ] )],
             'usageMetadata' => $usage,
         ];
+    }
+
+
+    /**
+     * Runs the Gemini tool loop, streaming if requested.
+     *
+     * Single loop shared by write() (drained via generate()) and stream() (iterated lazily).
+     * A MALFORMED_FUNCTION_CALL turn is retried once within the same turn.
+     *
+     * @param TextResponse $res Response to populate when the loop ends
+     * @param array<int, array<string, mixed>> $contents Chat contents
+     * @param array<string, mixed> $options Pre-filtered request options
+     * @param bool $stream Whether to stream the turns
+     * @return \Generator<int, mixed> Text deltas and tool steps
+     */
+    private function run( TextResponse $res, array $contents, array $options, bool $stream = false ) : \Generator
+    {
+        $endpoint = $this->modelPath( $this->modelName( static::MODEL ) ) . ( $stream ? ':streamGenerateContent?alt=sse' : ':generateContent' );
+        $read = $stream ? $this->read( ... ) : null;
+
+        $turn = function( int $step, array $contents, ?RateLimit &$rateLimit ) use ( $endpoint, $options, $read ) {
+            $params = $this->generateRequest( $contents, $options, $step );
+            $data = yield from $this->turn( $endpoint, $params, $read, $rateLimit );
+
+            // Gemini 2.5 can return MALFORMED_FUNCTION_CALL with empty parts; retry once
+            // with $force so generateRequest() requests a function call (mode ANY) and gets one
+            if( $this->tools() && !$this->toolCalls( $data ) && ( $data['candidates'][0]['finishReason'] ?? null ) === 'MALFORMED_FUNCTION_CALL' )
+            {
+                $params = $this->generateRequest( $contents, $options, $step, true );
+                $data = yield from $this->turn( $endpoint, $params, $read, $rateLimit );
+            }
+
+            return $data;
+        };
+
+        $this->apply( $res, yield from $this->toolLoop( $res, $contents, $turn,
+            fn( array $data ) => [$this->candidateTexts( $data['candidates'] ?? [] ), $this->toolCalls( $data )],
+            fn( array $contents, array $data, array $steps ) => array_merge( $contents,
+                isset( $data['candidates'][0] ) ? [$this->assistantContent( $data['candidates'][0]['content'] ?? [] )] : [],
+                $this->toolResults( $steps )
+            )
+        ) );
+    }
+
+
+    /**
+     * Returns the tool configuration for the given step.
+     *
+     * @param int $step Current step of the tool loop, starting at 1
+     * @param bool $force Force a function call (mode ANY) for the MALFORMED_FUNCTION_CALL retry
+     * @return array<string, mixed> Tool configuration or empty if none is required
+     */
+    private function toolConfig( int $step, bool $force ) : array
+    {
+        if( $force ) {
+            return ['functionCallingConfig' => ['mode' => 'ANY']];
+        }
+
+        // apply the configured tool choice only on the first step, so the model can answer after
+        $mode = $step === 1 ? match( $this->toolChoice() ) {
+            self::AUTO => 'AUTO',
+            self::REQUIRED => 'ANY',
+            self::NONE => 'NONE',
+            default => null,
+        } : 'AUTO';
+
+        $config = $mode ? ['functionCallingConfig' => ['mode' => $mode]] : [];
+
+        // run server-side provider tools in the same turn as custom function tools
+        if( $this->tools() && $this->providerTools() ) {
+            $config['includeServerSideToolInvocations'] = true;
+        }
+
+        return $config;
     }
 }

@@ -49,13 +49,7 @@ class Bedrock extends Base implements Describe, Imagine, Resume
             throw new PrismaException( 'No S3 output URI' );
         }
 
-        $response = $this->client()->post( $this->baseUrl . '/async-invoke', [
-            'json' => $this->request( $prompt, $media, $options ),
-        ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->post( $this->baseUrl . '/async-invoke', $this->request( $prompt, $media, $options ) );
         $arn = $data['invocationArn'] ?? null;
 
         if( !is_string( $arn ) || $arn === '' ) {
@@ -189,9 +183,7 @@ class Bedrock extends Base implements Describe, Imagine, Resume
 
         /** @var array<string, mixed> $usage */
         $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-        $used = ( is_numeric( $usage['inputTokens'] ?? null ) ? (float) $usage['inputTokens'] : 0 )
-            + ( is_numeric( $usage['outputTokens'] ?? null ) ? (float) $usage['outputTokens'] : 0 );
-        $meta = $data;
+                $meta = $data;
         unset( $meta['output'], $meta['usage'] );
 
         return TextResponse::fromTexts( $texts )
@@ -201,7 +193,7 @@ class Bedrock extends Base implements Describe, Imagine, Resume
                 'content_filtered' => TextResponse::CONTENT,
                 default => TextResponse::UNKNOWN,
             } )
-            ->withUsage( $used, $usage )
+            ->withUsage( $this->tokens( $usage, ['inputTokens', 'outputTokens'] ), $usage )
             ->withRateLimit( $this->getRateLimit( $response ) )
             ->withMeta( $meta );
     }
@@ -235,11 +227,7 @@ class Bedrock extends Base implements Describe, Imagine, Resume
     protected function poll( string $arn ) : \Closure
     {
         return function( FileResponse $result ) use ( $arn ) : bool {
-            $response = $this->client()->get( $this->baseUrl . '/async-invoke/' . rawurlencode( $arn ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->received( $this->client()->get( $this->baseUrl . '/async-invoke/' . rawurlencode( $arn ) ) );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 

@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Text;
 
+use Aimeos\Prisma\Contracts\Text\Stream;
 use Aimeos\Prisma\Contracts\Text\Structure;
 use Aimeos\Prisma\Contracts\Text\Vectorize;
 use Aimeos\Prisma\Contracts\Text\Write;
@@ -9,10 +10,20 @@ use Aimeos\Prisma\Providers\Cohere as CohereBase;
 use Aimeos\Prisma\Responses\TextResponse;
 use Aimeos\Prisma\Responses\VectorResponse;
 use Aimeos\Prisma\Schema\Schema;
+use Aimeos\Prisma\Values\RateLimit;
 
 
-class Cohere extends CohereBase implements Structure, Vectorize, Write
+class Cohere extends CohereBase implements Stream, Structure, Vectorize, Write
 {
+    public function stream( string $prompt, array $files = [], array $options = [] ) : TextResponse
+    {
+        $options = $this->allowed( $options, ['temperature', 'top_p', 'top_k', 'frequency_penalty', 'presence_penalty'] );
+        $messages = $this->messages( $this->content( $prompt, $files ) );
+
+        return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $messages, $options, true ) );
+    }
+
+
     public function structure( string $prompt, Schema $schema, array $files = [], array $options = [] ) : TextResponse
     {
         $options = $this->allowed( $options, ['temperature', 'top_p', 'top_k', 'frequency_penalty', 'presence_penalty'] );
@@ -117,117 +128,198 @@ class Cohere extends CohereBase implements Structure, Vectorize, Write
 
 
     /**
-     * Runs the tool loop for the Cohere Chat API.
+     * Populates a TextResponse from a Cohere API result.
+     *
+     * @param TextResponse $res Response to populate
+     * @param array<string, mixed> $result API response data
+     */
+    private function apply( TextResponse $res, array $result ) : void
+    {
+        $meta = $result;
+        unset( $meta['message'], $meta['usage'] );
+
+        /** @var array<string, mixed> $usage */
+        $usage = $result['usage']['tokens'] ?? [];
+
+        $res->withReason( match( $result['finish_reason'] ?? null ) {
+                'COMPLETE' => TextResponse::STOP,
+                'MAX_TOKENS' => TextResponse::LENGTH,
+                'TOOL_CALL' => TextResponse::TOOL,
+                'ERROR', 'ERROR_TOXIC', 'ERROR_LIMIT' => TextResponse::ERROR,
+                default => TextResponse::UNKNOWN,
+            } )
+            ->withUsage(
+                $this->tokens( $usage, ['input_tokens', 'output_tokens'] ),
+                $usage,
+            )
+            ->withMeta( $meta );
+    }
+
+
+    /**
+     * Builds the request payload for one Cohere Chat turn.
+     *
+     * @param array<int, array<string, mixed>> $messages Chat messages
+     * @param array<string, mixed> $options Pre-filtered request options
+     * @param int $step Current step in the tool loop (1-based)
+     * @param bool $stream Whether to enable SSE streaming
+     * @return array<string, mixed> Request payload
+     */
+    private function chatParams( array $messages, array $options, int $step, bool $stream ) : array
+    {
+        $params = [
+            'model' => $this->modelName( 'command-a-plus-05-2026' ),
+            'messages' => $messages,
+        ] + ( $stream ? ['stream' => true] : [] ) + $options
+        + ( $this->maxTokens() ? ['max_tokens' => $this->maxTokens()] : [] );
+
+        if( $tools = $this->toolsParam() )
+        {
+            $params['tools'] = $tools;
+
+            // Cohere only accepts "REQUIRED"/"NONE"; auto is the default and must be omitted.
+            // The configured choice applies only on the first step so the model can
+            // produce a final text answer after calling the tools.
+            $choice = $step === 1 ? match( $this->toolChoice() ) {
+                self::REQUIRED => 'REQUIRED',
+                self::NONE => 'NONE',
+                default => null,
+            } : null;
+
+            if( $choice ) {
+                $params['tool_choice'] = $choice;
+            }
+        }
+
+        return $params;
+    }
+
+
+    /**
+     * Runs the tool loop for the Cohere Chat API, drained eagerly into a TextResponse.
      *
      * @param array<int, array<string, mixed>> $messages Chat messages
      * @param array<string, mixed> $options Pre-filtered request options
      */
     private function generate( array $messages, array $options ) : TextResponse
     {
-        $allSteps = [];
-        $calls = [];
-        $rateLimit = null;
-        $texts = [];
-        $result = [];
-
-        for( $step = 1; $step <= $this->maxSteps(); $step++ )
-        {
-            $params = [
-                'model' => $this->modelName( 'command-a-plus-05-2026' ),
-                'messages' => $messages,
-            ] + $options
-            + ( $this->maxTokens() ? ['max_tokens' => $this->maxTokens()] : [] );
-
-            if( $tools = $this->toolsParam() ) {
-                $params['tools'] = $tools;
-
-                // Cohere only accepts "REQUIRED"/"NONE"; auto is the default and must be omitted.
-                // The configured choice applies only on the first step so the model can
-                // produce a final text answer after calling the tools.
-                $choice = $step === 1 ? match( $this->toolChoice() ) {
-                    self::REQUIRED => 'REQUIRED',
-                    self::NONE => 'NONE',
-                    default => null,
-                } : null;
-
-                if( $choice ) {
-                    $params['tool_choice'] = $choice;
-                }
-            }
-
-            $response = $this->client()->post( 'v2/chat', ['json' => $params] );
-
-            $this->validate( $response );
-
-            $rateLimit = $this->getRateLimit( $response );
-            $result = $this->fromJson( $response );
-            $stepTexts = [];
-
-            /** @var array<string, mixed> $message */
-            $message = $result['message'] ?? [];
-            /** @var array<int, array<string, mixed>> $contentBlocks */
-            $contentBlocks = $message['content'] ?? [];
-
-            foreach( $contentBlocks as $block )
-            {
-                if( $text = $block['text'] ?? null ) {
-                    $stepTexts[] = $text;
-                }
-            }
-
-            // Keep the last step that produced text so a tool-only final step (e.g.
-            // when maxSteps is reached) doesn't discard the model's partial answer.
-            $texts = $stepTexts ?: $texts;
-
-            $toolCalls = $this->toolCalls( $result );
-
-            if( !$toolCalls ) {
-                break;
-            }
-
-            $toolResults = $this->execTools( $toolCalls, $calls );
-            array_push( $allSteps, ...$toolResults );
-            $messages[] = $message ?: ['role' => 'assistant', 'content' => null];
-            $messages = array_merge( $messages, $this->toolResults( $toolResults ) );
-        }
-
-        return $this->result( $result, $allSteps, $texts, $rateLimit );
+        return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $messages, $options ) )->resolve();
     }
 
 
     /**
-     * Builds the TextResponse from a Cohere API result.
+     * Streams one Cohere Chat turn, yielding each text delta and returning the reassembled result.
      *
-     * @param array<string, mixed> $result API response data
-     * @param array<int, \Aimeos\Prisma\Tools\Step> $allSteps Accumulated tool steps
-     * @param array<int, string|null> $texts Extracted text content
-     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Rate limit information
-     * @return TextResponse Text response
+     * The content (text and thinking), the tool plan and the tool calls with their accumulated
+     * JSON arguments are reassembled into a result shaped like a regular Chat response.
+     *
+     * @param \Psr\Http\Message\StreamInterface $body Open SSE body of this turn
+     * @return \Generator<int, string, mixed, array<string, mixed>> Text deltas, returning the reassembled result
      */
-    private function result( array $result, array $allSteps, array $texts, ?\Aimeos\Prisma\Values\RateLimit $rateLimit ) : TextResponse
+    private function read( \Psr\Http\Message\StreamInterface $body ) : \Generator
     {
-        $meta = $result;
-        unset( $meta['message'], $meta['usage'] );
+        /** @var array<int, array<string, mixed>> $content */
+        $content = [];
+        /** @var array<int, array<string, mixed>> $calls */
+        $calls = [];
+        /** @var array<string, mixed> $result */
+        $result = [];
+        $plan = '';
 
-        /** @var array<string, mixed> $usageObj */
-        $usageObj = $result['usage'] ?? [];
-        /** @var array<string, mixed> $usage */
-        $usage = $usageObj['tokens'] ?? [];
+        foreach( $this->streamData( $body ) as $event )
+        {
+            /** @var array<string, mixed> $delta */
+            $delta = $event['delta']['message'] ?? [];
+            $type = $event['type'] ?? '';
 
-        return TextResponse::fromTexts( $texts )
-            ->withSteps( $allSteps )
-            ->withReason( match( $result['finish_reason'] ?? null ) {
-                'COMPLETE' => TextResponse::STOP,
-                'MAX_TOKENS' => TextResponse::LENGTH,
-                'ERROR', 'ERROR_TOXIC', 'ERROR_LIMIT' => TextResponse::ERROR,
-                default => TextResponse::UNKNOWN,
-            } )
-            ->withUsage(
-                ( isset( $usage['input_tokens'] ) && is_numeric( $usage['input_tokens'] ) ? (float) $usage['input_tokens'] : 0 )
-                + ( isset( $usage['output_tokens'] ) && is_numeric( $usage['output_tokens'] ) ? (float) $usage['output_tokens'] : 0 ),
-                $usage,
-            )
-            ->withRateLimit( $rateLimit )
-            ->withMeta( $meta );
+            // validate the server-supplied indexes against inflating the content and call maps
+            $idx = str_starts_with( $type, 'tool-call-' )
+                ? $this->streamSlot( $event['index'] ?? 0, count( $calls ), count( $calls ) )
+                : $this->streamSlot( $event['index'] ?? 0, count( $content ), 0 );
+
+            switch( $type )
+            {
+                case 'message-start':
+                    $result['id'] = $event['id'] ?? null;
+                    break;
+
+                case 'content-start':
+                    $content[$idx] = is_array( $delta['content'] ?? null ) ? $delta['content'] : [];
+                    break;
+
+                case 'content-delta':
+                    foreach( array_intersect_key( (array) ( $delta['content'] ?? [] ), ['text' => 1, 'thinking' => 1] ) as $key => $value )
+                    {
+                        $content[$idx][$key] ??= '';
+                        $content[$idx][$key] .= $value;
+
+                        if( $key === 'text' && $value !== '' ) {
+                            yield $value;
+                        }
+                    }
+                    break;
+
+                case 'tool-plan-delta':
+                    $plan .= is_string( $delta['tool_plan'] ?? null ) ? $delta['tool_plan'] : '';
+                    break;
+
+                case 'tool-call-start':
+                    $calls[$idx] = is_array( $delta['tool_calls'] ?? null ) ? $delta['tool_calls'] : [];
+                    break;
+
+                case 'tool-call-delta':
+                    $args = $delta['tool_calls']['function']['arguments'] ?? '';
+                    $calls[$idx]['function']['arguments'] ??= '';
+                    $calls[$idx]['function']['arguments'] .= $args;
+                    break;
+
+                case 'message-end': // finish_reason and usage
+                    $result = (array) ( $event['delta'] ?? [] ) + $result;
+                    break;
+            }
+        }
+
+        ksort( $content );
+        ksort( $calls );
+
+        // no-arg tools stream no argument deltas but Cohere requires a JSON object string on replay
+        foreach( $calls as $idx => $call ) {
+            $calls[$idx]['function']['arguments'] = ( $call['function']['arguments'] ?? '' ) ?: '{}';
+        }
+
+        $result['message'] = array_filter( [
+            'role' => 'assistant',
+            'tool_plan' => $plan,
+            'tool_calls' => array_values( $calls ),
+            'content' => array_values( $content ),
+        ] );
+
+        return $result;
+    }
+
+
+    /**
+     * Runs the tool loop for the Cohere Chat API, streaming if requested.
+     *
+     * @param TextResponse $res Response to populate when the loop ends
+     * @param array<int, array<string, mixed>> $messages Chat messages
+     * @param array<string, mixed> $options Pre-filtered request options
+     * @param bool $stream Whether to stream the turns
+     * @return \Generator<int, mixed> Text deltas and tool steps
+     */
+    private function run( TextResponse $res, array $messages, array $options, bool $stream = false ) : \Generator
+    {
+        $read = $stream ? $this->read( ... ) : null;
+
+        $turn = function( int $step, array $messages, ?RateLimit &$rateLimit ) use ( $options, $stream, $read ) {
+            return $this->turn( 'v2/chat', $this->chatParams( $messages, $options, $step, $stream ), $read, $rateLimit );
+        };
+
+        $this->apply( $res, yield from $this->toolLoop( $res, $messages, $turn,
+            fn( array $result ) => [$this->texts( $result['message']['content'] ?? [] ), $this->toolCalls( $result )],
+            fn( array $messages, array $result, array $steps ) => array_merge( $messages, [
+                ( $result['message'] ?? [] ) ?: ['role' => 'assistant', 'content' => null]
+            ], $this->toolResults( $steps ) )
+        ) );
     }
 }

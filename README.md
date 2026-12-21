@@ -245,8 +245,8 @@ Chat Completions (use `ollama`):
 | **Alibaba**           | yes   |        | yes        |           | yes       | yes   | -         | yes          | yes            | yes           | yes             |
 | **Anthropic**         | yes   |        | yes        |           | -         | yes   | yes       | yes          | yes            | yes           | yes             |
 | **Azure**             | beta  |        | beta       | beta      | beta      | beta  | -         | beta         |                | beta          | beta            |
-| **Bedrock**           | -     |        | yes        |           | yes       | yes   | -         | yes          |                | yes           | yes             |
-| **Cohere**            | -     |        | yes        |           | yes       | yes   | -         | yes          |                | yes           | -               |
+| **Bedrock**           | yes   |        | yes        |           | yes       | yes   | -         | yes          |                | yes           | yes             |
+| **Cohere**            | yes   |        | yes        |           | yes       | yes   | -         | yes          |                | yes           | -               |
 | **DeepL**             |       |        |            | yes       |           |       |           |              |                |               |                 |
 | **Deepseek**          | yes   |        | yes        |           | -         | yes   | -         | yes          |                | yes           | yes             |
 | **fal**               | beta  |        | beta       | beta      | beta      | beta  | -         | beta         |                | beta          | beta            |
@@ -1293,7 +1293,9 @@ $provider->withToolChoice( Provider::REQUIRED );
 ```
 
 The choice applies to the first tool-loop step. Supported choices vary: Deepseek,
-fal, Meta, OpenRouter, Requesty and Z.AI only send `AUTO`; Groq and xAI omit `NONE`.
+fal, Meta, OpenRouter, Requesty and Z.AI only send `AUTO`; Groq and xAI omit `NONE`. Cohere's
+reasoning models (e.g. the default `command-a-plus-05-2026`) reject `REQUIRED` and `NONE`, so use
+a non-reasoning model like `command-a-03-2025` for them.
 
 **Limiting tool calls:**
 
@@ -2576,16 +2578,18 @@ Iterating `$response->stream()` yields:
 
 The stream can be read only once and both notifications use the same `Step` instance, so read
 `done()` and `result()` inside the loop. `text()`, `texts()`, `first()`, `output()` and iterating
-the response read the stream themselves. `usage()`, `steps()`, `meta()`, `citations()`, `reason()`
-and `structured()` are only available after the stream has been read completely, while `rateLimit()`
-and HTTP errors are available when `stream()` returns. Mistral with provider tools returns the
-answer as one chunk.
+the response read the stream themselves. `usage()`, `steps()`, `meta()`, `citations()`, `reason()`,
+`rateLimit()` and `structured()` are only available after the stream has been read completely. The
+request is sent when the stream is read first, so HTTP errors are thrown from then on. Mistral with
+provider tools returns the answer as one chunk.
 
 **Supported providers:**
 
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 * [Anthropic](https://docs.anthropic.com/en/api/messages-streaming)
 * [Azure](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
+* [Bedrock](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ConverseStream.html)
+* [Cohere](https://docs.cohere.com/reference/chat-stream)
 * [Deepseek](https://api-docs.deepseek.com/api/create-chat-completion)
 * [fal](https://fal.ai/models/openrouter/router/openai/v1/chat/completions/api)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/text-generation)

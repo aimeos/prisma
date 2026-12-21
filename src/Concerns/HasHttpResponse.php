@@ -177,6 +177,17 @@ trait HasHttpResponse
 
 
     /**
+     * Returns the maximum number of bytes read for a single provider response.
+     *
+     * @return int Maximum bytes per response
+     */
+    protected function maxResponseSize() : int
+    {
+        return $this->maxResponseSize;
+    }
+
+
+    /**
      * Reads a response body into a string, bounded by the configured maximum size.
      *
      * Used for JSON responses and binary downloads. When the body length is known up

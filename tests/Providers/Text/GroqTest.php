@@ -62,17 +62,16 @@ class GroqTest extends TestCase
 
         $this->prisma( 'text', 'groq', ['api_key' => 'test'] );
 
-        // two lazy streams are opened on the SAME provider instance, each carrying its own
-        // rate-limit header; opening the second must not overwrite the first's rate limit
+        // two lazy streams are created on the SAME provider instance, each carrying its own
+        // rate-limit header; reading the second must not overwrite the first's rate limit
         $this->streamResponse( $events, ['x-ratelimit-remaining' => '111'] );
         $this->streamResponse( $events, ['x-ratelimit-remaining' => '222'] );
 
         $first = $this->provider()->ensure( 'stream' )->stream( 'a' );
         $second = $this->provider()->ensure( 'stream' )->stream( 'b' );
 
-        // draining the first (after the second was opened) must still report the first
-        // request's rate limit, not the second request's
         $first->text();
+        $second->text();
 
         $this->assertSame( 111, $first->rateLimit()?->remaining() );
         $this->assertSame( 222, $second->rateLimit()?->remaining() );
