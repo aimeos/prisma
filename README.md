@@ -2581,7 +2581,7 @@ The stream can be read only once and both notifications use the same `Step` inst
 the response read the stream themselves. `usage()`, `steps()`, `meta()`, `citations()`, `reason()`,
 `rateLimit()` and `structured()` are only available after the stream has been read completely. The
 request is sent when the stream is read first, so HTTP errors are thrown from then on. Mistral with
-provider tools returns the answer as one chunk.
+provider tools returns the answer of each message as one chunk.
 
 **Supported providers:**
 

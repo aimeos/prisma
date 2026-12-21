@@ -20,12 +20,9 @@ class Mistral extends Base implements Stream, Structure, Vectorize, Write
         $options = $this->allowed( $options, ['temperature', 'top_p', 'reasoning_effort'] );
         $messages = $this->messages( $this->content( $prompt, $files ) );
 
-        // Provider tools require the Mistral Agents API, which is not streamable. Run it
-        // eagerly so HTTP/auth errors surface at the stream() call like every other provider,
-        // then replay the whole answer as a single chunk so stream() consumers still get output.
+        // provider tools require the Mistral Conversations API, which is used non-streaming
         if( $this->providerTools() ) {
-            $result = $this->agentResult( $messages, $options, $rateLimit );
-            return TextResponse::fromStream( fn( TextResponse $res ) => $this->emitAgent( $res, $result ) )->withRateLimit( $rateLimit );
+            return TextResponse::fromStream( fn( TextResponse $res ) => $this->runConversation( $res, $messages, $options ) );
         }
 
         return $this->streamCompletions( 'v1/chat/completions', 'mistral-large-latest', $messages, $options );
@@ -73,8 +70,7 @@ class Mistral extends Base implements Stream, Structure, Vectorize, Write
         $messages = $this->messages( $this->content( $prompt, $files ) );
 
         if( $this->providerTools() ) {
-            $result = $this->agentResult( $messages, $options, $rateLimit );
-            return TextResponse::fromStream( fn( TextResponse $res ) => $this->emitAgent( $res, $result ) )->withRateLimit( $rateLimit )->resolve();
+            return TextResponse::fromStream( fn( TextResponse $res ) => $this->runConversation( $res, $messages, $options ) )->resolve();
         }
 
         return $this->completions(
@@ -84,82 +80,78 @@ class Mistral extends Base implements Stream, Structure, Vectorize, Write
 
 
     /**
-     * Runs the Mistral Agents API (required for provider tools) and returns its result.
-     *
-     * The Agents API is not streamable, so the whole exchange (create agent, run conversation)
-     * runs eagerly here and both responses are validated, letting HTTP/auth errors surface at
-     * the stream()/write() call instead of later when the response is consumed.
+     * Runs a Mistral conversation (required for provider tools) and returns its result.
      *
      * @param array<int, array<string, mixed>> $messages Chat messages
      * @param array<string, mixed> $options Request options
-     * @param RateLimit|null $rateLimit Set to the conversation response's rate limit, left unchanged when it carries none
+     * @param RateLimit|null $rateLimit Set to the response's rate limit, left unchanged when it carries none
      * @return array<string, mixed> Conversation result
      */
-    private function agentResult( array $messages, array $options, ?RateLimit &$rateLimit = null ) : array
+    private function conversation( array $messages, array $options, ?RateLimit &$rateLimit = null ) : array
     {
-        $agentParams = [
+        $system = $this->systemPrompt();
+        $params = [
             'model' => $this->modelName( 'mistral-large-latest' ),
-        ] + $options;
+            'inputs' => array_values( array_filter( $messages, fn( $m ) => ( $m['role'] ?? '' ) !== 'system' ) ),
+            'tools' => $this->toolsParam(),
+            'completion_args' => $options + ( $this->maxTokens() ? ['max_tokens' => $this->maxTokens()] : [] ),
+            'store' => false,
+        ] + ( $system ? ['instructions' => $system] : [] );
 
-        if( $tools = $this->toolsParam() ) {
-            $agentParams['tools'] = $tools;
-        }
-
-        if( $system = $this->systemPrompt() ) {
-            $agentParams['instructions'] = $system;
-            $messages = array_values( array_filter( $messages, fn( $m ) => ( $m['role'] ?? '' ) !== 'system' ) );
-        }
-
-        $agentResponse = $this->client()->post( 'v1/agents', ['json' => $agentParams] );
-        $this->validate( $agentResponse );
-        $agentId = $this->fromJson( $agentResponse )['id'];
-
-        $convParams = [
-            'agent_id' => $agentId,
-            'inputs' => $messages,
-        ] + ( $this->maxTokens() ? ['max_tokens' => $this->maxTokens()] : [] );
-
-        $response = $this->client()->post( 'v1/agents/conversations', ['json' => $convParams] );
-
-        $this->validate( $response );
-
-        $rateLimit = $this->getRateLimit( $response ) ?? $rateLimit;
-
-        return $this->fromJson( $response );
+        return $this->post( 'v1/conversations', array_filter( $params, fn( $v ) => $v !== [] ), $rateLimit );
     }
 
 
     /**
-     * Replays an already-fetched Agents API result as a single streamed chunk.
+     * Returns the non-empty answer texts of the Conversations API result.
      *
-     * The Agents API is not streamable, so the whole answer (fetched eagerly by agentResult())
-     * is yielded as one chunk and folded into the response; the same generator backs stream()
-     * (iterated live) and write() (drained via resolve()).
-     *
-     * @param TextResponse $res Response to populate
-     * @param array<string, mixed> $result Conversation result from agentResult()
-     * @return \Generator<int, string> Assembled answer text as a single chunk
+     * @param array<string, mixed> $result Conversations API result
+     * @return array<int, string> One text per message output
      */
-    private function emitAgent( TextResponse $res, array $result ) : \Generator
+    private function outputTexts( array $result ) : array
     {
         $texts = [];
 
-        /** @var array<int, array<string, mixed>> $choices */
-        $choices = $result['choices'] ?? [];
+        /** @var array<int, array<string, mixed>> $outputs */
+        $outputs = $result['outputs'] ?? [];
 
-        foreach( $choices as $data )
+        foreach( $outputs as $output )
         {
-            /** @var array<string, mixed> $msg */
-            $msg = $data['message'] ?? [];
+            if( ( $output['type'] ?? '' ) !== 'message.output' ) {
+                continue;
+            }
 
-            // keep falsy-but-valid content like "0"; skip only null/empty (mirrors the SSE delta guard)
-            if( is_string( $text = $msg['content'] ?? null ) && $text !== '' ) {
+            $content = $output['content'] ?? '';
+            $text = is_array( $content ) ? implode( '', $this->texts( $content ) ) : (string) $content;
+
+            // keep falsy-but-valid content like "0"; skip only empty (mirrors the SSE delta guard)
+            if( $text !== '' ) {
                 $texts[] = $text;
             }
         }
 
+        return $texts;
+    }
+
+
+    /**
+     * Runs the Conversations API and yields the answer text of each message output.
+     *
+     * The Conversations API is not streamed here, so each text is yielded at once and folded into the
+     * response; the same generator backs stream() (iterated) and write() (drained via resolve()).
+     *
+     * @param TextResponse $res Response to populate
+     * @param array<int, array<string, mixed>> $messages Chat messages
+     * @param array<string, mixed> $options Request options
+     * @return \Generator<int, string> Answer text per message output
+     */
+    private function runConversation( TextResponse $res, array $messages, array $options ) : \Generator
+    {
+        $result = $this->conversation( $messages, $options, $rateLimit );
+        $texts = $this->outputTexts( $result );
+
         $meta = $result;
-        unset( $meta['choices'], $meta['usage'] );
+        unset( $meta['outputs'], $meta['usage'] );
 
         /** @var array<string, mixed> $usage */
         $usage = $result['usage'] ?? [];
@@ -169,18 +161,12 @@ class Mistral extends Base implements Stream, Structure, Vectorize, Write
         }
 
         $res->addAll( $texts )
-            ->withSteps( [] )
-            ->withReason( match( $choices[0]['finish_reason'] ?? null ) {
-                'stop' => TextResponse::STOP,
-                'tool_calls' => TextResponse::TOOL,
-                'length' => TextResponse::LENGTH,
-                'content_filter' => TextResponse::CONTENT,
-                default => TextResponse::UNKNOWN,
-            } )
+            ->withReason( $texts ? TextResponse::STOP : TextResponse::UNKNOWN )
             ->withUsage(
-                isset( $usage['total_tokens'] ) && is_numeric( $usage['total_tokens'] ) ? (float) $usage['total_tokens'] : null,
+                $this->tokens( $usage, ['total_tokens'] ),
                 $usage,
             )
-            ->withMeta( $meta );
+            ->withMeta( $meta )
+            ->withRateLimit( $rateLimit );
     }
 }

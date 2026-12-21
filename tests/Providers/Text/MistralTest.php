@@ -289,9 +289,8 @@ class MistralTest extends TestCase
     {
         $this->prisma( 'text', 'mistral', ['api_key' => 'test'] );
 
-        $this->response( ['id' => 'agent_123'] );
         $this->response( [
-            'choices' => [['message' => ['content' => 'Search result'], 'finish_reason' => 'stop']],
+            'outputs' => [['type' => 'message.output', 'content' => 'Search result']],
             'usage' => ['total_tokens' => 10]
         ] );
 
@@ -305,25 +304,27 @@ class MistralTest extends TestCase
             $chunks[] = $chunk;
         }
 
-        // the non-streamable Agents path still delivers its answer through stream()
+        // the non-streamed Conversations path still delivers its answer through stream()
         $this->assertSame( ['Search result'], $chunks );
         $this->assertEquals( 'Search result', $response->text() );
         $this->assertEquals( 10, $response->usage()['used'] );
     }
 
 
-    public function testStreamWithProviderToolsErrorIsEager() : void
+    public function testStreamWithProviderToolsErrorOnRead() : void
     {
-        // the Agents API is not streamable, but an HTTP/auth error must still surface at the
-        // stream() call (like every other provider), not later when the response is iterated
-        $this->expectException( PrismaException::class );
-
+        // the Conversations API runs lazily like every other stream, so an HTTP/auth error surfaces on first read
         $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
             ->response( ['error' => ['message' => 'Invalid API key']], [], 401 )
             ->ensure( 'stream' );
 
-        $this->provider()->withTools( [\Aimeos\Prisma\Tools::provider( 'web_search' )] )
+        $response = $this->provider()->withTools( [\Aimeos\Prisma\Tools::provider( 'web_search' )] )
             ->stream( 'Search for something' );
+
+        $this->assertCount( 0, $this->requests() );
+        $this->expectException( PrismaException::class );
+
+        $response->text();
     }
 
 
@@ -331,9 +332,8 @@ class MistralTest extends TestCase
     {
         $this->prisma( 'text', 'mistral', ['api_key' => 'test'] );
 
-        $this->response( ['id' => 'agent_123'] );
         $this->response( [
-            'choices' => [['message' => ['content' => '0'], 'finish_reason' => 'stop']],
+            'outputs' => [['type' => 'message.output', 'content' => [['type' => 'text', 'text' => '0']]]],
             'usage' => ['total_tokens' => 1]
         ] );
 
@@ -357,9 +357,8 @@ class MistralTest extends TestCase
     {
         $this->prisma( 'text', 'mistral', ['api_key' => 'test'] );
 
-        $this->response( ['id' => 'agent_123'] );
         $this->response( [
-            'choices' => [['message' => ['content' => 'Search result'], 'finish_reason' => 'stop']],
+            'outputs' => [['type' => 'message.output', 'content' => 'Search result']],
             'usage' => ['total_tokens' => 10]
         ], ['x-ratelimit-remaining' => '42'] );
 
@@ -367,8 +366,8 @@ class MistralTest extends TestCase
             ->ensure( 'stream' )
             ->stream( 'Search for something' );
 
-        // the Agents API runs eagerly, so the rate limit from its response is surfaced before the
-        // stream is drained - like every SSE streaming path, not dropped as it was previously
+        // the rate limit of the conversation response is available once the stream is read
+        $this->assertSame( 'Search result', $response->text() );
         $this->assertSame( 42, $response->rateLimit()?->remaining() );
     }
 
@@ -377,39 +376,38 @@ class MistralTest extends TestCase
     {
         $this->prisma( 'text', 'mistral', ['api_key' => 'test'] );
 
-        $this->response( ['id' => 'agent_123'] );
         $this->response( [
-            'choices' => [[
-                'message' => [
-                    'content' => 'Search result'
-                ]
-            ]],
+            'conversation_id' => 'conv_123',
+            'outputs' => [
+                ['type' => 'tool.execution', 'name' => 'web_search'],
+                ['type' => 'message.output', 'content' => [
+                    ['type' => 'text', 'text' => 'Search '],
+                    ['type' => 'tool_reference', 'tool' => 'web_search', 'url' => 'https://example.com'],
+                    ['type' => 'text', 'text' => 'result'],
+                ]],
+            ],
             'usage' => ['total_tokens' => 10, 'prompt_tokens' => 5, 'completion_tokens' => 5]
         ] );
 
-        $this->provider()->withTools( [\Aimeos\Prisma\Tools::provider( 'web_search' )] )
-            ->write( 'Search for something' );
+        $response = $this->provider()->withTools( [\Aimeos\Prisma\Tools::provider( 'web_search' )] )
+            ->withSystemPrompt( 'Be brief' )
+            ->write( 'Search for something', [], ['temperature' => 0.5] );
 
         $requests = $this->requests();
-        $this->assertCount( 2, $requests );
+        $this->assertCount( 1, $requests );
+        $this->assertStringEndsWith( '/v1/conversations', (string) $requests[0]->getUri() );
 
-        // First request: create agent
-        $agentBody = json_decode( $requests[0]->getBody()->getContents(), true );
-        $this->assertStringContainsString( '/v1/agents', (string) $requests[0]->getUri() );
-        $this->assertArrayHasKey( 'tools', $agentBody );
+        $body = json_decode( $requests[0]->getBody()->getContents(), true );
+        $this->assertEquals( [['type' => 'web_search']], $body['tools'] );
+        $this->assertEquals( 'Be brief', $body['instructions'] );
+        $this->assertEquals( ['temperature' => 0.5], $body['completion_args'] );
+        $this->assertFalse( $body['store'] );
+        $this->assertCount( 1, $body['inputs'] );
+        $this->assertEquals( 'user', $body['inputs'][0]['role'] );
 
-        $hasWebSearch = false;
-        foreach( $agentBody['tools'] as $tool ) {
-            if( ( $tool['type'] ?? '' ) === 'web_search' ) {
-                $hasWebSearch = true;
-            }
-        }
-        $this->assertTrue( $hasWebSearch );
-
-        // Second request: start conversation
-        $convBody = json_decode( $requests[1]->getBody()->getContents(), true );
-        $this->assertStringContainsString( '/v1/agents/conversations', (string) $requests[1]->getUri() );
-        $this->assertEquals( 'agent_123', $convBody['agent_id'] );
+        $this->assertEquals( 'Search result', $response->text() );
+        $this->assertEquals( 10, $response->usage()['used'] );
+        $this->assertEquals( 'conv_123', $response->meta()['conversation_id'] );
     }
 
 
