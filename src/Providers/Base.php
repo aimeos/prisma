@@ -338,6 +338,38 @@ abstract class Base implements Provider
 
 
     /**
+     * Returns the public HTTPS URL of an input file for APIs fetching the files themselves.
+     *
+     * @param File $file Input file
+     * @return string Public HTTPS URL of the file
+     * @throws BadRequestException If the file has no public HTTPS URL
+     */
+    protected function publicUrl( File $file ) : string
+    {
+        $url = $file->url();
+
+        if( !is_string( $url ) || !str_starts_with( $url, 'https://' ) ) {
+            throw new BadRequestException( 'Input files must be public HTTPS URLs' );
+        }
+
+        return $url;
+    }
+
+
+    /**
+     * Returns the public HTTPS URLs of input files for APIs fetching the files themselves.
+     *
+     * @param array<mixed, File> $files Input files
+     * @return array<int, string> Public HTTPS URLs of the files
+     * @throws BadRequestException If a file has no public HTTPS URL
+     */
+    protected function publicUrls( array $files ) : array
+    {
+        return array_values( array_map( $this->publicUrl(...), $files ) );
+    }
+
+
+    /**
      * Removes options with invalid values.
      *
      * @param array<string, mixed> $options Options to sanitize

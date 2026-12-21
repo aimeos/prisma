@@ -56,7 +56,7 @@ class Imagineart extends Base implements Imagine
     /**
      * Returns the media fields for the input media.
      *
-     * Frames take precedence over references and an end frame needs a start frame.
+     * Frames take precedence over references and an end frame without a start frame is ignored.
      *
      * @param array<string, mixed> $media Input media by semantic role
      * @return array<string, mixed> Media fields
@@ -68,10 +68,10 @@ class Imagineart extends Base implements Imagine
 
         if( $start instanceof Image )
         {
-            $fields = ['image_url' => $this->url( $start )];
+            $fields = ['image_url' => $this->publicUrl( $start )];
 
             if( $end instanceof Image ) {
-                $fields['end_image_url'] = $this->url( $end );
+                $fields['end_image_url'] = $this->publicUrl( $end );
             }
 
             return $fields;
@@ -79,8 +79,8 @@ class Imagineart extends Base implements Imagine
 
         $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
         return array_filter( [
-            'reference_image_urls' => $this->urls( array_filter( $references, fn( $file ) => $file instanceof Image ) ),
-            'reference_audio_urls' => $this->urls( array_filter( $references, fn( $file ) => $file instanceof Audio ) ),
+            'reference_image_urls' => $this->publicUrls( array_filter( $references, fn( $file ) => $file instanceof Image ) ),
+            'reference_audio_urls' => $this->publicUrls( array_filter( $references, fn( $file ) => $file instanceof Audio ) ),
         ] );
     }
 }

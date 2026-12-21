@@ -39,7 +39,7 @@ class Imagineart extends Base implements Imagine
         $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'resolution', 'style'] );
 
         if( !empty( $images ) ) {
-            $input['image_urls'] = $this->urls( $images );
+            $input['image_urls'] = $this->publicUrls( $images );
         }
 
         $model = $this->modelName( empty( $images ) ? 'imagineart-2.0' : 'imagineart-2.0-edit' );
