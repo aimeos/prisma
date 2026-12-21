@@ -445,6 +445,17 @@ class File
 
 
     /**
+     * Returns the public file URL or the file content as base64 data without data URI prefix.
+     *
+     * @return string File URL or base64 encoded content
+     */
+    public function source() : string
+    {
+        return $this->url() ?: (string) $this->base64();
+    }
+
+
+    /**
      * Returns the file content as a stream.
      *
      * URL files not fetched yet are downloaded into a temporary stream on each call instead

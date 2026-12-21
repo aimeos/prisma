@@ -113,6 +113,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 - [Azure](https://learn.microsoft.com/en-us/azure/ai-services/)
 - [Bedrock (AWS)](https://docs.aws.amazon.com/bedrock/)
 - [Black Forest Labs](https://docs.bfl.ai/quick_start/introduction)
+- [Bria](https://docs.bria.ai/)
 - [BytePlus ModelArk](https://docs.byteplus.com/en/docs/ModelArk)
 - [Clipdrop](https://clipdrop.co/apis)
 - [Cohere](https://docs.cohere.com/docs/the-cohere-platform)
@@ -210,6 +211,7 @@ Chat Completions (use `ollama`):
 | **Azure**             | -          |        | -        | -      | -     | -       | -       | -       | beta      | -        | -       |        | -      | -       | -         |
 | **Bedrock**           | -          |        | -        | -      | -     | yes     | yes     | yes     | -         | -        | -       |        | -      | -       | yes       |
 | **Black Forest Labs** | -          | -      | -        | -      | -     | beta    | beta    | -       | -         | -        | beta    | beta   | beta   | -       | -         |
+| **Bria**              | beta       | -      | -        | -      | beta  | beta    | beta    | beta    | -         | beta     | beta    | beta   | beta   | beta    | -         |
 | **Clipdrop**          | yes        |        | -        | yes    | yes   | yes     | -       | yes     | -         | -        | -       |        | yes    | yes     | -         |
 | **Cohere**            | -          |        | -        | -      | -     | -       | -       | -       | -         | -        | -       |        | -      | -       | yes       |
 | **fal**               | beta       | beta   | beta     | beta   | beta  | beta    | beta    | beta    | beta      | beta     | beta    | beta   | beta   | beta    | -         |
@@ -764,6 +766,7 @@ $base64 = $file->base64(); // file content as base64 data
 $stream = $file->stream(); // file content as readable PHP stream
 $url = $file->url(); // file URL or NULL
 $uri = $file->uri(); // file URL or the content as data URI
+$source = $file->source(); // file URL or the content as base64 data
 $dataUri = $file->dataUri(); // content as "data:<mime>;base64,..." URI
 $mime = $file->mimeType(); // mime type of the file or NULL
 $name = $file->filename(); // file name or NULL, set by as( 'name.png' )
@@ -1626,6 +1629,7 @@ public function resume( string $jobId ) : FileResponse|TextResponse
 **Supported providers:**
 
 * AudioPod: Only for `demix()`, `denoise()`, `revoice()`, `speak()` and `transcribe()`; the job ID is the status path
+* Bria: The job ID is the Bria request ID
 * fal: Not for `describe()` and `transcribe()`, which return text; the job ID is the response URL of the `queue.fal.run` HTTPS host or the configured API host
 * Hydracept: Only for `compose()`, `speak()` and `synthesize()`; the job ID is the Hydracept job ID
 
@@ -1822,6 +1826,7 @@ public function background( Image $image, string $prompt, array $options = [] ) 
 **Supported options:**
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/generateObjectCompositeV3Async)
+* [Bria](https://docs.bria.ai/image-editing/editing/background-replace)
 * Clipdrop
 * [fal](https://fal.ai/models/fal-ai/bria/background/replace/api) (any fal endpoint via `model()`)
 * [Ideogram](https://developer.ideogram.ai/v2/api-reference/images/replace-background/ideogram-3)
@@ -1970,6 +1975,7 @@ to remove.
 
 **Supported options:**
 
+* [Bria](https://docs.bria.ai/image-editing/editing/erase)
 * [Clipdrop](https://clipdrop.co/apis/docs/cleanup)
 * [fal](https://fal.ai/models/fal-ai/bria/eraser/api) (any fal endpoint via `model()`)
 * [Ideogram](https://developer.ideogram.ai/v2/api-reference/remove-object/ideogram-1)
@@ -2030,6 +2036,7 @@ Prisma::image()
 * [Alibaba Qwen/Wan/Z-Image](https://www.alibabacloud.com/help/en/model-studio/qwen-image-api)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-diffusion-3-5-large.html)
 * [Black Forest Labs](https://docs.bfl.ai/api-reference/utility/generate-an-image-with-flux-3-1)
+* [Bria Fibo](https://docs.bria.ai/image-generation/generation/image-generate)
 * Clipdrop
 * [fal FLUX.2](https://fal.ai/models/fal-ai/flux-2/api) ([Editing](https://fal.ai/models/fal-ai/flux-2/edit/api), any fal endpoint via `model()`)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
@@ -2049,6 +2056,8 @@ Prisma::image()
 * [Replicate FLUX.2 klein](https://replicate.com/black-forest-labs/flux-2-klein-4b/api) (any Replicate model via `model()`)
 * [xAI Grok Image](https://docs.x.ai/docs/guides/image-generations) ([Multi-image editing](https://docs.x.ai/developers/model-capabilities/images/multi-image-editing))
 * [Z.AI](https://docs.z.ai/api-reference/image/generate-image)
+
+*Note: Bria only generates images with `resolution: '4MP'` asynchronously. Prisma maps `size` to the closest supported aspect ratio and accepts one reference image.*
 
 *Note: Bedrock uses Stable Diffusion 3.5 Large in `us-west-2` by default, the only region offering Stability text to image models. A `url` in the configuration replaces it, also for the other Bedrock image methods, which use `us-east-1` otherwise.*
 
@@ -2125,6 +2134,7 @@ to edit.
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/fillImagesV3Async)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/stable-image-services.html#stable-image-services-8)
 * [Black Forest Labs](https://docs.bfl.ai/api-reference/models/generate-an-image-with-flux1-fill-[pro]-using-an-input-image-and-mask)
+* [Bria](https://docs.bria.ai/image-editing/editing/gen-fill)
 * [fal](https://fal.ai/models/fal-ai/flux-pro/v1/fill/api) (any fal endpoint via `model()`)
 * [Ideogram](https://developer.ideogram.ai/v2/api-reference/inpaint/ideogram-3)
 * [OpenAI Dall-e-2](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-2#customize-image-output)
@@ -2165,6 +2175,7 @@ public function isolate( Image $image, array $options = [] ) : FileResponse
 
 * [API4AI](https://api4.ai/moving-from-remove-bg-api)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/stable-image-services.html)
+* [Bria](https://docs.bria.ai/image-editing/editing/background-remove)
 * [Clipdrop](https://clipdrop.co/apis/docs/remove-background)
 * [fal](https://fal.ai/models/fal-ai/birefnet/v2/api) (any fal endpoint via `model()`)
 * [Ideogram](https://developer.ideogram.ai/v2/api-reference/remove-background/ideogram-1)
@@ -2239,6 +2250,7 @@ public function relocate( Image $image, Image $bgimage, array $options = [] ) : 
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/preciseComposite) ([adaptive](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/adaptiveComposite))
 * [API4AI](https://api4.ai/moving-from-remove-bg-api)
+* [Bria](https://docs.bria.ai/image-editing/editing/background-replace) (background guided by the image, not composited)
 * [fal](https://fal.ai/models/fal-ai/bria/background/replace/api) (any fal endpoint via `model()`)
 * [Photoroom](https://docs.photoroom.com/image-editing-api-plus-plan/static-background)
 
@@ -2275,6 +2287,7 @@ public function repaint( Image $image, string $prompt, array $options = [] ) : F
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/firefly_image_v5_generate_async_v4)
 * [Black Forest Labs](https://docs.bfl.ai/api-reference/utility/generate-an-image-with-flux-3-1)
+* [Bria Fibo](https://docs.bria.ai/image-editing/editing/edit-image)
 * [fal](https://fal.ai/models/fal-ai/flux-pro/kontext/api) (any fal endpoint via `model()`)
 * [Google Gemini](https://ai.google.dev/gemini-api/docs/image-generation#optional_configurations)
 * [Ideogram 4.6](https://developer.ideogram.ai/v2/api-reference/images/remix/ideogram-4-6) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/images/remix/ideogram-3))
@@ -2344,8 +2357,12 @@ if( $image->ready() ) {
 }
 ```
 
-ModelsLab and Replicate return images directly if they finish fast enough; then `jobId()`
+Bria, ModelsLab and Replicate return images directly if they finish fast enough; then `jobId()`
 is NULL. See [Asynchronous jobs](#asynchronous-jobs) for a complete queue job example.
+
+Bria waits for most images within one HTTP request, which fails after 60 seconds by default and
+can't be resumed then. Raise the limit for slow requests using [withClientOptions()](#withclientoptions),
+e.g. `withClientOptions( ['timeout' => 120] )`.
 
 ### uncrop
 
@@ -2367,6 +2384,7 @@ public function uncrop( Image $image,  int $top, int $right, int $bottom, int $l
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/expandImagesV3Async)
 * [Black Forest Labs](https://docs.bfl.ai/api-reference/models/expand-an-image-by-adding-pixels-on-any-side)
+* [Bria](https://docs.bria.ai/image-editing/editing/image-expansion)
 * Clipdrop
 * [fal](https://fal.ai/models/fal-ai/bria/expand/api) (any fal endpoint via `model()`)
 * [Recraft](https://www.recraft.ai/docs/api-reference/endpoints#image-outpainting)
@@ -2402,6 +2420,7 @@ public function upscale( Image $image, int $factor, array $options = [] ) : File
 **Supported options:**
 
 * [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/api/#operation/preciseUpsamplerV3Async)
+* [Bria](https://docs.bria.ai/image-editing/editing/upscale-exact) (factor up to 8, asynchronous)
 * Clipdrop
 * [fal](https://fal.ai/models/fal-ai/seedvr/upscale/image/api) (any fal endpoint via `model()`)
 * [Ideogram](https://developer.ideogram.ai/v2/api-reference/upscale/auto) (factor 2, 4 or 8)

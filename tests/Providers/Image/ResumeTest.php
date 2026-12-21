@@ -21,6 +21,7 @@ class ResumeTest extends TestCase
             'adobe' => ['adobe', 'https://firefly-api.adobe.io/v3/status/job-1', ['status' => 'failed']],
             'adobe-canceled' => ['adobe', 'https://firefly-api.adobe.io/v3/status/job-1', ['status' => 'canceled']],
             'blackforestlabs' => ['blackforestlabs', 'https://api.eu1.bfl.ai/v1/get_result?id=1', ['status' => 'Error']],
+            'bria' => ['bria', 'req-1', ['status' => 'ERROR', 'error' => ['message' => 'Content rejected']]],
             'ideogram' => ['ideogram', 'gen-1', ['status' => 'failed', 'failure_reason' => 'moderated']],
             'modelslab' => ['modelslab', 'https://modelslab.com/api/v6/images/fetch/123',
                 ['status' => 'error', 'code' => 'provider_error', 'message' => 'Generation refused']],
@@ -37,6 +38,7 @@ class ResumeTest extends TestCase
                 'https://firefly-api.adobe.io/v3/status/urn:ff:jobs:1', ['status' => 'running']],
             'blackforestlabs' => ['blackforestlabs', 'https://api.eu1.bfl.ai/v1/get_result?id=1',
                 'https://api.eu1.bfl.ai/v1/get_result?id=1', ['status' => 'Pending']],
+            'bria' => ['bria', 'req-1', 'https://engine.prod.bria-api.com/v2/status/req-1', ['status' => 'IN_PROGRESS']],
             'ideogram' => ['ideogram', 'gen-1', 'https://api.ideogram.ai/v2/generations/gen-1', ['status' => 'pending']],
             'modelslab' => ['modelslab', 'https://modelslab.com/api/v6/images/fetch/123',
                 'https://modelslab.com/api/v6/images/fetch/123', ['status' => 'processing']],
@@ -64,6 +66,7 @@ class ResumeTest extends TestCase
 
     #[TestWith( ['adobe'] )]
     #[TestWith( ['blackforestlabs'] )]
+    #[TestWith( ['bria'] )]
     #[TestWith( ['ideogram'] )]
     #[TestWith( ['modelslab'] )]
     #[TestWith( ['replicate'] )]
@@ -103,6 +106,8 @@ class ResumeTest extends TestCase
     #[TestWith( ['blackforestlabs', 'https://api.bfl.ai/v1/credits'] )]
     #[TestWith( ['blackforestlabs', 'https://api.bfl.ai/v1/get_result/../credits?id=1'] )]
     #[TestWith( ['blackforestlabs', 'https://docs.bfl.ai/v1/get_result?id=1'] )]
+    #[TestWith( ['bria', '.'] )]
+    #[TestWith( ['bria', '..'] )]
     #[TestWith( ['ideogram', '.'] )]
     #[TestWith( ['ideogram', '..'] )]
     #[TestWith( ['modelslab', 'https://attacker.example/api/v6/images/fetch/123'] )]
