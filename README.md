@@ -951,8 +951,8 @@ Most video jobs and some audio and image jobs run asynchronously. Their response
 
 Rate limited polls don't abort waiting unless the `Retry-After` time exceeds the deadline.
 Alibaba, fal, Google Gemini (file processing), Hydracept, Ideogram, ImagineArt and OpenRouter
-stop waiting after 900 seconds by default; PixelDojo and Pixel Router after 1800 seconds for images and 5520
-seconds for videos. Set `poll_timeout` in the provider configuration to
+stop waiting after 900 seconds by default; PixelDojo and Pixel Router after 1800 seconds for
+images and 5520 seconds for videos. Set `poll_timeout` in the provider configuration to
 another number of seconds or `0` for no deadline:
 
 ```php
@@ -2058,7 +2058,7 @@ Prisma::image()
 
 *Note: ImagineArt uses `imagineart-2.0` (`imagineart-2.0-edit` with reference images); other models can be set by `model()`, e.g. `imagineart-1.5-pro` for the `style` option. Prisma maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio`, `style` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
 
-*Note: PixelDojo selects `p-image` for prompts or `p-image-edit` for one to five public HTTPS image URLs. Pass `aspect_ratio` or use `size` for 1:1, 16:9 or 9:16. Each run spends PixelDojo credits.*
+*Note: PixelDojo uses `p-image` (`p-image-edit` with reference images) unless another model is set by `model()`. Prisma maps `size` to the nearest supported aspect ratio and passes `aspect_ratio`, `seed`, `width` and `height` unchanged. Reference images must be public HTTPS URLs.*
 
 *Note: Pixel Router uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.10`). Prisma maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
 
@@ -2325,7 +2325,7 @@ public function resume( string $jobId ) : FileResponse
 * Ideogram: For `imagine()` with the `async` option, `background()` and `erase()`
 * ImagineArt: The job ID is the ImagineArt generation ID
 * ModelsLab: Only for queued generations; the job ID is the fetch URL of the `modelslab.com` HTTPS host or the configured API host
-* PixelDojo: Save the returned `jobId` and resume with the same API account to avoid submitting a second paid job.
+* PixelDojo: The job ID is the `jobId` returned by PixelDojo
 * Pixel Router: The job ID is the Pixel Router generation ID
 * Replicate: Only for predictions not finished while the request was open; the job ID is the prediction URL of the `api.replicate.com` HTTPS host or the configured API host
 
@@ -3059,7 +3059,7 @@ forwards audio-only references; the selected model determines whether they are a
 | Luma Ray          | image | image | -        |
 | MiniMax H3        | image | image | image, video, audio; frames take precedence |
 | OpenRouter        | image | image | image, video, audio |
-| PixelDojo         | image | image | -        |
+| PixelDojo         | image | image | audio, first one sets the length |
 | Pixel Router      | image | image | -        |
 | Runway            | image | image | -        |
 | xAI Grok Imagine  | image | -     | image    |
@@ -3097,7 +3097,7 @@ Most video jobs are asynchronous and wait when the files are accessed, see
 * Hydracept: videos are limited to 8 seconds; reference images are only used if the selected execution target supports them
 * ImagineArt: uses `seedance-2.5` (`seedance-2.5-frames` with a start frame, `seedance-2.5-references` with references); other models set by `model()`, e.g. `kling-4.5`, must support the media passed. Prisma maps `aspectRatio` and `audio` and passes all other options unchanged, e.g. the duration as string (`'5'`) for `kling-4.0`. Input media must be public HTTPS URLs
 * Kling: uses `kling-4.0` or the model set by `model()`, e.g. `kling-4.0-flash`. It always generates audio and supports `dynamic_range` (`sdr` or `hdr`) for 1080p and 4k. References get the IDs `image_1`, ... and `video_1`, ... in the order passed, e.g. for `@image_1` in the prompt. Use an API key from the Kling console; legacy access/secret key pairs aren't supported
-* PixelDojo: The `p-video` model accepts `duration` in seconds, `aspectRatio`, `resolution`, `fps` and `draft`. Supply a public HTTPS start image and optionally an end image. Runs spend PixelDojo credits.
+* PixelDojo: uses `p-video` unless another model is set by `model()`. Prisma maps `aspectRatio` and passes `aspect_ratio`, `duration`, `resolution`, `fps`, `draft`, `seed`, `prompt_upsampling` and `save_audio` unchanged. Input media must be public HTTPS URLs
 * Pixel Router: uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.80`). Prisma maps `duration` and `aspectRatio` and passes `aspect_ratio` and `resolution` unchanged. Frames must be public HTTPS URLs
 
 ### repaint

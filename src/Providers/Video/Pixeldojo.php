@@ -3,15 +3,25 @@
 namespace Aimeos\Prisma\Providers\Video;
 
 use Aimeos\Prisma\Contracts\Video\Imagine;
-use Aimeos\Prisma\Exceptions\BadRequestException;
+use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Pixeldojo as Base;
 use Aimeos\Prisma\Responses\FileResponse;
 
 
+/**
+ * Video models of the PixelDojo API.
+ *
+ * Uses "p-video" unless another catalog model is selected with model(). The
+ * common aspectRatio option is mapped and the native aspect_ratio, duration,
+ * resolution, fps, draft, seed, prompt_upsampling and save_audio options are
+ * passed through. The first audio reference sets the video length, an end frame
+ * without a start frame is ignored and input media must be public HTTPS URLs.
+ */
 class Pixeldojo extends Base implements Imagine
 {
+    protected const OUTPUT = 'video';
     protected const FILE = Video::class;
     protected const MIME = 'video/mp4';
     protected const MAX_BYTES = 512 * 1024 * 1024;
@@ -21,32 +31,48 @@ class Pixeldojo extends Base implements Imagine
 
     public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse
     {
-        $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'duration', 'resolution', 'fps', 'draft'] );
+        $input = ['prompt' => $prompt] + $this->allowed( $options, [
+            'aspect_ratio', 'duration', 'resolution', 'fps', 'draft', 'seed', 'prompt_upsampling', 'save_audio'
+        ] );
 
         if( is_string( $options['aspectRatio'] ?? null ) ) {
             $input['aspect_ratio'] = $options['aspectRatio'];
         }
 
-        if( isset( $media['end'] ) && !isset( $media['start'] ) ) {
-            throw new BadRequestException( 'A final frame requires a starting frame' );
-        }
-
-        foreach( ['start' => 'image', 'end' => 'last_frame_image'] as $key => $field ) {
-            if( isset( $media[$key] ) ) {
-                if( !( $media[$key] instanceof Image ) ) {
-                    throw new BadRequestException( 'PixelDojo frames must be images' );
-                }
-
-                $input[$field] = $this->url( $media[$key] );
-            }
-        }
-
-        return $this->submit( 'p-video', $input );
+        return $this->submit( $this->modelName( 'p-video' ), $input + $this->media( $media ) );
     }
 
 
-    protected function urls( array $output ) : array
+    /**
+     * Returns the media fields for the input media.
+     *
+     * An end frame without a start frame is ignored and only the first audio reference is used.
+     *
+     * @param array<string, mixed> $media Input media by semantic role
+     * @return array<string, string> Media fields
+     */
+    protected function media( array $media ) : array
     {
-        return isset( $output['video'] ) ? [$output['video']] : [];
+        $fields = [];
+        $start = $media['start'] ?? null;
+        $end = $media['end'] ?? null;
+
+        if( $start instanceof Image )
+        {
+            $fields['image'] = $this->publicUrl( $start );
+
+            if( $end instanceof Image ) {
+                $fields['last_frame_image'] = $this->publicUrl( $end );
+            }
+        }
+
+        foreach( is_array( $media['references'] ?? null ) ? $media['references'] : [] as $file )
+        {
+            if( $file instanceof Audio ) {
+                return $fields + ['audio' => $this->publicUrl( $file )];
+            }
+        }
+
+        return $fields;
     }
 }

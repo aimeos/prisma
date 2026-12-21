@@ -4,39 +4,42 @@ namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
-use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Pixeldojo as Base;
 use Aimeos\Prisma\Responses\FileResponse;
 
 
+/**
+ * Image models of the PixelDojo API.
+ *
+ * Uses "p-image" for prompts and "p-image-edit" with reference images unless
+ * another catalog model is selected with model(). The size option is mapped
+ * to the supported aspect ratios and the native aspect_ratio, seed, width and
+ * height options are passed through. Reference images must be public HTTPS URLs.
+ */
 class Pixeldojo extends Base implements Imagine
 {
     use HasImageSize;
 
+    // Supported aspect ratios of the default models
+    private const RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9'];
+
+    protected const OUTPUT = 'images';
     protected const FILE = Image::class;
+    protected const RETRY = 2;
+
+    protected int $pollTimeout = 1800;
 
 
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
-        if( count( $images ) > 5 ) {
-            throw new BadRequestException( 'P-Image Edit supports up to five images' );
+        $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspect_ratio' => $ratio] );
+        $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio', 'seed', 'width', 'height'] );
+
+        if( !empty( $images ) ) {
+            $input['images'] = $this->publicUrls( $images );
         }
 
-        $options = $this->resize( $options, ['1:1', '16:9', '9:16'], fn( $ratio ) => ['aspect_ratio' => $ratio] );
-        $input = ['prompt' => $prompt] + $this->allowed( $options, ['aspect_ratio'] );
-
-        if( $images ) {
-            $input['images'] = array_values( array_map( $this->url(...), $images ) );
-            return $this->submit( 'p-image-edit', $input );
-        }
-
-        return $this->submit( 'p-image', $input );
-    }
-
-
-    protected function urls( array $output ) : array
-    {
-        return is_array( $output['images'] ?? null ) ? $output['images'] : [];
+        return $this->submit( $this->modelName( empty( $images ) ? 'p-image' : 'p-image-edit' ), $input );
     }
 }
