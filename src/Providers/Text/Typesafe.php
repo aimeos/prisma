@@ -30,18 +30,13 @@ class Typesafe extends Base implements Decide
             'questions' => (object) $questions, // keep numeric IDs as JSON object keys
         ];
 
-        $response = $this->client()->post( '/v1/systemone', ['json' => $payload] );
-
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->post( '/v1/systemone', $payload );
         /** @var array<string, mixed> $usage */
         $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
 
         return DecisionResponse::fromAnswers( $this->answers( $data['answers'] ?? null ) )
             ->withUsage(
-                ( is_numeric( $usage['input_tokens'] ?? null ) ? (float) $usage['input_tokens'] : 0 )
-                + ( is_numeric( $usage['output_tokens'] ?? null ) ? (float) $usage['output_tokens'] : 0 ),
+                $this->tokens( $usage, ['input_tokens', 'output_tokens'] ),
                 $usage,
             )
             ->withMeta( $this->allowed( $data, ['model'] ) );

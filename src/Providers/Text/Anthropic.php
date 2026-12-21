@@ -9,6 +9,7 @@ use Aimeos\Prisma\Providers\Anthropic as Base;
 use Aimeos\Prisma\Responses\TextResponse;
 use Aimeos\Prisma\Schema\Schema;
 use Aimeos\Prisma\Values\Mode;
+use Aimeos\Prisma\Values\RateLimit;
 
 
 class Anthropic extends Base implements Stream, Structure, Write
@@ -19,7 +20,7 @@ class Anthropic extends Base implements Stream, Structure, Write
         $options = $this->allowed( $options, ['citations', 'temperature', 'top_p', 'top_k', 'thinking', 'effort'] );
         $messages = array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $prompt, $files, $first )]] );
 
-        return $this->streamGenerate( $messages, $options );
+        return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $messages, $options, true ) );
     }
 
 
@@ -105,209 +106,14 @@ class Anthropic extends Base implements Stream, Structure, Write
 
 
     /**
-     * Forces an empty tool_use "input" ([]) back to an object ({}) so the resent message is accepted.
-     *
-     * @param array<int, array<string, mixed>> $content Assistant content blocks
-     * @return array<int, array<string, mixed>> Normalized content blocks
-     */
-    private function assistantContent( array $content ) : array
-    {
-        foreach( $content as &$block )
-        {
-            if( ( $block['type'] ?? '' ) === 'tool_use' && empty( $block['input'] ) ) {
-                $block['input'] = (object) [];
-            }
-        }
-
-        return $content;
-    }
-
-
-    /**
-     * Runs the Anthropic Messages tool loop, drained eagerly into a TextResponse.
-     *
-     * @param array<int, array<string, mixed>> $messages Chat messages
-     * @param array<string, mixed> $options Pre-filtered request options
-     */
-    private function generate( array $messages, array $options ) : TextResponse
-    {
-        return TextResponse::fromStream( fn( TextResponse $res ) => $this->runGenerate( $res, $messages, $options, false, $this->toolsParam() ) )->resolve();
-    }
-
-
-    /**
-     * Streams the Anthropic Messages tool loop as a lazy TextResponse.
-     *
-     * Lazy dual of generate(): iterate the returned response for live deltas and tool steps,
-     * or call any accessor to drain and assemble the final response.
-     *
-     * @param array<int, array<string, mixed>> $messages Chat messages
-     * @param array<string, mixed> $options Pre-filtered request options
-     */
-    private function streamGenerate( array $messages, array $options ) : TextResponse
-    {
-        $toolsParam = $this->toolsParam();
-        $params = $this->messageParams( $messages, $options, 1, true, $toolsParam );
-
-        return $this->streamResponse( 'v1/messages', $params, fn( $res, $body ) =>
-            $this->runGenerate( $res, $messages, $options, true, $toolsParam, $body )
-        );
-    }
-
-
-    /**
-     * Builds the request payload for one Anthropic Messages turn.
-     *
-     * @param array<int, array<string, mixed>> $messages Chat messages
-     * @param array<string, mixed> $options Provider specific options
-     * @param int $step Current step in the tool loop (1-based)
-     * @param bool $stream Whether to enable SSE streaming
-     * @param array<int, array<string, mixed>> $toolsParam Pre-built tools payload (hoisted out of the per-turn loop)
-     * @return array<string, mixed> Request payload
-     */
-    private function messageParams( array $messages, array $options, int $step, bool $stream, array $toolsParam ) : array
-    {
-        $params = [
-            'model' => $this->modelName( 'claude-opus-5-5' ),
-            'messages' => $messages,
-            'max_tokens' => $this->maxTokens() ?? 4096,
-        ] + ( $stream ? ['stream' => true] : [] ) + $options;
-
-        // the Messages API takes the effort level inside "output_config", beside a structured output format
-        if( isset( $params['effort'] ) ) {
-            $params['output_config'] = ['effort' => $params['effort']] + ( $params['output_config'] ?? [] );
-            unset( $params['effort'] );
-        }
-
-        // an explicit "thinking" option wins; otherwise withThinkingBudget() enables a fixed budget
-        if( !isset( $params['thinking'] ) && $this->reasoningEnabled() !== false && ( $thinkingBudget = $this->thinkingBudget() ) ) {
-            $params['thinking'] = ['type' => 'enabled', 'budget_tokens' => $thinkingBudget];
-        }
-
-        if( $system = $this->systemPrompt() ) {
-            $params['system'] = $system;
-        }
-
-        if( $toolsParam ) {
-            $params['tools'] = $toolsParam;
-
-            // apply the configured tool choice only on the first step, so the model can answer after
-            $toolChoice = $step === 1 ? match( $this->toolChoice() ) {
-                self::REQUIRED => ['type' => 'any'],
-                self::AUTO => ['type' => 'auto'],
-                default => null,
-            } : ['type' => 'auto'];
-
-            if( $toolChoice ) {
-                $params['tool_choice'] = $toolChoice;
-            }
-        }
-
-        return $params;
-    }
-
-
-    /**
-     * Runs the Anthropic Messages tool loop, optionally streaming.
-     *
-     * Single loop shared by write() (drained via generate()) and stream() (iterated lazily).
-     * The $stream flag selects the transport; tool calls always run through execStream(),
-     * pause_turn resumption is handled and the assembled result is folded into the response
-     * when the loop ends.
-     *
-     * @param TextResponse $res Response to populate when the loop ends
-     * @param array<int, array<string, mixed>> $messages Chat messages
-     * @param array<string, mixed> $options Pre-filtered request options
-     * @param bool $stream Whether to stream the generation over SSE
-     * @param array<int, array<string, mixed>> $toolsParam Pre-built tools payload, built once by the caller
-     * @param \Psr\Http\Message\StreamInterface|null $firstBody Eagerly opened body for the first streamed turn
-     * @return \Generator<int, mixed> Text deltas and tool steps (empty when not streaming)
-     */
-    private function runGenerate( TextResponse $res, array $messages, array $options, bool $stream, array $toolsParam, ?\Psr\Http\Message\StreamInterface $firstBody = null ) : \Generator
-    {
-        $allSteps = [];
-        $calls = [];
-        $rateLimit = null;
-        $texts = [];
-        /** @var array<string, mixed> $result */
-        $result = [];
-
-        for( $step = 1; $step <= $this->maxSteps(); $step++ )
-        {
-            if( $stream )
-            {
-                if( $firstBody !== null ) {
-                    $body = $firstBody;     // first turn reuses the eagerly opened body
-                    $firstBody = null;
-                } else {
-                    $params = $this->messageParams( $messages, $options, $step, true, $toolsParam );
-                    $body = $this->openStream( 'v1/messages', $params, $rateLimit );
-                }
-
-                $turn = $this->streamTurnMessage( $body );
-                yield from $turn;                       // answer text deltas
-                $result = $turn->getReturn();
-            }
-            else
-            {
-                $params = $this->messageParams( $messages, $options, $step, false, $toolsParam );
-                $result = $this->post( 'v1/messages', $params, $rateLimit );
-            }
-
-            $stepTexts = [];
-
-            /** @var array<int, array<string, mixed>> $contentBlocks */
-            $contentBlocks = $result['content'] ?? [];
-
-            foreach( $contentBlocks as $block )
-            {
-                if( ( $block['type'] ?? null ) === 'text' && isset( $block['text'] ) ) {
-                    $stepTexts[] = $block['text'];
-                }
-            }
-
-            // keep the last step that produced text so a tool-only final step doesn't discard it
-            $texts = $stepTexts ?: $texts;
-
-            $toolCalls = $this->toolCalls( $result );
-
-            if( !$toolCalls )
-            {
-                // stop_reason "pause_turn" means a long-running server-side tool needs another
-                // turn; resend the accumulated assistant content to resume instead of ending
-                if( ( $result['stop_reason'] ?? null ) === 'pause_turn' && $step < $this->maxSteps() ) {
-                    $messages[] = ['role' => 'assistant', 'content' => $this->assistantContent( $result['content'] ?? [] )];
-                    continue;
-                }
-
-                break;
-            }
-
-            $exec = $this->execStream( $toolCalls, $calls );
-            yield from $exec;                       // tool steps before and after execution
-            $toolResults = $exec->getReturn();
-
-            array_push( $allSteps, ...$toolResults );
-            $messages[] = ['role' => 'assistant', 'content' => $this->assistantContent( $result['content'] ?? [] )];
-            $messages = array_merge( $messages, $this->toolResults( $toolResults ) );
-        }
-
-        $this->applyMessage( $res, $result, $allSteps, $texts, $rateLimit );
-    }
-
-
-    /**
      * Populates a TextResponse from an Anthropic API result.
      *
      * Shared by the non-streaming and streaming paths so both assemble the same final response.
      *
      * @param TextResponse $res Response to populate
      * @param array<string, mixed> $result API response data
-     * @param array<int, \Aimeos\Prisma\Tools\Step> $allSteps Accumulated tool steps
-     * @param array<int, string|null> $texts Extracted text content
-     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Rate limit information
      */
-    private function applyMessage( TextResponse $res, array $result, array $allSteps, array $texts, ?\Aimeos\Prisma\Values\RateLimit $rateLimit ) : void
+    private function apply( TextResponse $res, array $result ) : void
     {
         $thinking = null;
         $citations = [];
@@ -340,10 +146,7 @@ class Anthropic extends Base implements Stream, Structure, Write
         /** @var array<string, mixed> $usage */
         $usage = $result['usage'] ?? [];
 
-        $res->addAll( $texts );
-
-        $res->withSteps( $allSteps )
-            ->withCitations( $citations )
+        $res->withCitations( $citations )
             ->withReason( match( $result['stop_reason'] ?? null ) {
                 'end_turn', 'stop_sequence' => TextResponse::STOP,
                 'tool_use', 'pause_turn' => TextResponse::TOOL,
@@ -352,12 +155,93 @@ class Anthropic extends Base implements Stream, Structure, Write
                 default => TextResponse::UNKNOWN,
             } )
             ->withUsage(
-                ( isset( $usage['input_tokens'] ) && is_numeric( $usage['input_tokens'] ) ? (float) $usage['input_tokens'] : 0 )
-                + ( isset( $usage['output_tokens'] ) && is_numeric( $usage['output_tokens'] ) ? (float) $usage['output_tokens'] : 0 ),
+                $this->tokens( $usage, ['input_tokens', 'output_tokens'] ),
                 $usage,
             )
-            ->withRateLimit( $rateLimit )
             ->withMeta( $meta );
+    }
+
+
+    /**
+     * Forces an empty tool_use "input" ([]) back to an object ({}) so the resent message is accepted.
+     *
+     * @param array<int, array<string, mixed>> $content Assistant content blocks
+     * @return array<int, array<string, mixed>> Normalized content blocks
+     */
+    private function assistantContent( array $content ) : array
+    {
+        foreach( $content as &$block )
+        {
+            if( ( $block['type'] ?? '' ) === 'tool_use' && empty( $block['input'] ) ) {
+                $block['input'] = (object) [];
+            }
+        }
+
+        return $content;
+    }
+
+
+    /**
+     * Runs the Anthropic Messages tool loop, drained eagerly into a TextResponse.
+     *
+     * @param array<int, array<string, mixed>> $messages Chat messages
+     * @param array<string, mixed> $options Pre-filtered request options
+     */
+    private function generate( array $messages, array $options ) : TextResponse
+    {
+        return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $messages, $options ) )->resolve();
+    }
+
+
+    /**
+     * Builds the request payload for one Anthropic Messages turn.
+     *
+     * @param array<int, array<string, mixed>> $messages Chat messages
+     * @param array<string, mixed> $options Provider specific options
+     * @param int $step Current step in the tool loop (1-based)
+     * @param bool $stream Whether to enable SSE streaming
+     * @return array<string, mixed> Request payload
+     */
+    private function messageParams( array $messages, array $options, int $step, bool $stream ) : array
+    {
+        $params = [
+            'model' => $this->modelName( 'claude-opus-5-5' ),
+            'messages' => $messages,
+            'max_tokens' => $this->maxTokens() ?? 4096,
+        ] + ( $stream ? ['stream' => true] : [] ) + $options;
+
+        // the Messages API takes the effort level inside "output_config", beside a structured output format
+        if( isset( $params['effort'] ) ) {
+            $params['output_config'] = ['effort' => $params['effort']] + ( $params['output_config'] ?? [] );
+            unset( $params['effort'] );
+        }
+
+        // an explicit "thinking" option wins; otherwise withThinkingBudget() enables a fixed budget
+        if( !isset( $params['thinking'] ) && $this->reasoningEnabled() !== false && ( $thinkingBudget = $this->thinkingBudget() ) ) {
+            $params['thinking'] = ['type' => 'enabled', 'budget_tokens' => $thinkingBudget];
+        }
+
+        if( $system = $this->systemPrompt() ) {
+            $params['system'] = $system;
+        }
+
+        if( $tools = $this->toolsParam() )
+        {
+            $params['tools'] = $tools;
+
+            // apply the configured tool choice only on the first step, so the model can answer after
+            $toolChoice = $step === 1 ? match( $this->toolChoice() ) {
+                self::REQUIRED => ['type' => 'any'],
+                self::AUTO => ['type' => 'auto'],
+                default => null,
+            } : ['type' => 'auto'];
+
+            if( $toolChoice ) {
+                $params['tool_choice'] = $toolChoice;
+            }
+        }
+
+        return $params;
     }
 
 
@@ -370,7 +254,7 @@ class Anthropic extends Base implements Stream, Structure, Write
      * @param \Psr\Http\Message\StreamInterface $body Open SSE body for this turn
      * @return \Generator<int, string, mixed, array<string, mixed>> Text deltas, returning the reassembled result
      */
-    private function streamTurnMessage( \Psr\Http\Message\StreamInterface $body ) : \Generator
+    private function read( \Psr\Http\Message\StreamInterface $body ) : \Generator
     {
         /** @var array<string, mixed> $message */
         $message = [];
@@ -378,9 +262,6 @@ class Anthropic extends Base implements Stream, Structure, Write
         $blocks = [];
         /** @var array<int, string> $buffers */
         $buffers = [];
-        $stopReason = null;
-        /** @var array<string, mixed> $usage */
-        $usage = [];
 
         foreach( $this->streamData( $body ) as $event )
         {
@@ -393,9 +274,6 @@ class Anthropic extends Base implements Stream, Structure, Write
                     // seed the result with the message envelope (id, model, role, ...) for meta()
                     /** @var array<string, mixed> $message */
                     $message = $event['message'] ?? [];
-                    /** @var array<string, mixed> $startUsage */
-                    $startUsage = $message['usage'] ?? [];
-                    $usage = $startUsage + $usage;
                     break;
 
                 case 'content_block_start':
@@ -411,7 +289,8 @@ class Anthropic extends Base implements Stream, Structure, Write
                     {
                         case 'text_delta':
                             $text = $delta['text'] ?? '';
-                            $blocks[$idx]['text'] = ( $blocks[$idx]['text'] ?? '' ) . $text;
+                            $blocks[$idx]['text'] ??= '';
+                            $blocks[$idx]['text'] .= $text;
 
                             if( $text !== '' ) {
                                 yield $text;
@@ -419,15 +298,18 @@ class Anthropic extends Base implements Stream, Structure, Write
                             break;
 
                         case 'input_json_delta':
-                            $buffers[$idx] = ( $buffers[$idx] ?? '' ) . ( $delta['partial_json'] ?? '' );
+                            $buffers[$idx] ??= '';
+                            $buffers[$idx] .= ( $delta['partial_json'] ?? '' );
                             break;
 
                         case 'thinking_delta':
-                            $blocks[$idx]['thinking'] = ( $blocks[$idx]['thinking'] ?? '' ) . ( $delta['thinking'] ?? '' );
+                            $blocks[$idx]['thinking'] ??= '';
+                            $blocks[$idx]['thinking'] .= ( $delta['thinking'] ?? '' );
                             break;
 
                         case 'signature_delta':
-                            $blocks[$idx]['signature'] = ( $blocks[$idx]['signature'] ?? '' ) . ( $delta['signature'] ?? '' );
+                            $blocks[$idx]['signature'] ??= '';
+                            $blocks[$idx]['signature'] .= ( $delta['signature'] ?? '' );
                             break;
 
                         case 'citations_delta':
@@ -445,10 +327,8 @@ class Anthropic extends Base implements Stream, Structure, Write
                     break;
 
                 case 'message_delta':
-                    $stopReason = $event['delta']['stop_reason'] ?? $stopReason;
-                    /** @var array<string, mixed> $deltaUsage */
-                    $deltaUsage = $event['usage'] ?? [];
-                    $usage = $deltaUsage + $usage;
+                    $message['stop_reason'] = $event['delta']['stop_reason'] ?? $message['stop_reason'] ?? null;
+                    $message['usage'] = (array) ( $event['usage'] ?? [] ) + (array) ( $message['usage'] ?? [] );
                     break;
             }
         }
@@ -456,9 +336,47 @@ class Anthropic extends Base implements Stream, Structure, Write
         ksort( $blocks );
 
         $message['content'] = array_values( $blocks );
-        $message['stop_reason'] = $stopReason;
-        $message['usage'] = $usage;
 
         return $message;
+    }
+
+
+    /**
+     * Runs the Anthropic Messages tool loop, streaming if requested.
+     *
+     * Single loop shared by write() (drained via generate()) and stream() (iterated lazily).
+     * A turn ending with stop_reason "pause_turn" is resumed within the same turn.
+     *
+     * @param TextResponse $res Response to populate when the loop ends
+     * @param array<int, array<string, mixed>> $messages Chat messages
+     * @param array<string, mixed> $options Pre-filtered request options
+     * @param bool $stream Whether to stream the turns
+     * @return \Generator<int, mixed> Text deltas and tool steps
+     */
+    private function run( TextResponse $res, array $messages, array $options, bool $stream = false ) : \Generator
+    {
+        $read = $stream ? $this->read( ... ) : null;
+
+        $turn = function( int &$step, array &$messages, ?RateLimit &$rateLimit ) use ( $options, $stream, $read ) {
+            $result = yield from $this->turn( 'v1/messages', $this->messageParams( $messages, $options, $step, $stream ), $read, $rateLimit );
+
+            // "pause_turn" means a long-running server-side tool needs another request; resend
+            // the accumulated assistant content to resume instead of ending with a partial answer
+            while( ( $result['stop_reason'] ?? null ) === 'pause_turn' && $step < $this->maxSteps() )
+            {
+                $messages[] = ['role' => 'assistant', 'content' => $this->assistantContent( $result['content'] ?? [] )];
+                $params = $this->messageParams( $messages, $options, ++$step, $stream );
+                $result = yield from $this->turn( 'v1/messages', $params, $read, $rateLimit );
+            }
+
+            return $result;
+        };
+
+        $this->apply( $res, yield from $this->toolLoop( $res, $messages, $turn,
+            fn( array $result ) => [$this->texts( $result['content'] ?? [] ), $this->toolCalls( $result )],
+            fn( array $messages, array $result, array $steps ) => array_merge( $messages, [
+                ['role' => 'assistant', 'content' => $this->assistantContent( $result['content'] ?? [] )]
+            ], $this->toolResults( $steps ) )
+        ) );
     }
 }

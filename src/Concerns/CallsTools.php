@@ -2,35 +2,18 @@
 
 namespace Aimeos\Prisma\Concerns;
 
+use Aimeos\Prisma\Responses\TextResponse;
 use Aimeos\Prisma\Tools\Concurrency\Concurrency;
 use Aimeos\Prisma\Tools\Step;
 
 
 /**
  * Calling tools from providers.
+ *
+ * Requires the using class to also use HasTools.
  */
 trait CallsTools
 {
-    /**
-     * Executes tool calls and collects results.
-     *
-     * Thin wrapper around execStream() for the non-streaming tool loop: drains the
-     * generator and returns the completed steps in the model's call order.
-     *
-     * @param array<int, array<string, mixed>> $toolCalls Tool calls from the model
-     * @param array<string, int> $calls Remaining calls per tool name (by reference)
-     * @return array<int, Step> Tool execution results
-     */
-    protected function execTools( array $toolCalls, array &$calls ) : array
-    {
-        $steps = $this->execStream( $toolCalls, $calls );
-
-        foreach( $steps as $step ) {} // drain to execute the tools
-
-        return $steps->getReturn();
-    }
-
-
     /**
      * Executes tool calls and yields each step before and after execution.
      *
@@ -187,6 +170,57 @@ trait CallsTools
         }
 
         return $tools;
+    }
+
+
+    /**
+     * Runs the tool loop until the model stops calling tools or the maximum steps are reached.
+     *
+     * Each step requests one turn, executes the returned tool calls and folds the assistant turn and
+     * the tool results back into the messages. Text deltas of the turns and the tool steps before and
+     * after execution are yielded; texts of the last step producing any are kept so a tool-only final
+     * step doesn't discard the partial answer. The texts, tool steps and rate limit are added to the
+     * response, so the caller only maps the provider specific parts of the last result.
+     *
+     * @param TextResponse $res Response to populate when the loop ends
+     * @param array<int, array<string, mixed>> $messages Initial messages
+     * @param \Closure $turn Runs one turn as fn( int &$step, array &$messages, ?RateLimit &$rateLimit ) : \Generator yielding text deltas and returning the result; may add messages and advance $step for extra requests (e.g. resumed turns)
+     * @param \Closure $parse Returns the texts and tool calls of a result as fn( array $result ) : array{array<int, string>, array<int, array<string, mixed>>}
+     * @param \Closure $append Returns the messages with the assistant turn and tool results appended as fn( array $messages, array $result, array $steps ) : array
+     * @return \Generator<int, mixed, mixed, array<string, mixed>> Text deltas and tool steps, returning the last result
+     */
+    protected function toolLoop( TextResponse $res, array $messages, \Closure $turn, \Closure $parse, \Closure $append ) : \Generator
+    {
+        $allSteps = [];
+        $calls = [];
+        $rateLimit = null;
+        $result = [];
+        $texts = [];
+
+        for( $step = 1; $step <= $this->maxSteps(); $step++ )
+        {
+            /** @var array<string, mixed> $result */
+            $result = yield from $turn( $step, $messages, $rateLimit );
+
+            /** @var array{array<int, string>, array<int, array<string, mixed>>} $parsed */
+            $parsed = $parse( $result );
+            [$stepTexts, $toolCalls] = $parsed;
+            $texts = $stepTexts ?: $texts;
+
+            if( !$toolCalls ) {
+                break;
+            }
+
+            $steps = yield from $this->execStream( $toolCalls, $calls );
+
+            array_push( $allSteps, ...$steps );
+            /** @var array<int, array<string, mixed>> $messages */
+            $messages = $append( $messages, $result, $steps );
+        }
+
+        $res->addAll( $texts )->withSteps( $allSteps )->withRateLimit( $rateLimit );
+
+        return $result;
     }
 
 

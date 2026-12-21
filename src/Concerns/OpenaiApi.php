@@ -7,6 +7,8 @@ use Aimeos\Prisma\Values\Mode;
 
 /**
  * OpenAI-compatible API methods for chat completions and responses.
+ *
+ * Requires a Base provider using CallsTools.
  */
 trait OpenaiApi
 {
@@ -45,7 +47,7 @@ trait OpenaiApi
         $promise = $this->client()->postAsync( $endpoint, ['json' => $params] );
 
         return \Aimeos\Prisma\Responses\TextResponse::fromStream(
-            fn( \Aimeos\Prisma\Responses\TextResponse $res ) => $this->runCompletions( $res, $endpoint, $defaultModel, $messages, $options, null, $promise )
+            fn( \Aimeos\Prisma\Responses\TextResponse $res ) => $this->runCompletions( $res, $endpoint, $defaultModel, $messages, $options, false, $promise )
         );
     }
 
@@ -64,10 +66,8 @@ trait OpenaiApi
      */
     protected function streamCompletions( string $endpoint, string $defaultModel, array $messages, array $options ) : \Aimeos\Prisma\Responses\TextResponse
     {
-        $params = $this->completionParams( $defaultModel, $messages, $options, 1, true );
-
-        return $this->streamResponse( $endpoint, $params, fn( $res, $body ) =>
-            $this->runCompletions( $res, $endpoint, $defaultModel, $messages, $options, $body )
+        return \Aimeos\Prisma\Responses\TextResponse::fromStream(
+            fn( \Aimeos\Prisma\Responses\TextResponse $res ) => $this->runCompletions( $res, $endpoint, $defaultModel, $messages, $options, true )
         );
     }
 
@@ -149,93 +149,39 @@ trait OpenaiApi
 
 
     /**
-     * Runs the chat completions tool loop, optionally streaming.
+     * Runs the chat completions tool loop, streaming if requested.
      *
      * Single loop shared by write() (drained via completions()) and stream() (iterated lazily).
-     * A primed $firstBody selects the streaming transport; tool calls always run through
-     * execStream() and the assembled result is folded into the response when the loop ends.
      *
      * @param \Aimeos\Prisma\Responses\TextResponse $res Response to populate when the loop ends
      * @param string $endpoint API endpoint path
      * @param string $defaultModel Default model name
      * @param array<int, array<string, mixed>> $messages Chat messages
      * @param array<string, mixed> $options Provider specific options
-     * @param \Psr\Http\Message\StreamInterface|null $firstBody Eagerly opened body for the first streamed turn; its presence enables streaming
-     * @param \GuzzleHttp\Promise\PromiseInterface|null $firstResponse Already sent request of the first non-streamed turn
-     * @return \Generator<int, mixed> Text deltas and tool steps (empty when not streaming)
+     * @param bool $stream Whether to stream the turns
+     * @param \GuzzleHttp\Promise\PromiseInterface|null $sent Already sent request of the first turn
+     * @return \Generator<int, mixed> Text deltas and tool steps
      */
-    protected function runCompletions( \Aimeos\Prisma\Responses\TextResponse $res, string $endpoint, string $defaultModel, array $messages, array $options, ?\Psr\Http\Message\StreamInterface $firstBody = null, ?\GuzzleHttp\Promise\PromiseInterface $firstResponse = null ) : \Generator
+    protected function runCompletions( \Aimeos\Prisma\Responses\TextResponse $res, string $endpoint, string $defaultModel, array $messages, array $options, bool $stream = false, ?\GuzzleHttp\Promise\PromiseInterface $sent = null ) : \Generator
     {
-        $stream = $firstBody !== null;
-        $allSteps = [];
-        $calls = [];
-        $texts = [];
-        /** @var array<string, mixed> $result */
-        $result = [];
-        $rateLimit = null;
+        $read = $stream ? $this->readCompletion( ... ) : null;
 
-        for( $step = 1; $step <= $this->maxSteps(); $step++ )
-        {
-            $params = $this->completionParams( $defaultModel, $messages, $options, $step, $stream );
-
-            $turn = $this->completionTurn( $endpoint, $params, $stream, $firstBody, $firstResponse, $rateLimit );
-            yield from $turn;                       // answer text deltas
-            $result = $turn->getReturn();
-            $firstBody = $firstResponse = null;     // consumed by the first turn
-
-            // keep the last step that produced text so a tool-only final step doesn't discard it
-            $texts = $this->completionTexts( $result ) ?: $texts;
-            $toolCalls = $this->toolCalls( $result );
-
-            if( !$toolCalls ) {
-                break;
+        $turn = function( int $step, array $messages, ?\Aimeos\Prisma\Values\RateLimit &$rateLimit ) use ( $endpoint, $defaultModel, $options, $stream, $read, &$sent ) {
+            if( $sent )
+            {
+                [$promise, $sent] = [$sent, null]; // only the first turn was sent already
+                return $this->received( $promise->wait(), $rateLimit );
             }
 
-            /** @var array<int, array<string, mixed>> $choices */
-            $choices = $result['choices'] ?? [];
-            $exec = $this->execStream( $toolCalls, $calls );
-            yield from $exec;                       // tool steps before and after execution
-            $toolResults = $exec->getReturn();
+            return yield from $this->turn( $endpoint, $this->completionParams( $defaultModel, $messages, $options, $step, $stream ), $read, $rateLimit );
+        };
 
-            array_push( $allSteps, ...$toolResults );
-            $messages[] = $choices[0]['message'] ?? ['role' => 'assistant', 'content' => null];
-            $messages = array_merge( $messages, $this->toolResults( $toolResults ) );
-        }
-
-        $this->applyCompletion( $res, $result, $allSteps, $texts, $rateLimit );
-    }
-
-
-    /**
-     * Runs one chat completions turn over HTTP, yielding answer deltas and returning the result.
-     *
-     * Streaming opens (or reuses the primed first) SSE body and yields each delta via
-     * readCompletion(), non-streaming POSTs once. Both return a result shaped like a regular
-     * chat completions response so the shared loop and result builder can reuse it.
-     *
-     * @param string $endpoint API endpoint path
-     * @param array<string, mixed> $params Request payload for this turn
-     * @param bool $stream Whether to stream the turn over SSE
-     * @param \Psr\Http\Message\StreamInterface|null $firstBody Eagerly opened body reused for the first streamed turn
-     * @param \GuzzleHttp\Promise\PromiseInterface|null $firstResponse Already sent request reused for the first non-streamed turn
-     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Updated with this turn's rate limit
-     * @return \Generator<int, string, mixed, array<string, mixed>> Text deltas, returning the result envelope
-     */
-    private function completionTurn( string $endpoint, array $params, bool $stream, ?\Psr\Http\Message\StreamInterface $firstBody, ?\GuzzleHttp\Promise\PromiseInterface $firstResponse, ?\Aimeos\Prisma\Values\RateLimit &$rateLimit ) : \Generator
-    {
-        if( $firstResponse ) {
-            return $this->received( $firstResponse->wait(), $rateLimit );
-        }
-
-        if( !$stream ) {
-            return $this->post( $endpoint, $params, $rateLimit );
-        }
-
-        $body = $firstBody ?? $this->openStream( $endpoint, $params, $rateLimit );
-        $turn = $this->readCompletion( $body );
-        yield from $turn;
-
-        return $turn->getReturn();
+        $this->applyCompletion( $res, yield from $this->toolLoop( $res, $messages, $turn,
+            fn( array $result ) => [$this->completionTexts( $result ), $this->toolCalls( $result )],
+            fn( array $messages, array $result, array $steps ) => array_merge( $messages, [
+                $result['choices'][0]['message'] ?? ['role' => 'assistant', 'content' => null]
+            ], $this->toolResults( $steps ) )
+        ) );
     }
 
 
@@ -284,12 +230,7 @@ trait OpenaiApi
             'input' => array_values( $inputs ),
         ] + ( $size ? [$sizeParam => $size] : [] ) + $options;
 
-        $response = $this->client()->post( $endpoint, ['json' => $request] );
-
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->post( $endpoint, $request );
 
         /** @var array<int, array<string, mixed>> $items */
         $items = $data['data'] ?? [];
@@ -426,10 +367,8 @@ trait OpenaiApi
      */
     protected function streamResponses( string $endpoint, string $defaultModel, array $messages, array $options ) : \Aimeos\Prisma\Responses\TextResponse
     {
-        $params = $this->responseParams( $defaultModel, $messages, $options, 1, true );
-
-        return $this->streamResponse( $endpoint, $params, fn( $res, $body ) =>
-            $this->runResponses( $res, $endpoint, $defaultModel, $messages, $options, $body )
+        return \Aimeos\Prisma\Responses\TextResponse::fromStream(
+            fn( \Aimeos\Prisma\Responses\TextResponse $res ) => $this->runResponses( $res, $endpoint, $defaultModel, $messages, $options, true )
         );
     }
 
@@ -470,59 +409,31 @@ trait OpenaiApi
 
 
     /**
-     * Runs the Responses API tool loop, optionally streaming.
+     * Runs the Responses API tool loop, streaming if requested.
      *
      * Single loop shared by write() (drained via responses()) and stream() (iterated lazily).
-     * A primed $firstBody selects the streaming transport; tool calls always run through
-     * execStream() and the assembled result is folded into the response when the loop ends.
      *
      * @param \Aimeos\Prisma\Responses\TextResponse $res Response to populate when the loop ends
      * @param string $endpoint API endpoint path
      * @param string $defaultModel Default model name
      * @param array<int, array<string, mixed>> $messages Input items
      * @param array<string, mixed> $options Provider specific options
-     * @param \Psr\Http\Message\StreamInterface|null $firstBody Eagerly opened body for the first streamed turn; its presence enables streaming
-     * @return \Generator<int, mixed> Text deltas and tool steps (empty when not streaming)
+     * @param bool $stream Whether to stream the turns
+     * @return \Generator<int, mixed> Text deltas and tool steps
      */
-    protected function runResponses( \Aimeos\Prisma\Responses\TextResponse $res, string $endpoint, string $defaultModel, array $messages, array $options, ?\Psr\Http\Message\StreamInterface $firstBody = null ) : \Generator
+    protected function runResponses( \Aimeos\Prisma\Responses\TextResponse $res, string $endpoint, string $defaultModel, array $messages, array $options, bool $stream = false ) : \Generator
     {
-        $stream = $firstBody !== null;
-        $allSteps = [];
-        $calls = [];
-        $texts = [];
-        /** @var array<string, mixed> $result */
-        $result = [];
-        $rateLimit = null;
+        $read = $stream ? $this->readResponse( ... ) : null;
 
-        for( $step = 1; $step <= $this->maxSteps(); $step++ )
-        {
-            $params = $this->responseParams( $defaultModel, $messages, $options, $step, $stream );
+        $turn = function( int $step, array $messages, ?\Aimeos\Prisma\Values\RateLimit &$rateLimit ) use ( $endpoint, $defaultModel, $options, $stream, $read ) {
+            return $this->turn( $endpoint, $this->responseParams( $defaultModel, $messages, $options, $step, $stream ), $read, $rateLimit );
+        };
 
-            $turn = $this->responseTurn( $endpoint, $params, $stream, $firstBody, $rateLimit );
-            yield from $turn;                       // answer text deltas
-            $result = $turn->getReturn();
-            $firstBody = null;                      // consumed by the first turn
-
-            /** @var array<int, array<string, mixed>> $output */
-            $output = $result['output'] ?? [];
-            $parsed = $this->responseData( $output );
-            // keep the last step that produced text so a tool-only final step doesn't discard it
-            $texts = $parsed['texts'] ?: $texts;
-
-            if( !$parsed['toolCalls'] ) {
-                break;
-            }
-
-            $exec = $this->execStream( $parsed['toolCalls'], $calls );
-            yield from $exec;                       // tool steps before and after execution
-            $toolResults = $exec->getReturn();
-
-            array_push( $allSteps, ...$toolResults );
-            // Responses API expects the output items appended as top-level input items
-            $messages = array_merge( $messages, $this->replay( $output ), $this->responseSteps( $toolResults ) );
-        }
-
-        $this->applyResponse( $res, $result, $allSteps, $texts, $rateLimit );
+        // Responses API expects the output items appended as top-level input items
+        $this->applyResponse( $res, yield from $this->toolLoop( $res, $messages, $turn,
+            fn( array $result ) => $this->responseData( $result['output'] ?? [] ),
+            fn( array $messages, array $result, array $steps ) => array_merge( $messages, $this->replay( $result['output'] ?? [] ), $this->responseSteps( $steps ) )
+        ) );
     }
 
 
@@ -535,34 +446,6 @@ trait OpenaiApi
     protected function replay( array $output ) : array
     {
         return $output;
-    }
-
-
-    /**
-     * Runs one Responses API turn over HTTP, yielding answer deltas and returning the result.
-     *
-     * Streaming opens (or reuses the primed first) SSE body and yields each delta via
-     * readResponse(), non-streaming POSTs once. Both return the final response envelope so the
-     * shared loop and result builder can reuse it.
-     *
-     * @param string $endpoint API endpoint path
-     * @param array<string, mixed> $params Request payload for this turn
-     * @param bool $stream Whether to stream the turn over SSE
-     * @param \Psr\Http\Message\StreamInterface|null $firstBody Eagerly opened body reused for the first streamed turn
-     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Updated with this turn's rate limit
-     * @return \Generator<int, string, mixed, array<string, mixed>> Text deltas, returning the result envelope
-     */
-    private function responseTurn( string $endpoint, array $params, bool $stream, ?\Psr\Http\Message\StreamInterface $firstBody, ?\Aimeos\Prisma\Values\RateLimit &$rateLimit ) : \Generator
-    {
-        if( !$stream ) {
-            return $this->post( $endpoint, $params, $rateLimit );
-        }
-
-        $body = $firstBody ?? $this->openStream( $endpoint, $params, $rateLimit );
-        $turn = $this->readResponse( $body );
-        yield from $turn;
-
-        return $turn->getReturn();
     }
 
 
@@ -798,12 +681,9 @@ trait OpenaiApi
      *
      * @param \Aimeos\Prisma\Responses\TextResponse $res Response to populate
      * @param array<string, mixed> $result API response data
-     * @param array<int, \Aimeos\Prisma\Tools\Step> $allSteps Accumulated tool steps
-     * @param array<int, string|null> $texts Extracted text content
-     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Rate limit information
      * @return void No return value; updates the supplied response
      */
-    private function applyCompletion( \Aimeos\Prisma\Responses\TextResponse $res, array $result, array $allSteps, array $texts, ?\Aimeos\Prisma\Values\RateLimit $rateLimit ) : void
+    private function applyCompletion( \Aimeos\Prisma\Responses\TextResponse $res, array $result ) : void
     {
         /** @var array<int, array<string, mixed>> $choices */
         $choices = $result['choices'] ?? [];
@@ -826,13 +706,9 @@ trait OpenaiApi
         /** @var array<string, mixed> $usage */
         $usage = $result['usage'] ?? [];
 
-        $res->addAll( $texts );
-
-        $res->withSteps( $allSteps )
-            ->withCitations( $this->completionCitations( $result ) )
+        $res->withCitations( $this->completionCitations( $result ) )
             ->withReason( $this->completionReason( $choices[0]['finish_reason'] ?? null ) )
-            ->withUsage( $this->usageTokens( $usage ), $usage )
-            ->withRateLimit( $rateLimit )
+            ->withUsage( $this->tokens( $usage, ['total_tokens'] ), $usage )
             ->withMeta( $meta );
     }
 
@@ -872,18 +748,6 @@ trait OpenaiApi
             'content_filter' => \Aimeos\Prisma\Responses\TextResponse::CONTENT,
             default => \Aimeos\Prisma\Responses\TextResponse::UNKNOWN,
         };
-    }
-
-
-    /**
-     * Extracts the total token count from a usage block, or null when absent.
-     *
-     * @param array<string, mixed> $usage Usage block
-     * @return float|null Total tokens used
-     */
-    private function usageTokens( array $usage ) : ?float
-    {
-        return isset( $usage['total_tokens'] ) && is_numeric( $usage['total_tokens'] ) ? (float) $usage['total_tokens'] : null;
     }
 
 
@@ -981,7 +845,7 @@ trait OpenaiApi
      * Parses texts and tool calls from the Responses API output.
      *
      * @param array<int, array<string, mixed>> $output Response output blocks
-     * @return array{texts: array<int, string>, toolCalls: array<int, array<string, mixed>>} Parsed data
+     * @return array{array<int, string>, array<int, array<string, mixed>>} Texts and tool calls
      */
     private function responseData( array $output ) : array
     {
@@ -999,17 +863,10 @@ trait OpenaiApi
                 continue;
             }
 
-            foreach( $data['content'] ?? [] as $content )
-            {
-                $text = $content['text'] ?? null;
-
-                if( $text !== null && $text !== '' ) {
-                    $texts[] = $text;
-                }
-            }
+            array_push( $texts, ...$this->texts( $data['content'] ?? [] ) );
         }
 
-        return ['texts' => $texts, 'toolCalls' => $toolCalls];
+        return [$texts, $toolCalls];
     }
 
 
@@ -1076,17 +933,15 @@ trait OpenaiApi
      * Populates a TextResponse from a Responses API result.
      *
      * Shared by the non-streaming and streaming paths so both assemble the same final response.
+     * Must run after toolLoop() added the texts, which the citation offsets refer to.
      *
      * @param \Aimeos\Prisma\Responses\TextResponse $res Response to populate
      * @param array<string, mixed> $result API response data
-     * @param array<int, \Aimeos\Prisma\Tools\Step> $allSteps Accumulated tool steps
-     * @param array<int, string|null> $texts Extracted text content
-     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Rate limit information
      * @return void No return value; updates the supplied response
      */
-    private function applyResponse( \Aimeos\Prisma\Responses\TextResponse $res, array $result, array $allSteps, array $texts, ?\Aimeos\Prisma\Values\RateLimit $rateLimit ) : void
+    private function applyResponse( \Aimeos\Prisma\Responses\TextResponse $res, array $result ) : void
     {
-        $parsed = $this->responseOutput( $result['output'] ?? [], $texts );
+        $parsed = $this->responseOutput( $result['output'] ?? [], array_values( $res->texts() ) );
 
         $meta = $result;
         unset( $meta['output'], $meta['usage'] );
@@ -1098,13 +953,9 @@ trait OpenaiApi
         /** @var array<string, mixed> $usage */
         $usage = $result['usage'] ?? [];
 
-        $res->addAll( $texts );
-
-        $res->withSteps( $allSteps )
-            ->withCitations( $parsed['citations'] )
+        $res->withCitations( $parsed['citations'] )
             ->withReason( $this->responseReason( $result['status'] ?? null ) )
-            ->withUsage( $this->usageTokens( $usage ), $usage )
-            ->withRateLimit( $rateLimit )
+            ->withUsage( $this->tokens( $usage, ['total_tokens'] ), $usage )
             ->withMeta( $meta );
     }
 
@@ -1190,9 +1041,7 @@ trait OpenaiApi
             /** @var array<string, mixed> $choice */
             $choice = $event['choices'][0] ?? [];
 
-            if( isset( $choice['finish_reason'] ) ) {
-                $finish = $choice['finish_reason'];
-            }
+            $finish = $choice['finish_reason'] ?? $finish;
 
             /** @var array<string, mixed> $delta */
             $delta = $choice['delta'] ?? [];
@@ -1221,17 +1070,9 @@ trait OpenaiApi
                 $current = $i;
                 $tools[$i] ??= ['id' => null, 'type' => 'function', 'function' => ['name' => '', 'arguments' => '']];
 
-                if( isset( $call['id'] ) ) {
-                    $tools[$i]['id'] = $call['id'];
-                }
-
-                if( isset( $call['function']['name'] ) ) {
-                    $tools[$i]['function']['name'] = $call['function']['name'];
-                }
-
-                if( isset( $call['function']['arguments'] ) ) {
-                    $tools[$i]['function']['arguments'] .= $call['function']['arguments'];
-                }
+                $tools[$i]['id'] = $call['id'] ?? $tools[$i]['id'];
+                $tools[$i]['function']['name'] = $call['function']['name'] ?? $tools[$i]['function']['name'];
+                $tools[$i]['function']['arguments'] .= $call['function']['arguments'] ?? '';
             }
         }
 

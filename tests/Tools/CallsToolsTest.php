@@ -178,7 +178,7 @@ class CallsToolsTest extends TestCase
 
 
     /**
-     * Returns a harness exposing execTools() with the given concurrency strategy.
+     * Returns a harness draining execStream() with the given concurrency strategy.
      */
     private function harness( object $concurrency ) : object
     {
@@ -193,7 +193,11 @@ class CallsToolsTest extends TestCase
              */
             public function exec( array $toolCalls, array &$calls ) : array
             {
-                return $this->execTools( $toolCalls, $calls );
+                $steps = $this->execStream( $toolCalls, $calls );
+
+                foreach( $steps as $step ) {} // drain to execute the tools
+
+                return $steps->getReturn();
             }
         };
 

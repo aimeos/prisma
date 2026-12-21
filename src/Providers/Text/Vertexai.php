@@ -50,12 +50,7 @@ class Vertexai extends Gemini
         $instances = array_map( fn( string $text ) => ['content' => $text] + $allowed, array_values( $texts ) );
         $request = ['instances' => $instances] + ( $size ? ['parameters' => ['outputDimensionality' => $size]] : [] );
 
-        $response = $this->client()->post( $this->modelPath( $model ) . ':predict', ['json' => $request] );
-
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->post( $this->modelPath( $model ) . ':predict', $request );
 
         /** @var array<int, array<string, mixed>> $predictions */
         $predictions = $data['predictions'] ?? [];
@@ -66,25 +61,13 @@ class Vertexai extends Gemini
     }
 
 
-    protected function generateEndpoint( ?string $model ) : string
-    {
-        return $this->modelPath( $model ) . ':generateContent';
-    }
-
-
-    protected function streamEndpoint( ?string $model ) : string
-    {
-        return $this->modelPath( $model ) . ':streamGenerateContent?alt=sse';
-    }
-
-
     /**
      * Builds the Vertex AI publisher model path for the configured project and region.
      *
      * @param string|null $model Model name
      * @return string Model resource path
      */
-    private function modelPath( ?string $model ) : string
+    protected function modelPath( ?string $model ) : string
     {
         return 'v1/projects/' . $this->projectid . '/locations/' . $this->region . '/publishers/google/models/' . $model;
     }

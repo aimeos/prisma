@@ -625,7 +625,7 @@ class AnthropicTest extends TestCase
     public function testWriteToolLoopPreservesCallOrder() : void
     {
         // alpha runs sequentially, beta concurrently; without order preservation
-        // execTools would return beta before alpha and mismatch the call order.
+        // execStream would return beta before alpha and mismatch the call order.
         $alpha = \Aimeos\Prisma\Tools::make( 'alpha', 'A', Schema::for( 'alpha', [] ), fn() => 'A' );
         $beta = \Aimeos\Prisma\Tools::make( 'beta', 'B', Schema::for( 'beta', [] ), fn() => 'B' )->concurrent();
 

@@ -5,6 +5,8 @@ namespace Aimeos\Prisma\Concerns;
 
 /**
  * Server-Sent Events (SSE) streaming for providers.
+ *
+ * Requires the using class to also use HasHttpClient and HasHttpResponse.
  */
 trait HasHttpStream
 {
@@ -18,8 +20,8 @@ trait HasHttpStream
     /**
      * Opens a streaming POST request and returns its already-validated body.
      *
-     * Validates the response and captures the rate limit eagerly, so HTTP, auth and rate-limit
-     * errors surface at the call site instead of later when the unread body is consumed.
+     * Validates the response and captures the rate limit before the body is read, so HTTP, auth
+     * and rate-limit errors are thrown when the stream is opened, not while its body is consumed.
      *
      * @param string $endpoint API endpoint path
      * @param array<string, mixed> $params Request payload
@@ -31,7 +33,7 @@ trait HasHttpStream
         $response = $this->client()->post( $endpoint, [
             'json' => $params,
             'stream' => true,
-            'timeout' => $this->streamMaxDuration, // connecting and waiting for the headers, readLines() bounds the whole stream
+            'timeout' => $this->streamMaxDuration, // connecting and waiting for the headers, readChunks() bounds the whole stream
             'read_timeout' => $this->streamReadTimeout,
         ] );
 
@@ -59,6 +61,49 @@ trait HasHttpStream
 
 
     /**
+     * Reads the stream and yields each received chunk.
+     *
+     * Bounds the whole stream by its duration and size, because the read timeout only bounds
+     * each single read.
+     *
+     * @param \Psr\Http\Message\StreamInterface $body Response body stream
+     * @return \Generator<int, string> Received chunks
+     * @throws \Aimeos\Prisma\Exceptions\PrismaException When the stream stalls before end of data, takes too long or is too large
+     */
+    protected function readChunks( \Psr\Http\Message\StreamInterface $body ) : \Generator
+    {
+        $deadline = microtime( true ) + $this->streamMaxDuration;
+        $total = 0; // bytes read so far for this stream
+
+        while( !$body->eof() )
+        {
+            $chunk = $body->read( 8192 );
+
+            if( $chunk === '' ) {
+                break; // end of stream or a stalled read - distinguished after the loop
+            }
+
+            if( microtime( true ) > $deadline ) {
+                throw new \Aimeos\Prisma\Exceptions\PrismaException( 'Stream exceeds the maximum duration of ' . $this->streamMaxDuration . ' seconds' );
+            }
+
+            // bound the whole stream so a runaway or hostile response cannot grow unboundedly
+            if( ( $total += strlen( $chunk ) ) > $this->maxResponseSize() ) {
+                throw new \Aimeos\Prisma\Exceptions\PrismaException( 'Stream exceeds the maximum allowed size of ' . $this->maxResponseSize() . ' bytes' );
+            }
+
+            yield $chunk;
+        }
+
+        // An empty read before EOF is only a stall when the per-read inactivity timeout
+        // actually elapsed; any other empty read is treated as a clean end.
+        if( !$body->eof() && ( $body->getMetadata( 'timed_out' ) ?? false ) ) {
+            throw new \Aimeos\Prisma\Exceptions\PrismaException( 'Stream stalled: no data received within the read timeout' );
+        }
+    }
+
+
+    /**
      * Validates a non-streamed response and returns its decoded body.
      *
      * @param \Psr\Http\Message\ResponseInterface $response Received response
@@ -72,28 +117,6 @@ trait HasHttpStream
         $rateLimit = $this->getRateLimit( $response ) ?? $rateLimit;
 
         return $this->fromJson( $response );
-    }
-
-
-    /**
-     * Opens a streaming request eagerly and wraps the tool loop as a lazy TextResponse.
-     *
-     * Opens and validates the first request up front (so HTTP, auth and rate-limit errors
-     * surface at the call site), then hands the open body to the provider's turn loop, which
-     * runs lazily inside the returned response.
-     *
-     * @param string $endpoint API endpoint path
-     * @param array<string, mixed> $firstParams Request payload for the eagerly opened first turn
-     * @param \Closure(\Aimeos\Prisma\Responses\TextResponse, \Psr\Http\Message\StreamInterface): \Generator<int, mixed> $loop Turn loop receiving the response and the open first-turn body
-     * @return \Aimeos\Prisma\Responses\TextResponse Lazy streaming text response
-     */
-    protected function streamResponse( string $endpoint, array $firstParams, \Closure $loop ) : \Aimeos\Prisma\Responses\TextResponse
-    {
-        $body = $this->openStream( $endpoint, $firstParams, $rateLimit );
-
-        return \Aimeos\Prisma\Responses\TextResponse::fromStream(
-            fn( \Aimeos\Prisma\Responses\TextResponse $res ) => $loop( $res, $body )
-        )->withRateLimit( $rateLimit );
     }
 
 
@@ -145,6 +168,44 @@ trait HasHttpStream
 
 
     /**
+     * Validates a server-supplied slot index used as a streaming accumulator key.
+     *
+     * Anything outside 0..$count (an existing slot or the next new one) falls back to $default,
+     * so a malformed or hostile index cannot inflate the accumulator with a huge or sparse key.
+     *
+     * @param mixed $index Raw index from the event
+     * @param int $count Number of slots allocated so far
+     * @param int $default Slot to use when the index is invalid
+     * @return int Validated slot index
+     */
+    protected function streamSlot( mixed $index, int $count, int $default ) : int
+    {
+        return ( is_int( $index ) && $index >= 0 && $index <= $count ) ? $index : $default;
+    }
+
+
+    /**
+     * Runs one request turn, streamed if a reader is passed.
+     *
+     * Streamed turns yield the text deltas of the reader.
+     *
+     * @param string $endpoint API endpoint path
+     * @param array<string, mixed> $params Request payload
+     * @param \Closure|null $read Reads an open stream as fn( StreamInterface $body ) : \Generator yielding text deltas and returning the result
+     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Updated with the rate limit of this turn
+     * @return \Generator<int, string, mixed, array<string, mixed>> Text deltas, returning the result
+     */
+    protected function turn( string $endpoint, array $params, ?\Closure $read, ?\Aimeos\Prisma\Values\RateLimit &$rateLimit ) : \Generator
+    {
+        if( !$read ) {
+            return $this->post( $endpoint, $params, $rateLimit );
+        }
+
+        return yield from $read( $this->openStream( $endpoint, $params, $rateLimit ) );
+    }
+
+
+    /**
      * Reads the stream in chunks and yields each complete line without its newline.
      *
      * Buffers reads (a chunk can end mid-line), carries the trailing partial line into the
@@ -153,34 +214,15 @@ trait HasHttpStream
      *
      * @param \Psr\Http\Message\StreamInterface $body Response body stream
      * @return \Generator<int, string> Complete lines
-     * @throws \Aimeos\Prisma\Exceptions\PrismaException When the stream stalls before end of data or takes too long
      */
     private function readLines( \Psr\Http\Message\StreamInterface $body ) : \Generator
     {
-        // the read timeout only bounds each read, so a trickling stream is bounded by its duration
-        $deadline = microtime( true ) + $this->streamMaxDuration;
         $buffer = '';
         $start = 0; // first byte not yet flushed as a line
         $scan = 0;  // next byte to search for a newline
-        $total = 0; // bytes read so far for this stream
 
-        while( !$body->eof() )
+        foreach( $this->readChunks( $body ) as $chunk )
         {
-            $chunk = $body->read( 8192 );
-
-            if( $chunk === '' ) {
-                break; // end of stream or a stalled read - distinguished after the loop
-            }
-
-            if( microtime( true ) > $deadline ) {
-                throw new \Aimeos\Prisma\Exceptions\PrismaException( 'Stream exceeds the maximum duration of ' . $this->streamMaxDuration . ' seconds' );
-            }
-
-            // bound the whole stream so a runaway or hostile response cannot grow unboundedly
-            if( ( $total += strlen( $chunk ) ) > $this->maxResponseSize ) {
-                throw new \Aimeos\Prisma\Exceptions\PrismaException( 'Stream exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
-            }
-
             $buffer .= $chunk;
 
             while( ( $pos = strpos( $buffer, "\n", $scan ) ) !== false )
@@ -197,12 +239,6 @@ trait HasHttpStream
                 $scan -= $start;
                 $start = 0;
             }
-        }
-
-        // An empty read before EOF is only a stall when the per-read inactivity timeout
-        // actually elapsed; any other empty read is treated as a clean end.
-        if( !$body->eof() && ( $body->getMetadata( 'timed_out' ) ?? false ) ) {
-            throw new \Aimeos\Prisma\Exceptions\PrismaException( 'Stream stalled: no data received within the read timeout' );
         }
 
         if( $buffer !== '' ) {
@@ -247,22 +283,5 @@ trait HasHttpStream
         }
 
         return $decoded;
-    }
-
-
-    /**
-     * Validates a server-supplied slot index used as a streaming accumulator key.
-     *
-     * Anything outside 0..$count (an existing slot or the next new one) falls back to $default,
-     * so a malformed or hostile index cannot inflate the accumulator with a huge or sparse key.
-     *
-     * @param mixed $index Raw index from the event
-     * @param int $count Number of slots allocated so far
-     * @param int $default Slot to use when the index is invalid
-     * @return int Validated slot index
-     */
-    protected function streamSlot( mixed $index, int $count, int $default ) : int
-    {
-        return ( is_int( $index ) && $index >= 0 && $index <= $count ) ? $index : $default;
     }
 }

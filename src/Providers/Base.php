@@ -395,6 +395,35 @@ abstract class Base implements Provider
 
 
     /**
+     * Returns the non-empty texts of content blocks.
+     *
+     * @param mixed $blocks Content blocks with an optional "text" entry
+     * @return array<int, string> Texts in block order
+     */
+    protected function texts( mixed $blocks ) : array
+    {
+        $texts = array_column( is_array( $blocks ) ? array_filter( $blocks, 'is_array' ) : [], 'text' );
+
+        return array_values( array_filter( $texts, fn( $text ) => is_string( $text ) && $text !== '' ) );
+    }
+
+
+    /**
+     * Returns the sum of the numeric token counts in a usage block.
+     *
+     * @param array<string, mixed> $usage Usage block
+     * @param array<int, string> $keys Keys of the token counts to add up
+     * @return float|null Tokens used or null if none of the counts is available
+     */
+    protected function tokens( array $usage, array $keys ) : ?float
+    {
+        $counts = array_filter( array_intersect_key( $usage, array_flip( $keys ) ), 'is_numeric' );
+
+        return $counts ? (float) array_sum( $counts ) : null;
+    }
+
+
+    /**
      * Returns the public HTTPS URLs of input files for APIs that fetch the files themselves.
      *
      * @param array<mixed, File> $files Input files

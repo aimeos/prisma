@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Text;
 
+use Aimeos\Prisma\Contracts\Text\Stream;
 use Aimeos\Prisma\Contracts\Text\Structure;
 use Aimeos\Prisma\Contracts\Text\Vectorize;
 use Aimeos\Prisma\Contracts\Text\Write;
@@ -9,10 +10,20 @@ use Aimeos\Prisma\Providers\Bedrock as BedrockBase;
 use Aimeos\Prisma\Responses\TextResponse;
 use Aimeos\Prisma\Responses\VectorResponse;
 use Aimeos\Prisma\Schema\Schema;
+use Aimeos\Prisma\Values\RateLimit;
 
 
-class Bedrock extends BedrockBase implements Structure, Vectorize, Write
+class Bedrock extends BedrockBase implements Stream, Structure, Vectorize, Write
 {
+    public function stream( string $prompt, array $files = [], array $options = [] ) : TextResponse
+    {
+        $options = $this->allowed( $options, ['temperature', 'topP'] );
+        $messages = array_merge( $this->mapMessages(), [['role' => 'user', 'content' => $this->content( $prompt, $files )]] );
+
+        return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $messages, $options, true ) );
+    }
+
+
     public function structure( string $prompt, Schema $schema, array $files = [], array $options = [] ) : TextResponse
     {
         $options = $this->allowed( $options, ['temperature', 'topP'] );
@@ -28,7 +39,7 @@ class Bedrock extends BedrockBase implements Structure, Vectorize, Write
 
     public function vectorize( array $texts, ?int $size = null, array $options = [] ) : VectorResponse
     {
-        $promises = $vectors = [];
+        $vectors = [];
         $model = (string) $this->modelName( 'amazon.nova-2-multimodal-embeddings-v1:0' );
         $nova = str_contains( $model, 'nova-2-multimodal-embeddings' );
 
@@ -44,48 +55,31 @@ class Bedrock extends BedrockBase implements Structure, Vectorize, Write
             $allowed = $this->allowed( $options, ['normalize', 'embeddingTypes'] );
         }
 
-        foreach( array_values( $texts ) as $index => $text )
-        {
-            $request = ['inputText' => $text] + ( $size ? ['dimensions' => $size] : [] ) + $allowed;
-
-            if( $nova )
-            {
-                $request = [
-                    'schemaVersion' => 'nova-multimodal-embed-v1',
-                    'taskType' => 'SINGLE_EMBEDDING',
-                    'singleEmbeddingParams' => [
-                        'embeddingPurpose' => $allowed['embeddingPurpose'] ?? 'GENERIC_INDEX',
-                        'embeddingDimension' => $size ?? 3072,
-                        'text' => [
-                            'truncationMode' => $allowed['truncationMode'] ?? 'END',
-                            'value' => $text,
-                        ],
-                    ],
-                ];
-            }
-
-            $promises[$index] = $this->client()->postAsync( $this->baseUrl . '/model/' . $model . '/invoke', [
-                'json' => $request,
-            ] );
-        }
-
         $used = 0;
 
-        foreach( $promises as $index => $promise )
+        // Bedrock has no batch embedding API, so bound the requests in flight against its rate limits
+        foreach( array_chunk( array_values( $texts ), 16, true ) as $chunk )
         {
-            /** @var \Psr\Http\Message\ResponseInterface $response */
-            $response = $promise->wait();
-            $this->validate( $response );
+            $promises = [];
 
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            foreach( $chunk as $index => $text )
+            {
+                $promises[$index] = $this->client()->postAsync( $this->baseUrl . '/model/' . $model . '/invoke', [
+                    'json' => $this->embedRequest( $text, $size, $allowed, $nova ),
+                ] );
+            }
 
-            /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
-            $embeddings = $data['embeddings'] ?? [];
-            /** @var array<int, float> $embedding */
-            $embedding = $nova ? ( $embeddings[0]['embedding'] ?? [] ) : ( $data['embedding'] ?? [] );
-            $vectors[$index] = $embedding;
-            $used += is_numeric( $data['inputTextTokenCount'] ?? null ) ? (float) $data['inputTextTokenCount'] : 0;
+            foreach( $promises as $index => $promise )
+            {
+                $data = $this->received( $promise->wait() );
+
+                /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
+                $embeddings = $data['embeddings'] ?? [];
+                /** @var array<int, float> $embedding */
+                $embedding = $nova ? ( $embeddings[0]['embedding'] ?? [] ) : ( $data['embedding'] ?? [] );
+                $vectors[$index] = $embedding;
+                $used += $this->tokens( $data, ['inputTextTokenCount'] ) ?? 0;
+            }
         }
 
         /** @var array<int, array<int, float>|null> $vectors */
@@ -196,6 +190,50 @@ class Bedrock extends BedrockBase implements Structure, Vectorize, Write
 
 
     /**
+     * Populates a TextResponse from a Bedrock Converse API result.
+     *
+     * @param TextResponse $res Response to populate
+     * @param array<string, mixed> $result API response data
+     */
+    private function apply( TextResponse $res, array $result ) : void
+    {
+        /** @var array<int, array<string, mixed>> $contentBlocks */
+        $contentBlocks = $result['output']['message']['content'] ?? [];
+        $thinking = null;
+
+        foreach( $contentBlocks as $block )
+        {
+            if( isset( $block['reasoningContent']['reasoningText']['text'] ) ) {
+                $thinking = $block['reasoningContent']['reasoningText']['text'];
+            }
+        }
+
+        $meta = $result;
+        unset( $meta['output'], $meta['usage'] );
+
+        if( $thinking ) {
+            $meta['thinking'] = $thinking;
+        }
+
+        /** @var array<string, mixed> $usage */
+        $usage = $result['usage'] ?? [];
+
+        $res->withReason( match( $result['stopReason'] ?? null ) {
+                'end_turn', 'stop_sequence' => TextResponse::STOP,
+                'tool_use' => TextResponse::TOOL,
+                'max_tokens' => TextResponse::LENGTH,
+                'content_filtered' => TextResponse::CONTENT,
+                default => TextResponse::UNKNOWN,
+            } )
+            ->withUsage(
+                $this->tokens( $usage, ['inputTokens', 'outputTokens'] ),
+                $usage,
+            )
+            ->withMeta( $meta );
+    }
+
+
+    /**
      * Forces an empty toolUse "input" ([]) back to an object ({}) so the resent message is accepted.
      *
      * @param array<string, mixed> $message Assistant message with content blocks
@@ -248,94 +286,103 @@ class Bedrock extends BedrockBase implements Structure, Vectorize, Write
 
 
     /**
-     * Runs the tool loop for the Bedrock Converse API.
+     * Builds the request payload for one Converse turn.
+     *
+     * @param array<int, array<string, mixed>> $messages Chat messages
+     * @param array<string, mixed> $options Request options
+     * @param int $step Current step in the tool loop (1-based)
+     * @return array<string, mixed> Request payload
+     */
+    private function converseParams( array $messages, array $options, int $step ) : array
+    {
+        $request = [
+            'messages' => $messages,
+        ];
+
+        if( $system = $this->systemPrompt() ) {
+            $request['system'] = [['text' => $system]];
+        }
+
+        $config = $options;
+
+        if( $this->maxTokens() ) {
+            $config['maxTokens'] = $this->maxTokens();
+        }
+
+        if( !empty( $config ) ) {
+            $request['inferenceConfig'] = $config;
+        }
+
+        if( $this->thinkingBudget() ) {
+            $request['performanceConfig'] = ['reasoningBudgetTokens' => $this->thinkingBudget()];
+        }
+
+        if( $tools = $this->toolsParam() ) {
+            $request['toolConfig'] = ['tools' => $tools];
+
+            // Converse only supports forcing tool use via "any"; auto/none are left to
+            // the default. Force it only on the first step so the model can produce a
+            // final text answer after calling the tools.
+            if( $step === 1 && $this->toolChoice() === self::REQUIRED ) {
+                $request['toolConfig']['toolChoice'] = ['any' => (object) []];
+            }
+        }
+
+        return $request;
+    }
+
+
+    /**
+     * Returns the URL of a Converse operation for the configured model.
+     *
+     * @param string $operation "converse" or "converse-stream"
+     * @return string Absolute operation URL
+     */
+    private function converseUrl( string $operation ) : string
+    {
+        return $this->baseUrl . '/model/' . $this->modelName( 'global.amazon.nova-2-lite-v1:0' ) . '/' . $operation;
+    }
+
+
+    /**
+     * Returns the embedding request of a single text for the Nova or Titan models.
+     *
+     * @param string $text Text to embed
+     * @param int|null $size Number of vector dimensions or NULL for the model default
+     * @param array<string, mixed> $allowed Filtered model options
+     * @param bool $nova Whether a Nova multimodal embedding model is used
+     * @return array<string, mixed> Request body
+     */
+    private function embedRequest( string $text, ?int $size, array $allowed, bool $nova ) : array
+    {
+        if( !$nova ) {
+            return ['inputText' => $text] + ( $size ? ['dimensions' => $size] : [] ) + $allowed;
+        }
+
+        return [
+            'schemaVersion' => 'nova-multimodal-embed-v1',
+            'taskType' => 'SINGLE_EMBEDDING',
+            'singleEmbeddingParams' => [
+                'embeddingPurpose' => $allowed['embeddingPurpose'] ?? 'GENERIC_INDEX',
+                'embeddingDimension' => $size ?? 3072,
+                'text' => [
+                    'truncationMode' => $allowed['truncationMode'] ?? 'END',
+                    'value' => $text,
+                ],
+            ],
+        ];
+    }
+
+
+    /**
+     * Runs the tool loop for the Bedrock Converse API, drained eagerly into a TextResponse.
      *
      * @param array<int, array<string, mixed>> $messages Chat messages
      * @param array<string, mixed> $options Request options
      */
     private function generate( array $messages, array $options ) : TextResponse
     {
-        $model = $this->modelName( 'global.amazon.nova-2-lite-v1:0' );
-        $allSteps = [];
-        $calls = [];
-        $rateLimit = null;
-        $texts = [];
-        $result = [];
-
-        for( $step = 1; $step <= $this->maxSteps(); $step++ )
-        {
-            $request = [
-                'messages' => $messages,
-            ];
-
-            if( $system = $this->systemPrompt() ) {
-                $request['system'] = [['text' => $system]];
-            }
-
-            $config = $options;
-
-            if( $this->maxTokens() ) {
-                $config['maxTokens'] = $this->maxTokens();
-            }
-
-            if( !empty( $config ) ) {
-                $request['inferenceConfig'] = $config;
-            }
-
-            if( $this->thinkingBudget() ) {
-                $request['performanceConfig'] = ['reasoningBudgetTokens' => $this->thinkingBudget()];
-            }
-
-            if( $tools = $this->toolsParam() ) {
-                $request['toolConfig'] = ['tools' => $tools];
-
-                // Converse only supports forcing tool use via "any"; auto/none are left to
-                // the default. Force it only on the first step so the model can produce a
-                // final text answer after calling the tools.
-                if( $step === 1 && $this->toolChoice() === self::REQUIRED ) {
-                    $request['toolConfig']['toolChoice'] = ['any' => (object) []];
-                }
-            }
-
-            $response = $this->client()->post( $this->baseUrl . '/model/' . $model . '/converse', ['json' => $request] );
-
-            $this->validate( $response );
-
-            $rateLimit = $this->getRateLimit( $response );
-            $result = $this->fromJson( $response );
-            $stepTexts = [];
-
-            /** @var array<string, mixed> $output */
-            $output = $result['output'] ?? [];
-            /** @var array<string, mixed> $outputMsg */
-            $outputMsg = $output['message'] ?? [];
-            /** @var array<int, array<string, mixed>> $contentBlocks */
-            $contentBlocks = $outputMsg['content'] ?? [];
-
-            foreach( $contentBlocks as $block )
-            {
-                if( $text = $block['text'] ?? null ) {
-                    $stepTexts[] = $text;
-                }
-            }
-
-            // Keep the last step that produced text so a tool-only final step (e.g.
-            // when maxSteps is reached) doesn't discard the model's partial answer.
-            $texts = $stepTexts ?: $texts;
-
-            $toolCalls = $this->toolCalls( $result );
-
-            if( !$toolCalls ) {
-                break;
-            }
-
-            $toolResults = $this->execTools( $toolCalls, $calls );
-            array_push( $allSteps, ...$toolResults );
-            $messages[] = $outputMsg ? $this->assistantContent( $outputMsg ) : ['role' => 'assistant', 'content' => []];
-            $messages = array_merge( $messages, $this->toolResults( $toolResults ) );
-        }
-
-        return $this->result( $result, $allSteps, $texts, $rateLimit );
+        return TextResponse::fromStream( fn( TextResponse $res ) => $this->run( $res, $messages, $options ) )->resolve();
     }
 
 
@@ -360,57 +407,116 @@ class Bedrock extends BedrockBase implements Structure, Vectorize, Write
 
 
     /**
-     * Builds the TextResponse from a Bedrock Converse API result.
+     * Streams one Converse turn, yielding each text delta and returning the reassembled result.
      *
-     * @param array<string, mixed> $result API response data
-     * @param array<int, \Aimeos\Prisma\Tools\Step> $allSteps Accumulated tool steps
-     * @param array<int, string|null> $texts Extracted text content
-     * @param \Aimeos\Prisma\Values\RateLimit|null $rateLimit Rate limit information
-     * @return TextResponse Text response
+     * The content blocks (text, reasoning and tool use with its accumulated JSON input) are
+     * reassembled into a result shaped like a regular Converse response.
+     *
+     * @param \Psr\Http\Message\StreamInterface $body Open event stream body of this turn
+     * @return \Generator<int, string, mixed, array<string, mixed>> Text deltas, returning the reassembled result
      */
-    private function result( array $result, array $allSteps, array $texts, ?\Aimeos\Prisma\Values\RateLimit $rateLimit ) : TextResponse
+    private function read( \Psr\Http\Message\StreamInterface $body ) : \Generator
     {
-        /** @var array<string, mixed> $output */
-        $output = $result['output'] ?? [];
-        /** @var array<string, mixed> $outputMsg */
-        $outputMsg = $output['message'] ?? [];
-        $thinking = null;
+        /** @var array<int, array<string, mixed>> $blocks */
+        $blocks = [];
+        /** @var array<int, string> $inputs */
+        $inputs = [];
+        /** @var array<string, mixed> $result */
+        $result = [];
+        /** @var array<int|string, int> $slots */
+        $slots = [];
 
-        /** @var array<int, array<string, mixed>> $contentBlocks */
-        $contentBlocks = $outputMsg['content'] ?? [];
-
-        foreach( $contentBlocks as $block )
+        foreach( $this->streamEvents( $body ) as $type => $event )
         {
-            if( isset( $block['reasoningContent']['reasoningText']['text'] ) ) {
-                $thinking = $block['reasoningContent']['reasoningText']['text'];
+            // only toolUse blocks are started explicitly, so map each server index to the next slot when
+            // first seen; this keeps the block map dense and a later index can't hit another block's slot
+            $key = $event['contentBlockIndex'] ?? 0;
+            $idx = $slots[is_int( $key ) ? $key : 0] ??= count( $slots );
+            /** @var array<string, mixed> $delta */
+            $delta = $event['delta'] ?? [];
+
+            switch( $type )
+            {
+                case 'contentBlockStart':
+                    if( is_array( $tool = $event['start']['toolUse'] ?? null ) ) {
+                        $blocks[$idx] = ['toolUse' => $tool];
+                    }
+                    break;
+
+                case 'contentBlockDelta':
+                    if( is_string( $text = $delta['text'] ?? null ) )
+                    {
+                        $blocks[$idx]['text'] ??= '';
+                        $blocks[$idx]['text'] .= $text;
+
+                        if( $text !== '' ) {
+                            yield $text;
+                        }
+                    }
+                    elseif( is_string( $input = $delta['toolUse']['input'] ?? null ) )
+                    {
+                        $inputs[$idx] ??= '';
+                        $inputs[$idx] .= $input;
+                    }
+                    elseif( is_string( $redacted = $delta['reasoningContent']['redactedContent'] ?? null ) )
+                    {
+                        // encrypted reasoning must be replayed unchanged in the next turn
+                        $blocks[$idx]['reasoningContent']['redactedContent'] ??= '';
+                        $blocks[$idx]['reasoningContent']['redactedContent'] .= $redacted;
+                    }
+                    elseif( is_array( $reasoning = $delta['reasoningContent'] ?? null ) )
+                    {
+                        foreach( array_intersect_key( $reasoning, ['text' => 1, 'signature' => 1] ) as $key => $value )
+                        {
+                            $blocks[$idx]['reasoningContent']['reasoningText'][$key] ??= '';
+                            $blocks[$idx]['reasoningContent']['reasoningText'][$key] .= $value;
+                        }
+                    }
+                    break;
+
+                case 'contentBlockStop':
+                    if( isset( $blocks[$idx]['toolUse'] ) ) {
+                        $blocks[$idx]['toolUse']['input'] = $this->jsonArgs( $inputs[$idx] ?? '' );
+                    }
+                    break;
+
+                case 'messageStop': // stopReason
+                case 'metadata': // usage and metrics
+                    $result = $event + $result;
+                    break;
             }
         }
 
-        $meta = $result;
-        unset( $meta['output'], $meta['usage'] );
+        ksort( $blocks );
+        $result['output'] = ['message' => ['role' => 'assistant', 'content' => array_values( $blocks )]];
 
-        if( $thinking ) {
-            $meta['thinking'] = $thinking;
-        }
+        return $result;
+    }
 
-        /** @var array<string, mixed> $usage */
-        $usage = $result['usage'] ?? [];
 
-        return TextResponse::fromTexts( $texts )
-            ->withSteps( $allSteps )
-            ->withReason( match( $result['stopReason'] ?? null ) {
-                'end_turn', 'stop_sequence' => TextResponse::STOP,
-                'tool_use' => TextResponse::TOOL,
-                'max_tokens' => TextResponse::LENGTH,
-                'content_filtered' => TextResponse::CONTENT,
-                default => TextResponse::UNKNOWN,
-            } )
-            ->withUsage(
-                ( isset( $usage['inputTokens'] ) && is_numeric( $usage['inputTokens'] ) ? (float) $usage['inputTokens'] : 0 )
-                + ( isset( $usage['outputTokens'] ) && is_numeric( $usage['outputTokens'] ) ? (float) $usage['outputTokens'] : 0 ),
-                $usage,
-            )
-            ->withRateLimit( $rateLimit )
-            ->withMeta( $meta );
+    /**
+     * Runs the tool loop for the Bedrock Converse API, streaming if requested.
+     *
+     * @param TextResponse $res Response to populate when the loop ends
+     * @param array<int, array<string, mixed>> $messages Chat messages
+     * @param array<string, mixed> $options Pre-filtered request options
+     * @param bool $stream Whether to stream the turns
+     * @return \Generator<int, mixed> Text deltas and tool steps
+     */
+    private function run( TextResponse $res, array $messages, array $options, bool $stream = false ) : \Generator
+    {
+        $read = $stream ? $this->read( ... ) : null;
+        $url = $this->converseUrl( $stream ? 'converse-stream' : 'converse' );
+
+        $turn = function( int $step, array $messages, ?RateLimit &$rateLimit ) use ( $url, $options, $read ) {
+            return $this->turn( $url, $this->converseParams( $messages, $options, $step ), $read, $rateLimit );
+        };
+
+        $this->apply( $res, yield from $this->toolLoop( $res, $messages, $turn,
+            fn( array $result ) => [$this->texts( $result['output']['message']['content'] ?? [] ), $this->toolCalls( $result )],
+            fn( array $messages, array $result, array $steps ) => array_merge( $messages, [
+                $this->assistantContent( ( $result['output']['message'] ?? [] ) ?: ['role' => 'assistant', 'content' => []] )
+            ], $this->toolResults( $steps ) )
+        ) );
     }
 }
