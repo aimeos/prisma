@@ -135,6 +135,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 - [Kimi](https://platform.kimi.ai/docs/overview)
 - [Kling](https://kling.ai/document-api/)
 - [Luma](https://docs.agents.lumalabs.ai/)
+- [MartLLM](https://martllm.com/docs/media?ref=agent:prisma)
 - [Meta Model API](https://dev.meta.ai/docs/overview)
 - [MiniMax](https://platform.minimax.io/docs/)
 - [Mistral](https://docs.mistral.ai/api)
@@ -224,6 +225,7 @@ Chat Completions (use `ollama`):
 | **Hydracept**         | -          | yes    | -        | -      | -     | yes     | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
 | **Ideogram**          | yes        | -      | yes      | yes    | yes   | yes     | yes     | yes     | -         | -        | yes     | yes    | -      | yes     | -         |
 | **ImagineArt**        | -          |        | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
+| **MartLLM**           | -          | -      | -        | -      | -     | beta    | -       | -       | -         | -        | -       | -      | -      | -       | -         |
 | **Meta**              | -          |        | -        | -      | -     | beta    | -       | -       | -         | -        | beta    |        | -      | -       | -         |
 | **Mistral**           | -          |        | -        | -      | -     | -       | -       | -       | yes       | -        | -       |        | -      | -       | -         |
 | **ModelsLab**         | -          | -      | -        | -      | -     | beta    | -       | -       | -         | -        | -       | beta   | -      | -       | -         |
@@ -284,6 +286,7 @@ must accept the mapped token budget or effort level; see [withThinkingBudget](#w
 | **ImagineArt**        | -      | -        | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
 | **Kling**             | -      | -        | -     | -      | beta    | -       | -        | beta    | beta   | -      | -       |
 | **Luma**              | -      | -        | -     | -      | beta    | -       | -        | beta    | beta   | beta   | -       |
+| **MartLLM**           | beta   | -        | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
 | **Meta**              |        | beta     | -     | -      | -       | -       | -        | -       |        | -      | -       |
 | **MiniMax**           | -      | -        | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
 | **OpenRouter**        | -      | yes      | -     | -      | beta    | -       | -        | -       | beta   | -      | -       |
@@ -965,9 +968,9 @@ Most video jobs and some audio and image jobs run asynchronously. Their response
 
 Rate limited polls don't abort waiting unless the `Retry-After` time exceeds the deadline.
 Alibaba, fal, Google Gemini (file processing), Hydracept, Ideogram, ImagineArt and OpenRouter
-stop waiting after 900 seconds by default; PixelDojo and Pixel Router after 1800 seconds for
-images and 5520 seconds for videos. Set `poll_timeout` in the provider configuration to
-another number of seconds or `0` for no deadline:
+stop waiting after 900 seconds by default; MartLLM after 3600 seconds for videos; PixelDojo and
+Pixel Router after 1800 seconds for images and 5520 seconds for videos. Set `poll_timeout` in the
+provider configuration to another number of seconds or `0` for no deadline:
 
 ```php
 Prisma::video()->using( 'fal', ['api_key' => 'xxx', 'poll_timeout' => 300] );
@@ -2061,6 +2064,7 @@ Prisma::image()
 * [Hydracept](https://docs.hydracept.com)
 * [ImagineArt](https://platform.imagine.art/docs)
 * [Ideogram 4.6](https://developer.ideogram.ai/v2/api-reference/images/generate/ideogram-4-6) ([V3 fallback for reference and style options](https://developer.ideogram.ai/v2/api-reference/images/generate/ideogram-3))
+* [MartLLM](https://martllm.com/docs/media) (any MartLLM image model via `model()`)
 * [Meta Muse Image](https://dev.meta.ai/docs/api-reference/images/create-image) ([Editing](https://dev.meta.ai/docs/api-reference/images/edit-image))
 * [ModelsLab](https://docs.modelslab.com/image-generation/community-models/text2img)
 * [OpenAI Dall-e-2](https://platform.openai.com/docs/guides/image-generation?image-generation-model=dall-e-2#customize-image-output)
@@ -2083,6 +2087,8 @@ Prisma::image()
 *Note: Bedrock uses Stable Diffusion 3.5 Large in `us-west-2` by default, the only region offering Stability text to image models. A `url` in the configuration replaces it, also for the other Bedrock image methods, which use `us-east-1` otherwise.*
 
 *Note: ImagineArt uses `imagineart-2.0` (`imagineart-2.0-edit` with reference images); other models can be set by `model()`, e.g. `imagineart-1.5-pro` for the `style` option. Prisma maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio`, `style` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
+
+*Note: MartLLM uses Seedream 5.5 (`bytedance/seedream-v5-5`, `bytedance/seedream-v5-5-edit` with reference images) unless another model is set by `model()`; `https://api.martllm.com/v1/models?type=image` lists the others. Prisma maps `size` to the closest common aspect ratio and passes `aspect_ratio`, `resolution`, `n`, `max_cost` (the most a request may cost in USD) and `metadata` unchanged. Reference images can be URLs or inline files; requests with inline files must stay under 10 MB.*
 
 *Note: PixelDojo uses `p-image` (`p-image-edit` with reference images) unless another model is set by `model()`. Prisma maps `size` to the nearest supported aspect ratio and passes `aspect_ratio`, `seed`, `width` and `height` unchanged. Reference images must be public HTTPS URLs.*
 
@@ -2940,6 +2946,7 @@ public function cancel( string $jobId ) : void
 * [BytePlus](https://docs.byteplus.com/en/docs/ModelArk/1521720): Only queued tasks, finished tasks are deleted instead
 * [fal](https://docs.fal.ai/model-apis/model-endpoints/queue#cancelling-a-request): Queued and running requests; the job ID is the response URL
 * [Hydracept](https://docs.hydracept.com): Pending and running jobs; the job ID is the Hydracept job ID
+* [MartLLM](https://martllm.com/docs/media): Best effort for queued and running jobs, a video already made ends as succeeded and is billed; the job ID is the MartLLM job ID
 * [Runway](https://docs.dev.runwayml.com/api/): Pending and running tasks, finished tasks are deleted instead
 
 **Example:**
@@ -3129,6 +3136,7 @@ forwards audio-only references; the selected model determines whether they are a
 | ImagineArt        | image | image | image, audio |
 | Kling             | image | image | image up to 10, video up to 5; frames take precedence |
 | Luma Ray          | image | image | -        |
+| MartLLM           | image | image | image    |
 | MiniMax H3        | image | image | image, video, audio; frames take precedence |
 | OpenRouter        | image | image | image, video, audio |
 | PixelDojo         | image | image | audio, first one sets the length |
@@ -3155,6 +3163,7 @@ Most video jobs are asynchronous and wait when the files are accessed, see
 * [ImagineArt](https://platform.imagine.art/docs)
 * [Kling](https://kling.ai/document-api/api/video/4-0/text-to-video) ([image](https://kling.ai/document-api/api/video/4-0/image-to-video) and [Omni](https://kling.ai/document-api/api/video/4-0/video-omni) to video)
 * [Luma Ray](https://docs.agents.lumalabs.ai/api/resources/generations/methods/create/)
+* [MartLLM](https://martllm.com/docs/media) (any MartLLM video model via `model()`)
 * [MiniMax H3](https://platform.minimax.io/docs/api-reference/video-generation-v2-create)
 * OpenRouter
 * [PixelDojo](https://pixeldojo.ai/api)
@@ -3169,6 +3178,7 @@ Most video jobs are asynchronous and wait when the files are accessed, see
 * Hydracept: videos are limited to 8 seconds; reference images are only used if the selected execution target supports them
 * ImagineArt: uses `seedance-2.5` (`seedance-2.5-frames` with a start frame, `seedance-2.5-references` with references); other models set by `model()`, e.g. `kling-4.5`, must support the media passed. Prisma maps `aspectRatio` and `audio` and passes all other options unchanged, e.g. the duration as string (`'5'`) for `kling-4.0`. Input media must be public HTTPS URLs
 * Kling: uses `kling-4.0` or the model set by `model()`, e.g. `kling-4.0-flash`. It always generates audio and supports `dynamic_range` (`sdr` or `hdr`) for 1080p and 4k. References get the IDs `image_1`, ... and `video_1`, ... in the order passed, e.g. for `@image_1` in the prompt. Use an API key from the Kling console; legacy access/secret key pairs aren't supported
+* MartLLM: uses HappyWan (`alibaba/happy-wan/text-to-video`, from text or a start and end frame) unless another model is set by `model()`, e.g. a `…-reference-to-video` model for references; `https://api.martllm.com/v1/models?type=video` lists them. Prisma maps `duration`, `aspectRatio` and `audio` and passes `resolution`, `seed`, `negative_prompt`, `max_cost` (USD), `metadata`, `callback_url` and `output_upload_url` unchanged. Input images can be URLs or inline files. Finished videos are downloaded with the API key, which is only sent to the API host
 * PixelDojo: uses `p-video` unless another model is set by `model()`. Prisma maps `aspectRatio` and passes `aspect_ratio`, `duration`, `resolution`, `fps`, `draft`, `seed`, `prompt_upsampling` and `save_audio` unchanged. Input media must be public HTTPS URLs
 * Pixel Router: uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.80`). Prisma maps `duration` and `aspectRatio` and passes `aspect_ratio` and `resolution` unchanged. Frames must be public HTTPS URLs
 
@@ -3312,7 +3322,7 @@ public function resume( string $jobId ) : FileResponse
 
 **Supported providers:**
 
-Alibaba, Bedrock, Bria, BytePlus, fal, Hydracept, ImagineArt, Kling, Luma, MiniMax, OpenRouter, PixelDojo, Pixel Router, Runway and xAI
+Alibaba, Bedrock, Bria, BytePlus, fal, Hydracept, ImagineArt, Kling, Luma, MartLLM, MiniMax, OpenRouter, PixelDojo, Pixel Router, Runway and xAI
 
 **Example:**
 
