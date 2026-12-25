@@ -5,6 +5,7 @@ namespace Aimeos\Prisma\Providers\Video;
 use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
+use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\NotFoundException;
 use Aimeos\Prisma\Exceptions\PrismaException;
@@ -30,6 +31,9 @@ class Martllm extends Base implements Cancel, Imagine, Resume
     /** Statuses of finished jobs that produced no video */
     private const FAILED = ['failed', 'canceled', 'expired'];
 
+    /** MartLLM job IDs are UUIDs */
+    private const JOB_ID = '#^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$#Di';
+
     protected int $pollTimeout = 3600;
 
 
@@ -42,7 +46,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
     public function cancel( string $jobId ) : void
     {
-        $response = $this->client()->delete( 'video/generations/' . rawurlencode( $this->jobId( $jobId ) ) );
+        $response = $this->client()->delete( 'video/generations/' . $this->validJobId( $jobId ) );
         $this->validate( $response );
     }
 
@@ -101,7 +105,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
     public function resume( string $jobId ) : FileResponse
     {
-        $jobId = $this->jobId( $jobId );
+        $jobId = $this->validJobId( $jobId );
 
         return $this->asyncResponse( $this->poll( $jobId ), self::RETRY, $this->pollTimeout, $jobId );
     }
@@ -123,7 +127,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             return null;
         }
 
-        $response = $this->client()->get( $url, ['stream' => true] );
+        $response = $this->client()->get( $url, ['stream' => true, 'allow_redirects' => false] );
 
         // expired and oversized files won't change, so the job fails instead of being polled again
         try {
@@ -145,6 +149,26 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
 
     /**
+     * Returns the job ID if it is a MartLLM job ID.
+     *
+     * The ID is passed back by callers and sent with the API key, so only UUIDs are
+     * accepted and no slashes, queries or dot segments reach other endpoints.
+     *
+     * @param string $jobId Job ID returned by imagine()
+     * @return string Validated job ID
+     * @throws BadRequestException If the job ID isn't a MartLLM job ID
+     */
+    protected function validJobId( string $jobId ) : string
+    {
+        if( !preg_match( self::JOB_ID, $jobId ) ) {
+            throw new BadRequestException( 'Invalid MartLLM job ID' );
+        }
+
+        return $jobId;
+    }
+
+
+    /**
      * Returns a closure that polls a MartLLM video job.
      *
      * @param string $id Job identifier
@@ -153,7 +177,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
     protected function poll( string $id ) : \Closure
     {
         return function( FileResponse $result ) use ( $id ) : bool {
-            $response = $this->client()->get( 'video/generations/' . rawurlencode( $id ) );
+            $response = $this->client()->get( 'video/generations/' . $id );
             $this->validate( $response );
 
             $data = $this->fromJson( $response );
