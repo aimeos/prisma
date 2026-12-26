@@ -90,7 +90,7 @@ trait OpenaiApi
         ] + ( $stream ? ['stream' => true, 'stream_options' => ['include_usage' => true]] : [] ) + $options;
 
         if( $this->maxTokens() ) {
-            $params['max_tokens'] = $this->maxTokens();
+            $params[$this->maxTokensParam()] = $this->maxTokens();
         }
 
         if( $effort = $this->effort() ) {
@@ -152,6 +152,17 @@ trait OpenaiApi
     protected function effortLevels() : array
     {
         return ['low', 'medium', 'high'];
+    }
+
+
+    /**
+     * Returns the name of the chat completions parameter for the maximum number of output tokens.
+     *
+     * @return string Parameter name
+     */
+    protected function maxTokensParam() : string
+    {
+        return 'max_tokens';
     }
 
 

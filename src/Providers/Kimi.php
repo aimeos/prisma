@@ -10,9 +10,7 @@ use Aimeos\Prisma\Exceptions\PrismaException;
 class Kimi extends Base
 {
     use CallsTools;
-    use OpenaiApi {
-        completionParams as openaiCompletionParams;
-    }
+    use OpenaiApi;
 
 
     public function __construct( array $config )
@@ -27,28 +25,13 @@ class Kimi extends Base
 
 
     /**
-     * Builds a Kimi chat-completions request.
+     * Returns "max_completion_tokens" which replaces the deprecated "max_tokens" parameter.
      *
-     * Kimi K3 uses max_completion_tokens instead of the deprecated max_tokens.
-     *
-     * @param string $defaultModel Default model name
-     * @param array<int, array<string, mixed>> $messages Chat messages
-     * @param array<string, mixed> $options Provider specific options
-     * @param int $step Current step in the tool loop (1-based)
-     * @param bool $stream Whether to enable SSE streaming
-     * @return array<string, mixed> Request payload
+     * @return string Parameter name
      */
-    protected function completionParams( string $defaultModel, array $messages, array $options, int $step, bool $stream ) : array
+    protected function maxTokensParam() : string
     {
-        $params = $this->openaiCompletionParams( $defaultModel, $messages, $options, $step, $stream );
-
-        if( isset( $params['max_tokens'] ) )
-        {
-            $params['max_completion_tokens'] = $params['max_tokens'];
-            unset( $params['max_tokens'] );
-        }
-
-        return $params;
+        return 'max_completion_tokens';
     }
 
 
