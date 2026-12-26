@@ -61,35 +61,21 @@ class Mistral extends Base
 
 
     /**
-     * Maps the thinking budget to an effort level the model supports.
+     * Returns the reasoning effort levels the model supports.
      *
      * Mistral rejects requests with levels not available for the model.
      *
-     * @return string|null Effort level or null to use the model default
+     * @return array<int, string> Three effort levels or empty if the reasoning isn't adjustable
      */
-    private function effort() : ?string
+    protected function effortLevels() : array
     {
-        if( !( $budget = $this->thinkingBudget() ) ) {
-            return null;
-        }
-
         $model = (string) $this->modelName();
 
-        // models without adjustable reasoning
-        if( preg_match( '/^(ministral|codestral|mistral-code|mistral-large-2)/', $model ) ) {
-            return null;
-        }
-
-        [$small, $medium, $large] = match( true ) {
-            str_starts_with( $model, 'mistral-5' ) => ['low', 'high', 'max'],
-            (bool) preg_match( '/^(magistral|mistral-(small|medium|vibe))/', $model ) => ['none', 'high', 'high'],
+        return match( 1 ) {
+            preg_match( '/^(ministral|codestral|mistral-code|mistral-large-2)/', $model ) => [],
+            preg_match( '/^(magistral|mistral-(small|medium|vibe))/', $model ) => ['none', 'high', 'high'],
+            preg_match( '/^mistral-5/', $model ) => ['low', 'high', 'max'],
             default => ['low', 'medium', 'high'],
-        };
-
-        return match( true ) {
-            $budget <= 1024 => $small,
-            $budget <= 8192 => $medium,
-            default => $large,
         };
     }
 }

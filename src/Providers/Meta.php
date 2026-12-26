@@ -13,7 +13,7 @@ class Meta extends Base
     use CallsTools;
     use OpenaiApi {
         completionParams as openaiCompletionParams;
-        responseParams as openaiResponseParams;
+        effort as openaiEffort;
     }
 
 
@@ -36,8 +36,7 @@ class Meta extends Base
     /**
      * Builds a Meta chat-completions request.
      *
-     * Meta uses max_completion_tokens instead of the deprecated max_tokens and
-     * the top-level reasoning_effort parameter.
+     * Meta uses max_completion_tokens instead of the deprecated max_tokens.
      *
      * @param string $defaultModel Default model name
      * @param array<int, array<string, mixed>> $messages Chat messages
@@ -54,10 +53,6 @@ class Meta extends Base
         {
             $params['max_completion_tokens'] = $params['max_tokens'];
             unset( $params['max_tokens'] );
-        }
-
-        if( $effort = $this->effort() ) {
-            $params['reasoning_effort'] = $effort;
         }
 
         return $params;
@@ -90,28 +85,6 @@ class Meta extends Base
 
 
     /**
-     * Builds a Meta Responses API request with the nested reasoning effort.
-     *
-     * @param string $defaultModel Default model name
-     * @param array<int, array<string, mixed>> $messages Input items
-     * @param array<string, mixed> $options Provider specific options
-     * @param int $step Current step in the tool loop (1-based)
-     * @param bool $stream Whether to enable SSE streaming
-     * @return array<string, mixed> Request payload
-     */
-    protected function responseParams( string $defaultModel, array $messages, array $options, int $step, bool $stream ) : array
-    {
-        $params = $this->openaiResponseParams( $defaultModel, $messages, $options, $step, $stream );
-
-        if( $effort = $this->effort() ) {
-            $params['reasoning'] = ['effort' => $effort] + ( $params['reasoning'] ?? [] );
-        }
-
-        return $params;
-    }
-
-
-    /**
      * Meta only supports "auto"; unsupported forced choices are omitted.
      *
      * @return string|null Mapped tool_choice value or null to omit
@@ -131,18 +104,6 @@ class Meta extends Base
      */
     private function effort() : ?string
     {
-        if( $this->reasoningEnabled() === false ) {
-            return 'minimal';
-        }
-
-        if( $budget = $this->thinkingBudget() ) {
-            return match( true ) {
-                $budget <= 1024 => 'low',
-                $budget <= 8192 => 'medium',
-                default => 'high',
-            };
-        }
-
-        return null;
+        return $this->reasoningEnabled() === false ? 'minimal' : $this->openaiEffort();
     }
 }

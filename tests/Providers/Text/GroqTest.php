@@ -22,6 +22,23 @@ class GroqTest extends TestCase
     }
 
 
+    public function testWriteWithThinkingBudget() : void
+    {
+        foreach( [1024 => 'low', 8192 => 'medium', 8193 => 'high'] as $budget => $effort )
+        {
+            $this->prisma( 'text', 'groq', ['api_key' => 'test'] )
+                ->response( ['choices' => [['message' => ['content' => 'ok']]]] )
+                ->withThinkingBudget( $budget )
+                ->ensure( 'write' )
+                ->write( 'Hello' );
+
+            $requests = $this->requests();
+            $body = json_decode( (string) end( $requests )->getBody(), true );
+            $this->assertSame( $effort, $body['reasoning_effort'] ?? null );
+        }
+    }
+
+
     public function testStream() : void
     {
         $deltas = [];

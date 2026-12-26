@@ -132,7 +132,7 @@ trait OpenaiApi
     /**
      * Maps the thinking budget to the reasoning effort level.
      *
-     * @return string|null Reasoning effort or null if no thinking budget is set
+     * @return string|null Reasoning effort or null to use the model default
      */
     private function effort() : ?string
     {
@@ -140,11 +140,18 @@ trait OpenaiApi
             return null;
         }
 
-        return match( true ) {
-            $budget <= 1024 => 'low',
-            $budget <= 8192 => 'medium',
-            default => 'high',
-        };
+        return $this->effortLevels()[$budget <= 1024 ? 0 : ( $budget <= 8192 ? 1 : 2 )] ?? null;
+    }
+
+
+    /**
+     * Returns the reasoning effort levels for small, medium and large thinking budgets.
+     *
+     * @return array<int, string> Three effort levels or empty if the reasoning isn't adjustable
+     */
+    protected function effortLevels() : array
+    {
+        return ['low', 'medium', 'high'];
     }
 
 

@@ -29,8 +29,7 @@ class Kimi extends Base
     /**
      * Builds a Kimi chat-completions request.
      *
-     * Kimi K3 uses max_completion_tokens and exposes the reasoning effort levels
-     * low/high/max instead of the generic OpenAI low/medium/high mapping.
+     * Kimi K3 uses max_completion_tokens instead of the deprecated max_tokens.
      *
      * @param string $defaultModel Default model name
      * @param array<int, array<string, mixed>> $messages Chat messages
@@ -49,14 +48,17 @@ class Kimi extends Base
             unset( $params['max_tokens'] );
         }
 
-        if( $budget = $this->thinkingBudget() ) {
-            $params['reasoning_effort'] = match( true ) {
-                $budget <= 1024 => 'low',
-                $budget <= 8192 => 'high',
-                default => 'max',
-            };
-        }
-
         return $params;
+    }
+
+
+    /**
+     * Returns the reasoning effort levels of Kimi K3.
+     *
+     * @return array<int, string> Effort levels for small, medium and large thinking budgets
+     */
+    protected function effortLevels() : array
+    {
+        return ['low', 'high', 'max'];
     }
 }
