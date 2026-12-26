@@ -11,9 +11,7 @@ use Aimeos\Prisma\Files\Video;
 class Meta extends Base
 {
     use CallsTools;
-    use OpenaiApi {
-        effort as openaiEffort;
-    }
+    use OpenaiApi;
 
 
     protected const PROVIDER_TOOL_MAP = [
@@ -80,14 +78,14 @@ class Meta extends Base
 
 
     /**
-     * Maps the reasoning settings to a Meta effort level.
+     * Returns the reasoning effort levels.
      *
      * Muse models reject "none", so disabled reasoning uses "minimal" instead.
      *
-     * @return string|null Effort level or null to use the model default
+     * @return array<int, string|null> Effort levels for disabled reasoning, small, medium and large budgets
      */
-    private function effort() : ?string
+    protected function effortLevels() : array
     {
-        return $this->reasoningEnabled() === false ? 'minimal' : $this->openaiEffort();
+        return ['minimal', 'low', 'medium', 'high'];
     }
 }

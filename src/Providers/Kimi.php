@@ -38,10 +38,10 @@ class Kimi extends Base
     /**
      * Returns the reasoning effort levels of Kimi K3.
      *
-     * @return array<int, string> Effort levels for small, medium and large thinking budgets
+     * @return array<int, string|null> Effort levels for disabled reasoning, small, medium and large budgets
      */
     protected function effortLevels() : array
     {
-        return ['low', 'high', 'max'];
+        return [null, 'low', 'high', 'max'];
     }
 }

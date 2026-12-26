@@ -65,7 +65,7 @@ class Mistral extends Base
      *
      * Mistral rejects requests with levels not available for the model.
      *
-     * @return array<int, string> Three effort levels or empty if the reasoning isn't adjustable
+     * @return array<int, string|null> Effort levels for disabled reasoning, small, medium and large budgets
      */
     protected function effortLevels() : array
     {
@@ -73,9 +73,9 @@ class Mistral extends Base
 
         return match( 1 ) {
             preg_match( '/^(ministral|codestral|mistral-code|mistral-large-2)/', $model ) => [],
-            preg_match( '/^(magistral|mistral-(small|medium|vibe))/', $model ) => ['none', 'high', 'high'],
-            preg_match( '/^mistral-5/', $model ) => ['low', 'high', 'max'],
-            default => ['low', 'medium', 'high'],
+            preg_match( '/^(magistral|mistral-(small|medium|vibe))/', $model ) => ['none', 'none', 'high', 'high'],
+            preg_match( '/^mistral-5/', $model ) => [null, 'low', 'high', 'max'],
+            default => [null, 'low', 'medium', 'high'],
         };
     }
 }

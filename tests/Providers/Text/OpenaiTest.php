@@ -563,6 +563,36 @@ class OpenaiTest extends TestCase
     }
 
 
+    public function testWriteReasoningPrecedence() : void
+    {
+        $tests = [
+            // disabled reasoning wins over the budget, options win over both and other reasoning options are kept
+            [false, 9000, [], ['effort' => 'minimal']],
+            [null, 9000, ['effort' => 'low'], ['effort' => 'low']],
+            [false, 9000, ['effort' => 'low'], ['effort' => 'low']],
+            [null, 9000, ['summary' => 'auto'], ['summary' => 'auto', 'effort' => 'high']],
+            [true, 1024, [], ['effort' => 'low']],
+        ];
+
+        foreach( $tests as [$enabled, $budget, $reasoning, $expected] )
+        {
+            $provider = $this->prisma( 'text', 'openai', ['api_key' => 'test'] )
+                ->response( ['output' => [], 'usage' => ['total_tokens' => 1]] )
+                ->withThinkingBudget( $budget );
+
+            if( $enabled !== null ) {
+                $provider->withReasoning( $enabled );
+            }
+
+            $provider->ensure( 'write' )->write( 'prompt', [], $reasoning ? ['reasoning' => $reasoning] : [] );
+
+            $requests = $this->requests();
+            $body = json_decode( (string) end( $requests )->getBody(), true );
+            $this->assertEquals( $expected, $body['reasoning'] );
+        }
+    }
+
+
     public function testWriteExplicitReasoningWins() : void
     {
         $this->prisma( 'text', 'openai', ['api_key' => 'test'] )

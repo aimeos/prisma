@@ -685,7 +685,8 @@ Prisma::text()
 ### withReasoning
 
 Enable reasoning or pass `false` to minimize it: Google Gemini and Ollama disable thinking,
-OpenRouter excludes reasoning and OpenAI uses minimal effort. Providers without a reasoning
+OpenRouter excludes reasoning, OpenAI, Meta and Perplexity use minimal effort and Mistral Small,
+Medium and Magistral no reasoning. It wins over the thinking budget. Providers without a reasoning
 control ignore it; options passed to `write()`, `stream()` or `structure()` take precedence.
 
 ```php
@@ -707,7 +708,7 @@ Set the thinking budget in tokens for models with extended thinking. Anthropic, 
 Google Gemini and Bedrock use the token count, other OpenAI-compatible providers an effort
 level (&#8804; 1024 low, &#8804; 8192 medium, above high; Kimi and Mistral 5: low/high/max;
 Mistral Small, Medium and Magistral: none/high/high). Mistral ignores it for models without
-adjustable reasoning and when provider tools are used.
+adjustable reasoning and when provider tools are used. Effort levels passed as option take precedence.
 
 ```php
 public function withThinkingBudget( ?int $budget ) : self

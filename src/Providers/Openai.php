@@ -34,15 +34,14 @@ class Openai extends Base
 
 
     /**
-     * Maps provider-agnostic reasoning control to the Responses API.
+     * Returns the reasoning effort levels.
      *
-     * OpenAI reasoning models cannot disable reasoning entirely; minimal is the
-     * least expensive supported effort level.
+     * OpenAI models can't disable reasoning entirely, "minimal" is the least expensive level.
      *
-     * @return array<string, mixed>
+     * @return array<int, string|null> Effort levels for disabled reasoning, small, medium and large budgets
      */
-    protected function reasoningParams() : array
+    protected function effortLevels() : array
     {
-        return $this->reasoningEnabled() === false ? ['reasoning' => ['effort' => 'minimal']] : [];
+        return ['minimal', 'low', 'medium', 'high'];
     }
 }

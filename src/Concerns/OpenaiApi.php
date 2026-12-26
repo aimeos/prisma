@@ -94,7 +94,7 @@ trait OpenaiApi
         }
 
         if( $effort = $this->effort() ) {
-            $params['reasoning_effort'] = $effort;
+            $params += ['reasoning_effort' => $effort];
         }
 
         $params += $this->reasoningParams();
@@ -130,28 +130,34 @@ trait OpenaiApi
 
 
     /**
-     * Maps the thinking budget to the reasoning effort level.
+     * Maps the reasoning settings to the effort level, disabled reasoning wins over the thinking budget.
      *
      * @return string|null Reasoning effort or null to use the model default
      */
     private function effort() : ?string
     {
-        if( !( $budget = $this->thinkingBudget() ) ) {
-            return null;
-        }
+        $budget = $this->thinkingBudget();
 
-        return $this->effortLevels()[$budget <= 1024 ? 0 : ( $budget <= 8192 ? 1 : 2 )] ?? null;
+        $level = match( true ) {
+            $this->reasoningEnabled() === false => 0,
+            !$budget => null,
+            $budget <= 1024 => 1,
+            $budget <= 8192 => 2,
+            default => 3,
+        };
+
+        return $level !== null ? $this->effortLevels()[$level] ?? null : null;
     }
 
 
     /**
-     * Returns the reasoning effort levels for small, medium and large thinking budgets.
+     * Returns the effort levels for disabled reasoning and for small, medium and large thinking budgets.
      *
-     * @return array<int, string> Three effort levels or empty if the reasoning isn't adjustable
+     * @return array<int, string|null> Four effort levels, null or missing if not supported
      */
     protected function effortLevels() : array
     {
-        return ['low', 'medium', 'high'];
+        return [null, 'low', 'medium', 'high'];
     }
 
 
@@ -417,7 +423,7 @@ trait OpenaiApi
         }
 
         if( $effort = $this->effort() ) {
-            $params['reasoning'] = ['effort' => $effort] + ( is_array( $params['reasoning'] ?? null ) ? $params['reasoning'] : [] );
+            $params['reasoning'] = ( is_array( $params['reasoning'] ?? null ) ? $params['reasoning'] : [] ) + ['effort' => $effort];
         }
 
         $params += $this->reasoningParams();

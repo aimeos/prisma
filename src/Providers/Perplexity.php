@@ -30,13 +30,15 @@ class Perplexity extends Base
 
 
     /**
-     * Maps provider-agnostic reasoning control to the Agent API.
+     * Returns the reasoning effort levels.
      *
-     * @return array<string, mixed>
+     * Disabled reasoning uses "minimal" as least expensive level.
+     *
+     * @return array<int, string|null> Effort levels for disabled reasoning, small, medium and large budgets
      */
-    protected function reasoningParams() : array
+    protected function effortLevels() : array
     {
-        return $this->reasoningEnabled() === false ? ['reasoning' => ['effort' => 'minimal']] : [];
+        return ['minimal', 'low', 'medium', 'high'];
     }
 
 

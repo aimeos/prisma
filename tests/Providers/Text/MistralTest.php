@@ -563,6 +563,41 @@ class MistralTest extends TestCase
     }
 
 
+    public function testWriteWithReasoningDisabled() : void
+    {
+        // models which can't disable reasoning use their default, also if a budget is set
+        foreach( ['mistral-small-latest' => 'none', 'mistral-large-latest' => null, 'mistral-5-flash' => null, 'ministral-8b-latest' => null] as $model => $effort )
+        {
+            $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
+                ->response( ['choices' => [['message' => ['content' => 'ok']]]] )
+                ->model( $model )
+                ->withThinkingBudget( 9000 )
+                ->withReasoning( false )
+                ->ensure( 'write' )
+                ->write( 'Hello' );
+
+            $requests = $this->requests();
+            $body = json_decode( (string) end( $requests )->getBody(), true );
+            $this->assertSame( $effort, $body['reasoning_effort'] ?? null, $model );
+        }
+    }
+
+
+    public function testWriteReasoningEffortWinsOverBudget() : void
+    {
+        $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
+            ->response( ['choices' => [['message' => ['content' => 'ok']]]] )
+            ->withThinkingBudget( 9000 )
+            ->ensure( 'write' )
+            ->write( 'Hello', [], ['reasoning_effort' => 'low'] );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( 'low', $body['reasoning_effort'] );
+        } );
+    }
+
+
     public function testWriteWithSystemPrompt() : void
     {
         $response = $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
