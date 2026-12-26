@@ -426,6 +426,143 @@ class MistralTest extends TestCase
     }
 
 
+    public function testStructuredWithThinking() : void
+    {
+        $schema = Schema::for( 'person', ['name' => Schema::string()] );
+
+        $response = $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
+            ->response( [
+                'choices' => [['finish_reason' => 'stop', 'message' => ['content' => [
+                    ['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => 'Must return '], ['type' => 'text', 'text' => '{"name":"x"}']]],
+                    ['type' => 'text', 'text' => '{"name":"John"}'],
+                ]]]],
+                'usage' => ['total_tokens' => 15]
+            ] )
+            ->ensure( 'structure' )
+            ->structure( 'Extract person info', $schema );
+
+        $this->assertSame( ['name' => 'John'], $response->structured() );
+        $this->assertSame( '{"name":"John"}', $response->text() );
+        $this->assertSame( 'Must return {"name":"x"}', $response->meta()['thinking'] );
+    }
+
+
+    public function testWriteWithThinkingOnly() : void
+    {
+        // the token limit can be reached before the answer starts, the reasoning isn't the answer
+        $response = $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
+            ->response( ['choices' => [['finish_reason' => 'length', 'message' => ['content' => [
+                ['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => 'Let me think']]],
+            ]]]]] )
+            ->ensure( 'write' )
+            ->write( 'Hello' );
+
+        $this->assertSame( [], $response->texts() );
+        $this->assertSame( 'Let me think', $response->meta()['thinking'] );
+        $this->assertSame( \Aimeos\Prisma\Responses\TextResponse::LENGTH, $response->reason() );
+    }
+
+
+    public function testWriteSerializesOtherArrays() : void
+    {
+        // JSON data returned as content must not be mistaken for content blocks
+        foreach( [['name' => 'John'], [['type' => 'cat', 'text' => 'Tom']], [1, 2]] as $content )
+        {
+            $response = $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
+                ->response( ['choices' => [['message' => ['content' => $content]]]] )
+                ->ensure( 'write' )
+                ->write( 'Hello' );
+
+            $this->assertSame( json_encode( $content ), $response->text() );
+        }
+    }
+
+
+    public function testStreamWithThinking() : void
+    {
+        $delta = fn( array $content ) => ['data' => ['choices' => [['delta' => ['content' => $content]]]]];
+        $thinking = fn( string $text ) => ['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => $text]]];
+
+        $response = $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
+            ->streamResponse( [
+                ['data' => ['choices' => [['delta' => ['role' => 'assistant', 'content' => '']]]]],
+                $delta( [$thinking( '17*3' )] ),
+                $delta( [$thinking( ' = 51' ), ['type' => 'text', 'text' => '5']] ),
+                ['data' => ['choices' => [['delta' => ['content' => '1']]]]],
+                ['data' => ['choices' => [['delta' => ['content' => ''], 'finish_reason' => 'stop']], 'usage' => ['total_tokens' => 10]]],
+                ['data' => '[DONE]'],
+            ] )
+            ->ensure( 'stream' )
+            ->stream( 'What is 17*3?' );
+
+        $this->assertSame( ['5', '1'], iterator_to_array( $response->stream(), false ) );
+        $this->assertSame( '51', $response->text() );
+        $this->assertSame( '17*3 = 51', $response->meta()['thinking'] );
+    }
+
+
+    public function testStreamWithThinkingAndTools() : void
+    {
+        $thinking = ['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => 'Use the tool']]];
+        $call = ['id' => 'call_1', 'index' => 0, 'function' => ['name' => 'weather', 'arguments' => '{"city":"Rome"}']];
+        $tool = \Aimeos\Prisma\Tools::make( 'weather', 'Weather of a city', Schema::for( 'weather', ['city' => Schema::string()] ), fn( $city ) => 'Sunny' );
+
+        $this->prisma( 'text', 'mistral', ['api_key' => 'test'] );
+        $this->streamResponse( [
+            ['data' => ['choices' => [['delta' => ['content' => [$thinking]]]]]],
+            ['data' => ['choices' => [['delta' => ['tool_calls' => [$call]], 'finish_reason' => 'tool_calls']]]],
+            ['data' => '[DONE]'],
+        ] );
+        $this->streamResponse( [
+            ['data' => ['choices' => [['delta' => ['content' => 'Sunny in Rome'], 'finish_reason' => 'stop']]]],
+            ['data' => '[DONE]'],
+        ] );
+
+        $response = $this->provider()->withTools( [$tool] )->ensure( 'stream' )->stream( 'Weather in Rome?' );
+
+        $this->assertSame( 'Sunny in Rome', $response->text() );
+
+        // the reasoning is sent back as content block, Mistral doesn't know "reasoning_content"
+        $body = json_decode( (string) $this->requests()[1]->getBody(), true );
+        $this->assertSame( [$thinking], $body['messages'][1]['content'] );
+        $this->assertArrayNotHasKey( 'reasoning_content', $body['messages'][1] );
+    }
+
+
+    public function testWriteWithThinkingBudget() : void
+    {
+        $levels = [
+            '' => ['low', 'medium', 'high'],
+            'mistral-large-4' => ['low', 'medium', 'high'],
+            'mistral-5-flash' => ['low', 'high', 'max'],
+            'mistral-5-0-nano' => ['low', 'high', 'max'],
+            'mistral-small-latest' => ['none', 'high', 'high'],
+            'mistral-medium-3.5' => ['none', 'high', 'high'],
+            'magistral-medium-latest' => ['none', 'high', 'high'],
+            'mistral-large-2512' => [null, null, null],
+            'ministral-8b-latest' => [null, null, null],
+            'codestral-latest' => [null, null, null],
+        ];
+
+        foreach( $levels as $model => $efforts )
+        {
+            foreach( array_combine( [1024, 8192, 8193], $efforts ) as $budget => $effort )
+            {
+                $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )
+                    ->response( ['choices' => [['message' => ['content' => 'ok']]]] )
+                    ->model( $model ?: null )
+                    ->withThinkingBudget( $budget )
+                    ->ensure( 'write' )
+                    ->write( 'Hello' );
+
+                $requests = $this->requests();
+                $body = json_decode( (string) end( $requests )->getBody(), true );
+                $this->assertSame( $effort, $body['reasoning_effort'] ?? null, $model . ' ' . $budget );
+            }
+        }
+    }
+
+
     public function testWriteWithSystemPrompt() : void
     {
         $response = $this->prisma( 'text', 'mistral', ['api_key' => 'test'] )

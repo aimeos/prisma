@@ -675,6 +675,34 @@ trait OpenaiApi
 
 
     /**
+     * Splits a list of "thinking" and "text" content blocks into the answer and the reasoning.
+     *
+     * @param mixed $content Message content or streamed content delta
+     * @return array{mixed, string} Answer and reasoning text, any other content is returned unchanged
+     */
+    private function splitContent( mixed $content ) : array
+    {
+        if( !is_array( $content ) || !$content || !array_is_list( $content ) ) {
+            return [$content, ''];
+        }
+
+        $thinking = '';
+
+        foreach( $content as $block )
+        {
+            // JSON data returned as content must not be mistaken for content blocks
+            if( !is_array( $block ) || !in_array( $block['type'] ?? null, ['text', 'thinking', 'reference'], true ) ) {
+                return [$content, ''];
+            }
+
+            $thinking .= implode( '', $this->texts( $block['thinking'] ?? null ) );
+        }
+
+        return [implode( '', $this->texts( $content ) ), $thinking];
+    }
+
+
+    /**
      * Populates a TextResponse from a chat completions API result.
      *
      * Shared by the non-streaming and streaming paths so both assemble the same final response.
@@ -689,8 +717,8 @@ trait OpenaiApi
         $choices = $result['choices'] ?? [];
         /** @var array<string, mixed> $lastMsg */
         $lastMsg = $choices[0]['message'] ?? [];
-        // DeepSeek/Groq use "reasoning_content", OpenRouter uses "reasoning"
-        $thinking = $lastMsg['reasoning_content'] ?? $lastMsg['reasoning'] ?? null;
+        // DeepSeek/Groq use "reasoning_content", OpenRouter uses "reasoning", Mistral "thinking" content blocks
+        $thinking = $lastMsg['reasoning_content'] ?? $lastMsg['reasoning'] ?? $this->splitContent( $lastMsg['content'] ?? null )[1];
         $meta = $result;
         unset( $meta['choices'], $meta['usage'] );
 
@@ -768,7 +796,7 @@ trait OpenaiApi
         {
             /** @var array<string, mixed> $msg */
             $msg = $data['message'] ?? [];
-            $text = $msg['content'] ?? null;
+            [$text] = $this->splitContent( $msg['content'] ?? null );
 
             // Some OpenAI-compatible gateways (e.g. Cloudflare Workers AI) return the
             // content as an object/array instead of a string; serialize it so text() and
@@ -1013,6 +1041,7 @@ trait OpenaiApi
     {
         $content = '';
         $reasoning = '';
+        $thinking = '';
         $finish = null;
         /** @var array<string, mixed> $meta */
         $meta = [];
@@ -1046,10 +1075,14 @@ trait OpenaiApi
             /** @var array<string, mixed> $delta */
             $delta = $choice['delta'] ?? [];
 
-            if( isset( $delta['content'] ) && is_string( $delta['content'] ) && $delta['content'] !== '' )
+            // Mistral reasoning models stream "thinking" and "text" blocks instead of a string
+            [$text, $part] = $this->splitContent( $delta['content'] ?? null );
+            $thinking .= $part;
+
+            if( is_string( $text ) && $text !== '' )
             {
-                $content .= $delta['content'];
-                yield $delta['content'];
+                $content .= $text;
+                yield $text;
             }
 
             // DeepSeek/Groq stream "reasoning_content", OpenRouter streams "reasoning"
@@ -1080,6 +1113,15 @@ trait OpenaiApi
 
         if( $reasoning !== '' ) {
             $message['reasoning_content'] = $reasoning;
+        }
+
+        // keep the block format because the message is sent back to the provider after tool calls
+        if( $thinking !== '' )
+        {
+            $message['content'] = array_merge(
+                [['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => $thinking]]]],
+                $content !== '' ? [['type' => 'text', 'text' => $content]] : []
+            );
         }
 
         if( $tools )

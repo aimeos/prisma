@@ -58,4 +58,38 @@ class Mistral extends Base
             }, $this->errorMessage( $this->errorData( $response ) ) ?? $response->getReasonPhrase(), $response );
         }
     }
+
+
+    /**
+     * Maps the thinking budget to an effort level the model supports.
+     *
+     * Mistral rejects requests with levels not available for the model.
+     *
+     * @return string|null Effort level or null to use the model default
+     */
+    private function effort() : ?string
+    {
+        if( !( $budget = $this->thinkingBudget() ) ) {
+            return null;
+        }
+
+        $model = (string) $this->modelName();
+
+        // models without adjustable reasoning
+        if( preg_match( '/^(ministral|codestral|mistral-code|mistral-large-2)/', $model ) ) {
+            return null;
+        }
+
+        [$small, $medium, $large] = match( true ) {
+            str_starts_with( $model, 'mistral-5' ) => ['low', 'high', 'max'],
+            (bool) preg_match( '/^(magistral|mistral-(small|medium|vibe))/', $model ) => ['none', 'high', 'high'],
+            default => ['low', 'medium', 'high'],
+        };
+
+        return match( true ) {
+            $budget <= 1024 => $small,
+            $budget <= 8192 => $medium,
+            default => $large,
+        };
+    }
 }

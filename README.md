@@ -705,8 +705,9 @@ $response = Prisma::text()
 
 Set the thinking budget in tokens for models with extended thinking. Anthropic, OpenAI,
 Google Gemini and Bedrock use the token count, other OpenAI-compatible providers an effort
-level (&#8804; 1024 low, &#8804; 8192 medium, above high; Kimi: low/high/max). Mistral ignores
-it when provider tools are used.
+level (&#8804; 1024 low, &#8804; 8192 medium, above high; Kimi and Mistral 5: low/high/max;
+Mistral Small, Medium and Magistral: none/high/high). Mistral ignores it for models without
+adjustable reasoning and when provider tools are used.
 
 ```php
 public function withThinkingBudget( ?int $budget ) : self
