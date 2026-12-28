@@ -28,8 +28,8 @@ class MartllmTest extends TestCase
         $this->assertSame( 'https://api.martllm.com/v1/images/generations', (string) $request->getUri() );
         $this->assertSame( 'Bearer test', $request->getHeaderLine( 'Authorization' ) );
         $this->assertSame( [
-            'model' => 'bytedance/seedream-v5-5', 'prompt' => 'Lake',
-            'resolution' => '2K', 'seed' => 42, 'aspect_ratio' => '16:9', 'response_format' => 'b64_json',
+            'model' => 'bytedance/seedream-v5-5', 'prompt' => 'Lake', 'response_format' => 'b64_json',
+            'resolution' => '2K', 'seed' => 42, 'aspect_ratio' => '16:9',
         ], json_decode( (string) $request->getBody(), true ) );
     }
 
