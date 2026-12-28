@@ -17,6 +17,7 @@ class Azure extends Base implements Stream, Structure, Translate, Vectorize, Wri
 {
     /** @var array<string, string> */
     private array $translatorHeaders;
+    private string $translatorUrl;
 
 
     public function __construct( array $config )
@@ -27,6 +28,8 @@ class Azure extends Base implements Stream, Structure, Translate, Vectorize, Wri
             'Ocp-Apim-Subscription-Key' => $this->config( $config, 'api_key' ),
             'Ocp-Apim-Subscription-Region' => $this->config( $config, 'region' ),
         ] );
+        // no option of translate() because the API key is sent to this URL
+        $this->translatorUrl = rtrim( $this->config( $config, 'translate_url', 'https://api.cognitive.microsofttranslator.com' ), '/' );
     }
 
 
@@ -59,9 +62,7 @@ class Azure extends Base implements Stream, Structure, Translate, Vectorize, Wri
             'profanityMarker', 'suggestedFrom', 'textType', 'toScript',
         ] );
 
-        $url = $this->config( $options, 'translate_url', 'https://api.cognitive.microsofttranslator.com' );
-
-        $response = $this->client()->post( rtrim( $url, '/' ) . '/translate', [
+        $response = $this->client()->post( $this->translatorUrl . '/translate', [
             'json' => array_map( fn( $text ) => ['Text' => $text], array_values( $texts ) ),
             'query' => array_map( fn( $value ) => is_bool( $value ) ? var_export( $value, true ) : $value, $query ),
             'headers' => $this->translatorHeaders,

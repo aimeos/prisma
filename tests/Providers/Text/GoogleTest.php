@@ -28,7 +28,8 @@ class GoogleTest extends TestCase
             ->translate( ['Hello', 'World'], 'de' );
 
         $this->assertPrismaRequest( function( $request, $options ) {
-            $this->assertEquals( 'https://translation.googleapis.com/language/translate/v2?key=test', (string) $request->getUri() );
+            $this->assertEquals( 'https://translation.googleapis.com/language/translate/v2', (string) $request->getUri() );
+            $this->assertEquals( 'test', $request->getHeaderLine( 'x-goog-api-key' ) );
             $this->assertEquals( 'POST', $request->getMethod() );
 
             $body = json_decode( $request->getBody()->getContents(), true );
@@ -61,7 +62,7 @@ class GoogleTest extends TestCase
             ->translate( ['Hello'], 'de' );
 
         $this->assertPrismaRequest( function( $request, $options ) {
-            $this->assertEquals( 'https://custom.googleapis.com/language/translate/v2?key=test', (string) $request->getUri() );
+            $this->assertEquals( 'https://custom.googleapis.com/language/translate/v2', (string) $request->getUri() );
         } );
     }
 
