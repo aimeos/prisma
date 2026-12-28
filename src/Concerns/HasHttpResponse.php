@@ -235,6 +235,33 @@ trait HasHttpResponse
 
 
     /**
+     * Reads the result file of a finished job from its download response.
+     *
+     * Missing and oversized files won't change, so the job fails instead of being polled again.
+     * Other errors, e.g. rate limits, are temporary and keep their own exceptions.
+     *
+     * @param ResponseInterface $response HTTP response of the file download
+     * @return string File content, at most maxResponseSize bytes
+     * @throws \Aimeos\Prisma\Exceptions\FailedException If the file doesn't exist or exceeds the maximum response size
+     * @throws \Aimeos\Prisma\Exceptions\PrismaException If the request failed for another reason
+     */
+    protected function readFile( ResponseInterface $response ) : string
+    {
+        try {
+            $this->validate( $response );
+        } catch( \Aimeos\Prisma\Exceptions\NotFoundException $e ) {
+            throw new \Aimeos\Prisma\Exceptions\FailedException( $e->getMessage() );
+        }
+
+        try {
+            return $this->readBody( $response );
+        } catch( \Aimeos\Prisma\Exceptions\PrismaException $e ) {
+            throw new \Aimeos\Prisma\Exceptions\FailedException( $e->getMessage() );
+        }
+    }
+
+
+    /**
      * Returns the seconds to wait from the Retry-After header.
      *
      * @param ResponseInterface $response HTTP response
