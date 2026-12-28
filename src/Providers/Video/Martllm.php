@@ -22,8 +22,8 @@ use Aimeos\Prisma\Responses\FileResponse;
  */
 class Martllm extends Base implements Cancel, Imagine, Resume
 {
-    /** Polling interval in seconds */
-    private const RETRY = 5;
+    /** Polling interval in seconds, MartLLM recommends 5 to 10 */
+    private const RETRY = 10;
 
     /** Maximum size of a downloaded video in bytes */
     private const MAX_BYTES = 512 * 1024 * 1024;

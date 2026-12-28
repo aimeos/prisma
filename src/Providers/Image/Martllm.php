@@ -34,13 +34,12 @@ class Martllm extends Base implements Imagine
         $request = [
             'model' => $this->modelName( $refs ? 'bytedance/seedream-v5-5-edit' : 'bytedance/seedream-v5-5' ),
             'prompt' => $prompt,
+            'response_format' => 'b64_json',
         ] + $this->allowed( $options, ['aspect_ratio', 'max_cost', 'metadata', 'n', 'resolution', 'seed'] );
 
         if( $refs ) {
             $request['input_images'] = $refs;
         }
-
-        $request['response_format'] = 'b64_json';
 
         $response = $this->client()->post( $refs ? 'images/edits' : 'images/generations', ['json' => $request] );
 

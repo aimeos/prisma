@@ -36,6 +36,7 @@ class MartllmTest extends TestCase
 
         $this->assertFalse( $response->ready() );
         $this->assertSame( 0.5, $response->meta()['progress'] );
+        $this->assertSame( 10, $response->retryAfter() );
         $this->assertTrue( $response->ready() );
         $this->assertSame( '0b1f7c2e-4d3a-4e5b-9c6d-000000000001', $response->jobId() );
         $this->assertInstanceOf( Video::class, $response->first() );
