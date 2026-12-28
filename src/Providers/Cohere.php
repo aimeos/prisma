@@ -4,6 +4,7 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
+use Aimeos\Prisma\Responses\VectorResponse;
 use Psr\Http\Message\ResponseInterface;
 
 
@@ -24,7 +25,7 @@ class Cohere extends Base
      * @param array<string, mixed> $request Embedding request
      * @param string $unit Billed unit to report as usage
      */
-    protected function embed( array $request, string $unit ) : \Aimeos\Prisma\Responses\VectorResponse
+    protected function embed( array $request, string $unit ) : VectorResponse
     {
         $response = $this->client()->post( 'v2/embed', ['json' => $request] );
 
@@ -41,7 +42,7 @@ class Cohere extends Base
         $billedUnits = $meta['billed_units'] ?? [];
         $used = $billedUnits[$unit] ?? 0;
 
-        return \Aimeos\Prisma\Responses\VectorResponse::fromVectors( $vectors )
+        return VectorResponse::fromVectors( $vectors )
             ->withUsage( is_numeric( $used ) ? (float) $used : 0, $billedUnits )
             ->withMeta( $meta );
     }

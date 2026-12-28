@@ -4,6 +4,7 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\RateLimitException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\TextResponse;
 use GuzzleHttp\Psr7\Request;
@@ -45,7 +46,7 @@ class Gemini extends Base
      */
     protected function content( string $prompt, array $files ) : array
     {
-        $parts = array_map( fn( \Aimeos\Prisma\Files\File $file ) => [
+        $parts = array_map( fn( File $file ) => [
             'inlineData' => [
                 'data' => $file->base64(),
                 'mimeType' => $file->mimeType()
@@ -379,7 +380,7 @@ class Gemini extends Base
             {
                 /** @var array<int, array<string, mixed>> $details */
                 $details = is_array( $json['error']['details'] ?? null ) ? $json['error']['details'] : [];
-                throw ( new \Aimeos\Prisma\Exceptions\RateLimitException( $error ) )
+                throw ( new RateLimitException( $error ) )
                     ->withRetryAfter( $this->retryDelay( $details ) ?? $this->retryHeader( $response ) );
             }
 

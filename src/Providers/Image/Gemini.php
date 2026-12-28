@@ -110,7 +110,7 @@ class Gemini extends Base implements Describe, Imagine, Repaint
         }
 
         if( empty( $files ) ) {
-            throw new \Aimeos\Prisma\Exceptions\PrismaException( 'No image data found in response' );
+            throw new PrismaException( 'No image data found in response' );
         }
 
         $first = current( $candidates ) ?: [];

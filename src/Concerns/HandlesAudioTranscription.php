@@ -59,7 +59,6 @@ trait HandlesAudioTranscription
             $texts[] = is_string( $content ) ? $content : '';
         }
 
-
         return TextResponse::fromTexts( $texts )
             ->withUsage( $usage['total_tokens'] ?? null, $usage );
     }

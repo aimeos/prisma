@@ -2,6 +2,8 @@
 
 namespace Aimeos\Prisma\Concerns;
 
+use Aimeos\Prisma\Values\Usage;
+
 
 /**
  * Usage information.
@@ -17,9 +19,9 @@ trait HasUsage
      *
      * @return \Aimeos\Prisma\Values\Usage Usage information with typed token accessors and array access
      */
-    public function usage() : \Aimeos\Prisma\Values\Usage
+    public function usage() : Usage
     {
-        return new \Aimeos\Prisma\Values\Usage( $this->usage );
+        return new Usage( $this->usage );
     }
 
 

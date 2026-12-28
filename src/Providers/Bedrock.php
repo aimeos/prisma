@@ -4,6 +4,7 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Exceptions\PrismaException;
+use Psr\Http\Message\StreamInterface;
 
 
 class Bedrock extends Base
@@ -34,7 +35,7 @@ class Bedrock extends Base
      * @return \Generator<string, array<string, mixed>> Event payloads keyed by event type
      * @throws PrismaException On a corrupt or truncated message or a streamed exception
      */
-    protected function streamEvents( \Psr\Http\Message\StreamInterface $body ) : \Generator
+    protected function streamEvents( StreamInterface $body ) : \Generator
     {
         try
         {

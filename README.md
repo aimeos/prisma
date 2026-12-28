@@ -2082,6 +2082,8 @@ Prisma::image()
 * [xAI Grok Image](https://docs.x.ai/docs/guides/image-generations) ([Multi-image editing](https://docs.x.ai/developers/model-capabilities/images/multi-image-editing))
 * [Z.AI](https://docs.z.ai/api-reference/image/generate-image)
 
+*Note: Clipdrop, ModelsLab and Replicate only use the prompt and ignore reference images.*
+
 *Note: For the Azure MAI endpoint and deployment, see [Provider settings](#provider-settings) (default model: `MAI-Image-2.7`). Prisma maps `size` to `width` and `height` of at least 768 pixels each and accepts up to five JPEG or PNG reference images.*
 
 *Note: Bria only generates images with `resolution: '4MP'` asynchronously. Prisma maps `size` to the closest supported aspect ratio and accepts one reference image.*

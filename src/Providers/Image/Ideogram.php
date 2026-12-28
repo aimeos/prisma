@@ -7,14 +7,15 @@ use Aimeos\Prisma\Contracts\Image\Background;
 use Aimeos\Prisma\Contracts\Image\Describe;
 use Aimeos\Prisma\Contracts\Image\Detext;
 use Aimeos\Prisma\Contracts\Image\Erase;
-use Aimeos\Prisma\Contracts\Image\Inpaint;
 use Aimeos\Prisma\Contracts\Image\Imagine;
+use Aimeos\Prisma\Contracts\Image\Inpaint;
 use Aimeos\Prisma\Contracts\Image\Isolate;
 use Aimeos\Prisma\Contracts\Image\Repaint;
 use Aimeos\Prisma\Contracts\Image\Upscale;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\ForbiddenException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
@@ -508,7 +509,7 @@ class Ideogram
     {
         if( $response->getStatusCode() === 422 )
         {
-            throw new \Aimeos\Prisma\Exceptions\ForbiddenException( $this->errorMessage( $this->errorData( $response ) ) ?? $response->getReasonPhrase() );
+            throw new ForbiddenException( $this->errorMessage( $this->errorData( $response ) ) ?? $response->getReasonPhrase() );
         }
 
         parent::validate( $response );

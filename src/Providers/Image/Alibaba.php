@@ -84,7 +84,7 @@ class Alibaba extends Base implements Imagine, Vectorize
         /** @var array<int, array<string, mixed>> $embeddings */
         $embeddings = $output['embeddings'] ?? [];
         /** @var array<int, array<int, float>|null> $vectors */
-        $vectors = array_map( fn( $item ) => $item['embedding'], $embeddings );
+        $vectors = array_map( fn( $item ) => $item['embedding'] ?? null, $embeddings );
 
         /** @var array<string, mixed> $usage */
         $usage = $data['usage'] ?? [];
@@ -126,8 +126,15 @@ class Alibaba extends Base implements Imagine, Vectorize
         $allowed = $this->resize( $this->allowed( $options, $names ), $sizes, fn( $size ) => ['size' => strtr( $size, 'x', '*' )] );
         $sequential = $wan27 && ( $allowed['enable_sequential'] ?? false ) === true;
 
+        $limit = match( true ) {
+            $qimg2 => 6,
+            $sequential => 12,
+            $wan => 4,
+            default => 1,
+        };
+
         return $this->sanitize( $allowed, [
-            'n' => $qimg2 ? range( 1, 6 ) : ( $sequential ? range( 1, 12 ) : ( $wan ? range( 1, 4 ) : [1] ) ),
+            'n' => range( 1, $limit ),
             'size' => $sizes,
         ] );
     }

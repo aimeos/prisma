@@ -9,6 +9,7 @@ use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Isolate;
 use Aimeos\Prisma\Contracts\Image\Uncrop;
 use Aimeos\Prisma\Contracts\Image\Upscale;
+use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -108,7 +109,7 @@ class Clipdrop extends Base
     protected function toFileResponse( ResponseInterface $response ) : FileResponse
     {
         if( $response->getStatusCode() === 406 ) {
-            throw new \Aimeos\Prisma\Exceptions\BadRequestException( $response->getReasonPhrase() );
+            throw new BadRequestException( $response->getReasonPhrase() );
         }
 
         $this->validate( $response );
