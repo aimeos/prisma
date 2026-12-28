@@ -145,7 +145,9 @@ class Martllm extends Base implements Cancel, Imagine, Resume
      */
     protected function poll( string $id ) : \Closure
     {
-        return function( FileResponse $result ) use ( $id ) : bool {
+        $videos = [];
+
+        return function( FileResponse $result ) use ( $id, &$videos ) : bool {
             $response = $this->client()->get( 'video/generations/' . rawurlencode( $id ) );
             $this->validate( $response );
 
@@ -170,8 +172,12 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             $result->withUsage( is_numeric( $cost ) ? (float) $cost : null, $usage );
 
             // all videos are downloaded before any is added, so a failed download leaves no partial response
+            // and only the missing ones are downloaded by the next poll
             $indexes = array_column( is_array( $data['results'] ?? null ) ? $data['results'] : [], 'artifact_index' );
-            $videos = array_map( fn( $index ) => $this->download( $id, (int) $index ), $indexes );
+
+            foreach( $indexes as $index ) {
+                $videos[(int) $index] ??= $this->download( $id, (int) $index );
+            }
 
             if( !$videos ) {
                 throw new FailedException( 'MartLLM video job returned no file' );
