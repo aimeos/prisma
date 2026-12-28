@@ -54,7 +54,7 @@ trait HasHttpResponse
      * @param ResponseInterface $response HTTP response
      * @param string|null $mimeType Mime type if the response has no content type, NULL to detect it from the content
      * @return FileResponse File based response
-     * @throws \Aimeos\Prisma\Exceptions\PrismaException If the request failed
+     * @throws PrismaException If the request failed
      */
     protected function binaryResponse( ResponseInterface $response, ?string $mimeType = null ) : FileResponse
     {
@@ -148,7 +148,7 @@ trait HasHttpResponse
      *
      * @param ResponseInterface $response HTTP response
      * @return array<string, mixed> Decoded response data
-     * @throws \Aimeos\Prisma\Exceptions\PrismaException If the request failed or the body isn't valid JSON
+     * @throws PrismaException If the request failed or the body isn't valid JSON
      */
     protected function json( ResponseInterface $response ) : array
     {
@@ -281,17 +281,18 @@ trait HasHttpResponse
 
 
     /**
-     * Reads the result file of a finished job from its download response.
+     * Downloads the file of a finished job into a temporary stream.
      *
-     * Missing and oversized files won't change, so the job fails instead of being polled again.
-     * Other errors, e.g. rate limits, are temporary and keep their own exceptions.
+     * Large files are kept on disk instead of in memory. Missing and oversized files won't change,
+     * so the job fails instead of being polled again. Other errors, e.g. rate limits, are temporary
+     * and keep their own exceptions.
      *
      * @param ResponseInterface $response HTTP response of the file download
-     * @return string File content, at most maxResponseSize bytes
-     * @throws \Aimeos\Prisma\Exceptions\FailedException If the file doesn't exist or exceeds the maximum response size
-     * @throws \Aimeos\Prisma\Exceptions\PrismaException If the request failed for another reason
+     * @return resource Temporary stream at the beginning of the file
+     * @throws FailedException If the file doesn't exist or exceeds the maximum response size
+     * @throws PrismaException If the request failed for another reason
      */
-    protected function readFile( ResponseInterface $response ) : string
+    protected function readFile( ResponseInterface $response ) : mixed
     {
         try {
             $this->validate( $response );
@@ -299,11 +300,29 @@ trait HasHttpResponse
             throw new FailedException( $e->getMessage() );
         }
 
-        try {
-            return $this->readBody( $response );
-        } catch( PrismaException $e ) {
-            throw new FailedException( $e->getMessage() );
+        if( ( $file = fopen( 'php://temp', 'w+b' ) ) === false ) {
+            throw new \RuntimeException( 'Unable to create temporary file' );
         }
+
+        $body = $response->getBody();
+        $len = 0;
+
+        while( !$body->eof() )
+        {
+            $chunk = $body->read( 65536 );
+
+            if( ( $len += strlen( $chunk ) ) > $this->maxResponseSize ) {
+                $this->tooLarge( FailedException::class );
+            }
+
+            // the job hasn't failed if the disk is full, so it can be polled again
+            if( fwrite( $file, $chunk ) !== strlen( $chunk ) ) {
+                throw new \RuntimeException( 'Unable to write temporary file' );
+            }
+        }
+
+        rewind( $file );
+        return $file;
     }
 
 
@@ -362,12 +381,13 @@ trait HasHttpResponse
     /**
      * Rejects a response body exceeding the maximum size.
      *
+     * @param class-string<PrismaException> $class Class of the exception
      * @return never Always throws an exception
      * @throws PrismaException
      */
-    private function tooLarge() : never
+    private function tooLarge( string $class = PrismaException::class ) : never
     {
-        throw new PrismaException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
+        throw new $class( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
     }
 
 
