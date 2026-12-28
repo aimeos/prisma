@@ -101,7 +101,7 @@ trait HandlesAudioTranscription
         $format = $options['response_format'] ?? 'json';
 
         if( !str_contains( $format, 'json' ) ) {
-            return TextResponse::fromText( $response->getBody()->getContents() );
+            return TextResponse::fromText( $this->readBody( $response ) );
         }
 
         $data = $this->fromJson( $response );

@@ -87,6 +87,18 @@ class BaseTest extends TestCase
     }
 
 
+    public function testBinaryResponseLimit() : void
+    {
+        $binary = fn( Response $response ) => $this->binaryResponse( $response );
+        $provider = $this->provider()->withMaxResponseSize( 4 );
+        $this->assertSame( 'data', $binary->call( $provider, new Response( 200, [], 'data' ) )->binary() );
+
+        $this->expectException( PrismaException::class );
+        $this->expectExceptionMessage( 'maximum allowed size of 4 bytes' );
+        $binary->call( $provider, new Response( 200, [], 'data!' ) );
+    }
+
+
     public function testJson() : void
     {
         $json = fn( Response $response ) => $this->json( $response );

@@ -3,6 +3,9 @@
 namespace Tests\Providers\Audio;
 
 use Aimeos\Prisma\Files\Audio;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
 
@@ -81,5 +84,28 @@ class DeepgramTest extends TestCase
         } );
 
         $this->assertEquals( 'Hello', $response->text() );
+    }
+
+
+    public function testTranscribeUrlUploaded() : void
+    {
+        $this->prisma( 'audio', 'deepgram', ['api_key' => 'test'] )->response( [] );
+        $this->response( [] );
+
+        $files = new HandlerStack( new MockHandler( [new Response( 200, [], 'MP3' ), new Response( 200, [], 'MP3' )] ) );
+        $http = Audio::fromUrl( 'http://minio.example.com/speech.mp3', 'audio/mpeg' )->withInternalHosts()->withClientHandler( $files );
+        $loaded = Audio::fromUrl( 'https://minio.example.com/speech.mp3', 'audio/mpeg' )->withInternalHosts()->withClientHandler( $files );
+        $loaded->binary();
+
+        $this->provider()->transcribe( $http );
+        $this->provider()->transcribe( $loaded );
+
+        foreach( $this->requests() as $request )
+        {
+            $this->assertSame( 'audio/mpeg', $request->getHeaderLine( 'Content-Type' ) );
+            $this->assertSame( 'MP3', (string) $request->getBody() );
+        }
+
+        $this->assertCount( 2, $this->requests() );
     }
 }

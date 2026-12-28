@@ -60,7 +60,7 @@ trait HasHttpResponse
         $this->validate( $response );
 
         return FileResponse::fromBinary(
-            $response->getBody()->getContents(),
+            $this->readBody( $response ),
             $response->getHeaderLine( 'Content-Type' ) ?: $mimeType
         );
     }

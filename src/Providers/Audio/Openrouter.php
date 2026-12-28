@@ -37,7 +37,7 @@ class Openrouter extends Base implements Describe, Speak, Transcribe
             default => 'audio/mpeg',
         };
 
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimeType )
+        return FileResponse::fromBinary( $this->readBody( $response ), $mimeType )
             ->withMeta( ['generation_id' => $response->getHeaderLine( 'X-Generation-Id' )] );
     }
 
