@@ -63,4 +63,23 @@ class DeepgramTest extends TestCase
 
         $this->assertEquals( 'Hello', $response->text() );
     }
+
+
+    public function testTranscribeUrl() : void
+    {
+        $response = $this->prisma( 'audio', 'deepgram', ['api_key' => 'test'] )
+            ->response( ['results' => ['channels' => [['alternatives' => [['transcript' => 'Hello']]]]]] )
+            ->ensure( 'transcribe' )
+            ->transcribe( Audio::fromUrl( 'https://example.com/speech.mp3' ) );
+
+        // the audio is fetched by Deepgram, so it isn't downloaded first
+        $this->assertCount( 1, $this->requests() );
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertEquals( 'https://api.deepgram.com/v1/listen?model=nova-3', (string) $request->getUri() );
+            $this->assertEquals( 'application/json', $request->getHeaderLine( 'Content-Type' ) );
+            $this->assertEquals( '{"url":"https:\/\/example.com\/speech.mp3"}', (string) $request->getBody() );
+        } );
+
+        $this->assertEquals( 'Hello', $response->text() );
+    }
 }

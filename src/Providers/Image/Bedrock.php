@@ -89,7 +89,7 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
 
     public function vectorize( array $images, ?int $size = null, array $options = [] ) : VectorResponse
     {
-        $promises = $vectors = [];
+        $vectors = [];
         $model = (string) $this->modelName( 'amazon.nova-2-multimodal-embeddings-v1:0' );
         $nova = str_contains( $model, 'nova-2-multimodal-embeddings' );
         $allowed = $this->sanitize( $this->allowed( $options, ['embeddingPurpose', 'detailLevel'] ), [
@@ -98,23 +98,29 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
             'detailLevel' => ['STANDARD_IMAGE', 'DOCUMENT_IMAGE'],
         ] );
 
-        foreach( $images as $index => $image )
+        // Bedrock has no batch embedding API, so bound the requests in flight against its rate limits
+        foreach( array_chunk( $images, 16, true ) as $chunk )
         {
-            $promises[$index] = $this->client()->postAsync( $this->baseUrl . '/model/' . $model . '/invoke', [
-                'json' => $this->vectorRequest( $image, $nova, $size, $allowed ),
-            ] );
-        }
+            $promises = [];
 
-        foreach( $promises as $index => $promise )
-        {
-            /** @var \Psr\Http\Message\ResponseInterface $response */
-            $response = $promise->wait();
-            $data = $this->json( $response );
-            /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
-            $embeddings = $data['embeddings'] ?? [];
-            /** @var array<int, float>|null $embedding */
-            $embedding = $nova ? ( $embeddings[0]['embedding'] ?? null ) : ( $data['embedding'] ?? null );
-            $vectors[$index] = $embedding;
+            foreach( $chunk as $index => $image )
+            {
+                $promises[$index] = $this->client()->postAsync( $this->baseUrl . '/model/' . $model . '/invoke', [
+                    'json' => $this->vectorRequest( $image, $nova, $size, $allowed ),
+                ] );
+            }
+
+            foreach( $promises as $index => $promise )
+            {
+                /** @var \Psr\Http\Message\ResponseInterface $response */
+                $response = $promise->wait();
+                $data = $this->json( $response );
+                /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
+                $embeddings = $data['embeddings'] ?? [];
+                /** @var array<int, float>|null $embedding */
+                $embedding = $nova ? ( $embeddings[0]['embedding'] ?? null ) : ( $data['embedding'] ?? null );
+                $vectors[$index] = $embedding;
+            }
         }
 
         /** @var array<int, array<int, float>|null> $vectors */
