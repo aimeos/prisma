@@ -6,12 +6,15 @@ use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
+use Aimeos\Prisma\Responses\FileResponse;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
 use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
@@ -242,6 +245,40 @@ class MartllmTest extends TestCase
     }
 
 
+    public function testResumeReplacedBody() : void
+    {
+        // e.g. for logging
+        $middleware = Middleware::mapResponse( fn( $response ) => $response->withBody( Utils::streamFor( (string) $response->getBody() ) ) );
+
+        $this->assertSame( self::MP4, $this->resumeWith( $middleware )->binary() );
+    }
+
+
+    #[TestWith( [600, null] )]
+    #[TestWith( [601, 'maximum allowed size of 600 bytes'] )]
+    public function testResumeCachedFile( int $size, ?string $error ) : void
+    {
+        // answers without using the sink
+        $middleware = fn( $handler ) => fn( $request, $options ) => str_contains( (string) $request->getUri(), '/artifacts/' )
+            ? Create::promiseFor( new Response( 200, ['Content-Type' => 'video/mp4'], str_repeat( 'x', $size ) ) )
+            : $handler( $request, $options );
+
+        $stack = HandlerStack::create( new MockHandler() );
+        $stack->push( $middleware );
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider()->withClientHandler( $stack );
+
+        if( $error )
+        {
+            $this->expectException( FailedException::class );
+            $this->expectExceptionMessage( $error );
+        }
+
+        [$file] = ( fn() => $this->fetchFile( 'media/artifacts/job/0', 600 ) )->bindTo( $provider, $provider )();
+        $this->assertSame( str_repeat( 'x', $size ), stream_get_contents( $file ) );
+        $this->assertSame( str_repeat( 'x', $size ), $this->resumeWith( $middleware )->binary() );
+    }
+
+
     public function testResumeRedirectCredentials() : void
     {
         $handler = new MockHandler( [
@@ -439,5 +476,17 @@ class MartllmTest extends TestCase
 
         $this->prisma( 'video', 'martllm', ['api_key' => 'test', 'poll_timeout' => 60] );
         $this->assertSame( 60, ( fn() => $this->pollTimeout )->call( $this->provider() ) );
+    }
+
+
+    private function resumeWith( callable $middleware ) : FileResponse
+    {
+        $stack = HandlerStack::create( new MockHandler( [
+            new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' ),
+            new Response( 200, [], self::MP4 ),
+        ] ) );
+        $stack->push( $middleware );
+
+        return $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider()->withClientHandler( $stack )->resume( 'job' );
     }
 }
