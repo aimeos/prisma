@@ -11,6 +11,11 @@ use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Responses\FileResponse;
 
 
+/**
+ * Shared handling of requests and results of video providers.
+ *
+ * @phpstan-require-extends \Aimeos\Prisma\Providers\Base
+ */
 trait GeneratesVideo
 {
     /**

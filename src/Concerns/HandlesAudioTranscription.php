@@ -7,6 +7,12 @@ use Aimeos\Prisma\Responses\TextResponse;
 use Psr\Http\Message\ResponseInterface;
 
 
+/**
+ * Shared handling of audio transcriptions and their summaries.
+ *
+ * @phpstan-require-extends \Aimeos\Prisma\Providers\Base
+ * @phpstan-require-implements \Aimeos\Prisma\Contracts\Audio\Transcribe
+ */
 trait HandlesAudioTranscription
 {
     /**

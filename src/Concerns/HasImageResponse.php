@@ -8,6 +8,11 @@ use Aimeos\Prisma\Responses\FileResponse;
 use Psr\Http\Message\ResponseInterface;
 
 
+/**
+ * Shared handling of responses with generated images.
+ *
+ * @phpstan-require-extends \Aimeos\Prisma\Providers\Base
+ */
 trait HasImageResponse
 {
     /**
