@@ -285,6 +285,21 @@ class MartllmTest extends TestCase
     }
 
 
+    public function testResumeReplacedError() : void
+    {
+        $stack = HandlerStack::create( new MockHandler( [
+            new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' ),
+            new Response( 503, [], 'Service unavailable, please try again later' ),
+        ] ) );
+        $stack->push( Middleware::mapResponse( fn( $response ) => $response->getStatusCode() === 503 ? new Response( 200, [], self::MP4 ) : $response ) );
+
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider()->withClientHandler( $stack );
+
+        // the error page must not be returned as video
+        $this->assertSame( self::MP4, $provider->resume( 'job' )->binary() );
+    }
+
+
     public function testResumeRedirectCredentials() : void
     {
         $handler = new MockHandler( [
@@ -403,6 +418,19 @@ class MartllmTest extends TestCase
         $files = $this->provider()->resume( 'job' )->files();
 
         $this->assertSame( ['video/mp4', 'video/webm'], array_map( fn( $file ) => $file->mimeType(), $files ) );
+    }
+
+
+    #[TestWith( ['isom'] )]
+    #[TestWith( ['hvc1'] )]
+    #[TestWith( ['av01'] )]
+    public function testResumeMimeTypeUnknown( string $brand ) : void
+    {
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )
+            ->response( ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0]]] );
+        $this->response( "\0\0\0\x18ftyp" . $brand . "\0\0\0\0" . $brand . "isom\0\0\0\x08mdat", ['Content-Type' => 'application/octet-stream'] );
+
+        $this->assertSame( 'video/mp4', $this->provider()->resume( 'job' )->mimeType() );
     }
 
 
