@@ -215,14 +215,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
                 return false;
             }
 
-            $url = $output['video_url'] ?? null;
-
-            if( !is_string( $url ) || $url === '' ) {
-                $this->videoFailed();
-            }
-
-            $result->addUrl( $url, Video::class, 'video/mp4' );
-            return true;
+            return $this->addVideos( $result, $output['video_url'] ?? null );
         };
     }
 

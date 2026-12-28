@@ -115,16 +115,7 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
                 return false;
             }
 
-            /** @var array<string, mixed> $video */
-            $video = is_array( $data['video'] ?? null ) ? $data['video'] : [];
-            $url = $video['url'] ?? null;
-
-            if( !is_string( $url ) || $url === '' ) {
-                $this->videoFailed();
-            }
-
-            $result->addUrl( $url, Video::class, 'video/mp4' );
-            return true;
+            return $this->addVideos( $result, $data['video']['url'] ?? null );
         };
     }
 
@@ -142,18 +133,11 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
         $request = [
             'model' => $this->modelName( 'grok-imagine-video-1.5' ),
             'prompt' => $prompt,
-        ];
-        $map = [
+        ] + $this->mapOptions( $options, [
             'duration' => 'duration',
             'aspectRatio' => 'aspect_ratio',
             'resolution' => 'resolution',
-        ];
-
-        foreach( $map as $source => $target ) {
-            if( isset( $options[$source] ) ) {
-                $request[$target] = $options[$source];
-            }
-        }
+        ] );
 
         $start = $media['start'] ?? null;
 

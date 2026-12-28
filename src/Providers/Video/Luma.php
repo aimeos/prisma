@@ -240,19 +240,9 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
                 return false;
             }
 
-            foreach( is_array( $data['output'] ?? null ) ? $data['output'] : [] as $output ) {
-                $url = is_array( $output ) && ( $output['type'] ?? null ) === 'video' ? ( $output['url'] ?? null ) : null;
+            $videos = array_filter( (array) ( $data['output'] ?? [] ), fn( $item ) => is_array( $item ) && ( $item['type'] ?? null ) === 'video' );
 
-                if( is_string( $url ) && $url !== '' ) {
-                    $result->addUrl( $url, Video::class, 'video/mp4' );
-                }
-            }
-
-            if( $result->empty() ) {
-                $this->videoFailed();
-            }
-
-            return true;
+            return $this->addVideos( $result, array_column( $videos, 'url' ) );
         };
     }
 

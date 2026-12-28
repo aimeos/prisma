@@ -108,24 +108,12 @@ class Openrouter extends Base implements Describe, Imagine, Resume
                 return false;
             }
 
-            /** @var array<int, mixed> $urls */
-            $urls = is_array( $data['unsigned_urls'] ?? null ) ? $data['unsigned_urls'] : [];
-
-            foreach( $urls as $url ) {
-                if( is_string( $url ) && $url !== '' ) {
-                    $result->addUrl( $url, Video::class, 'video/mp4' );
-                }
-            }
-
-            if( $result->empty() ) {
-                $this->videoFailed();
-            }
-
             /** @var array<string, mixed> $usage */
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
 
             $result->withUsage( $usage['cost'] ?? null, $usage );
-            return true;
+
+            return $this->addVideos( $result, $data['unsigned_urls'] ?? null );
         };
     }
 

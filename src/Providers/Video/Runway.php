@@ -256,17 +256,7 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
                 return false;
             }
 
-            foreach( is_array( $data['output'] ?? null ) ? $data['output'] : [] as $url ) {
-                if( is_string( $url ) && $url !== '' ) {
-                    $result->addUrl( $url, Video::class, 'video/mp4' );
-                }
-            }
-
-            if( $result->empty() ) {
-                $this->videoFailed();
-            }
-
-            return true;
+            return $this->addVideos( $result, $data['output'] ?? null );
         };
     }
 

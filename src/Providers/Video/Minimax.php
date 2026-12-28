@@ -58,10 +58,10 @@ class Minimax extends Base implements Imagine, Resume
         // first and last frames can't be combined with references
         if( $start instanceof Image )
         {
-            $content[] = $this->media( $start, 'first_frame' );
+            $content[] = $this->mediaEntry( $start, 'first_frame' );
 
             if( ( $media['end'] ?? null ) instanceof Image ) {
-                $content[] = $this->media( $media['end'], 'last_frame' );
+                $content[] = $this->mediaEntry( $media['end'], 'last_frame' );
             }
 
             return $content;
@@ -72,38 +72,15 @@ class Minimax extends Base implements Imagine, Resume
         foreach( $references as $reference )
         {
             if( $reference instanceof Image ) {
-                $content[] = $this->media( $reference, 'reference_image' );
+                $content[] = $this->mediaEntry( $reference, 'reference_image' );
             } elseif( $reference instanceof Video ) {
-                $content[] = $this->media( $reference, 'reference_video' );
+                $content[] = $this->mediaEntry( $reference, 'reference_video' );
             } elseif( $reference instanceof Audio ) {
-                $content[] = $this->media( $reference, 'reference_audio' );
+                $content[] = $this->mediaEntry( $reference, 'reference_audio' );
             }
         }
 
         return $content;
-    }
-
-
-    /**
-     * Builds a MiniMax content entry for a media file.
-     *
-     * @param Audio|Image|Video $file Media file
-     * @param string $role MiniMax media role
-     * @return array<string, mixed> Content entry
-     */
-    protected function media( Audio|Image|Video $file, string $role ) : array
-    {
-        $type = match( true ) {
-            $file instanceof Image => 'image_url',
-            $file instanceof Video => 'video_url',
-            default => 'audio_url',
-        };
-
-        return [
-            'type' => $type,
-            $type => ['url' => $file->uri()],
-            'role' => $role,
-        ];
     }
 
 
@@ -132,16 +109,7 @@ class Minimax extends Base implements Imagine, Resume
                 return false;
             }
 
-            /** @var array<string, mixed> $output */
-            $output = is_array( $task['content'] ?? null ) ? $task['content'] : [];
-            $url = $output['url'] ?? null;
-
-            if( !is_string( $url ) || $url === '' ) {
-                $this->videoFailed();
-            }
-
-            $result->addUrl( $url, Video::class, 'video/mp4' );
-            return true;
+            return $this->addVideos( $result, $task['content']['url'] ?? null );
         };
     }
 
@@ -161,18 +129,11 @@ class Minimax extends Base implements Imagine, Resume
             'content' => $this->contents( $prompt, $media ),
             'resolution' => $options['resolution'] ?? '768P',
             'duration' => $options['duration'] ?? 6,
-        ];
-        $map = [
+        ] + $this->mapOptions( $options, [
             'aspectRatio' => 'ratio',
             'audio' => 'generate_audio',
             'extra' => 'extra',
-        ];
-
-        foreach( $map as $source => $target ) {
-            if( isset( $options[$source] ) ) {
-                $request[$target] = $options[$source];
-            }
-        }
+        ] );
 
         // text to video requires an explicit aspect ratio
         if( !isset( $request['ratio'] ) && count( $request['content'] ) === 1 ) {

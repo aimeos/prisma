@@ -4,10 +4,84 @@ namespace Aimeos\Prisma\Concerns;
 
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Files\File;
+use Aimeos\Prisma\Files\Image;
+use Aimeos\Prisma\Files\Video;
+use Aimeos\Prisma\Responses\FileResponse;
 
 
 trait GeneratesVideo
 {
+    /**
+     * Adds the videos of a finished job to the response.
+     *
+     * @param FileResponse $result Response being populated
+     * @param mixed $urls Video URL or list of URLs returned by the API, invalid ones are skipped
+     * @return bool Always TRUE because the job is done
+     * @throws FailedException If there's no valid URL
+     */
+    protected function addVideos( FileResponse $result, mixed $urls ) : bool
+    {
+        foreach( is_array( $urls ) ? $urls : [$urls] as $url )
+        {
+            if( is_string( $url ) && $url !== '' ) {
+                $result->addUrl( $url, Video::class, 'video/mp4' );
+            }
+        }
+
+        if( $result->empty() ) {
+            $this->videoFailed();
+        }
+
+        return true;
+    }
+
+
+    /**
+     * Returns the options with the names used by the API.
+     *
+     * @param array<string, mixed> $options Common options
+     * @param array<string, string> $map API names by option name, other options are skipped
+     * @return array<string, mixed> Options with a value by API name
+     */
+    protected function mapOptions( array $options, array $map ) : array
+    {
+        $result = [];
+
+        foreach( $map as $source => $target )
+        {
+            if( isset( $options[$source] ) ) {
+                $result[$target] = $options[$source];
+            }
+        }
+
+        return $result;
+    }
+
+
+    /**
+     * Returns the content entry of a media file for APIs using typed URL entries.
+     *
+     * @param File $file Audio, image or video file
+     * @param string $role Media role, e.g. "first_frame"
+     * @return array<string, mixed> Content entry
+     */
+    protected function mediaEntry( File $file, string $role ) : array
+    {
+        $type = match( true ) {
+            $file instanceof Image => 'image_url',
+            $file instanceof Video => 'video_url',
+            default => 'audio_url',
+        };
+
+        return [
+            'type' => $type,
+            $type => ['url' => $file->uri()],
+            'role' => $role,
+        ];
+    }
+
+
     /**
      * Separates semantic repaint media from legacy third-argument options.
      *

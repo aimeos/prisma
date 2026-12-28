@@ -143,29 +143,6 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
 
 
     /**
-     * Builds a BytePlus content entry for a media file.
-     *
-     * @param Audio|Image|Video $file Media file
-     * @param string $role BytePlus media role
-     * @return array<string, mixed> Content entry
-     */
-    protected function mediaContent( Audio|Image|Video $file, string $role ) : array
-    {
-        $type = match( true ) {
-            $file instanceof Image => 'image_url',
-            $file instanceof Video => 'video_url',
-            default => 'audio_url',
-        };
-
-        return [
-            'type' => $type,
-            $type => ['url' => $file->uri()],
-            'role' => $role,
-        ];
-    }
-
-
-    /**
      * Builds the BytePlus prompt and media content list.
      *
      * @param string $prompt Video prompt
@@ -179,10 +156,10 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
 
         if( $start instanceof Image )
         {
-            $content[] = $this->mediaContent( $start, 'first_frame' );
+            $content[] = $this->mediaEntry( $start, 'first_frame' );
 
             if( ( $media['end'] ?? null ) instanceof Image ) {
-                $content[] = $this->mediaContent( $media['end'], 'last_frame' );
+                $content[] = $this->mediaEntry( $media['end'], 'last_frame' );
             }
 
             return $content;
@@ -195,11 +172,11 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
         if( !empty( $visual ) ) {
             foreach( $references as $reference ) {
                 if( $reference instanceof Image ) {
-                    $content[] = $this->mediaContent( $reference, 'reference_image' );
+                    $content[] = $this->mediaEntry( $reference, 'reference_image' );
                 } elseif( $reference instanceof Video ) {
-                    $content[] = $this->mediaContent( $reference, 'reference_video' );
+                    $content[] = $this->mediaEntry( $reference, 'reference_video' );
                 } elseif( $reference instanceof Audio ) {
-                    $content[] = $this->mediaContent( $reference, 'reference_audio' );
+                    $content[] = $this->mediaEntry( $reference, 'reference_audio' );
                 }
             }
         }
@@ -230,16 +207,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
                 return false;
             }
 
-            /** @var array<string, mixed> $output */
-            $output = is_array( $data['content'] ?? null ) ? $data['content'] : [];
-            $url = $output['video_url'] ?? null;
-
-            if( !is_string( $url ) || $url === '' ) {
-                $this->videoFailed();
-            }
-
-            $result->addUrl( $url, Video::class, 'video/mp4' );
-            return true;
+            return $this->addVideos( $result, $data['content']['video_url'] ?? null );
         };
     }
 
@@ -257,21 +225,14 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
         $request = [
             'model' => $this->modelName( 'dreamina-seedance-2-5-260628' ),
             'content' => $this->contents( $prompt, $media ),
-        ];
-        $map = [
+        ] + $this->mapOptions( $options, [
             'duration' => 'duration',
             'resolution' => 'resolution',
             'aspectRatio' => 'ratio',
             'audio' => 'generate_audio',
             'seed' => 'seed',
             'watermark' => 'watermark',
-        ];
-
-        foreach( $map as $source => $target ) {
-            if( isset( $options[$source] ) ) {
-                $request[$target] = $options[$source];
-            }
-        }
+        ] );
 
         return $request;
     }

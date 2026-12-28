@@ -128,17 +128,9 @@ class Kling extends Base implements Imagine, Repaint, Resume
                 return false;
             }
 
-            foreach( is_array( $task['outputs'] ?? null ) ? $task['outputs'] : [] as $output ) {
-                if( ( $output['type'] ?? null ) === 'video' && is_string( $output['url'] ?? null ) && $output['url'] !== '' ) {
-                    $result->addUrl( $output['url'], Video::class, 'video/mp4' );
-                }
-            }
+            $videos = array_filter( (array) ( $task['outputs'] ?? [] ), fn( $item ) => is_array( $item ) && ( $item['type'] ?? null ) === 'video' );
 
-            if( $result->empty() ) {
-                $this->videoFailed();
-            }
-
-            return true;
+            return $this->addVideos( $result, array_column( $videos, 'url' ) );
         };
     }
 
