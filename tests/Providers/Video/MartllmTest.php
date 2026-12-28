@@ -14,7 +14,6 @@ use GuzzleHttp\Middleware;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
-use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
@@ -247,8 +246,15 @@ class MartllmTest extends TestCase
 
     public function testResumeReplacedBody() : void
     {
-        // e.g. for logging
-        $middleware = Middleware::mapResponse( fn( $response ) => $response->withBody( Utils::streamFor( (string) $response->getBody() ) ) );
+        // like curl and a logging middleware, but the mock handler would keep a reference to the sink
+        $middleware = fn( $handler ) => function( $request, $options ) use ( $handler ) {
+            if( !str_contains( (string) $request->getUri(), '/artifacts/' ) ) {
+                return $handler( $request, $options );
+            }
+
+            $options['sink']->write( self::MP4 );
+            return Create::promiseFor( new Response( 200, [], self::MP4 ) );
+        };
 
         $this->assertSame( self::MP4, $this->resumeWith( $middleware )->binary() );
     }
