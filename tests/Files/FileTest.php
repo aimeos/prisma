@@ -485,6 +485,20 @@ class FileTest extends TestCase
     }
 
 
+    public function testSerializeKeepsPrivateUrl() : void
+    {
+        $file = File::fromUrl( 'https://8.8.8.8/a.txt', 'text/plain' )
+            ->withClientHandler( $this->handler( new Response( 200, [], 'hello' ) ) );
+        $file->binary();
+
+        // queued more than once, e.g. for a retry
+        $copy = unserialize( serialize( unserialize( serialize( $file ) ) ) );
+
+        $this->assertNull( $copy->publicUrl() );
+        $this->assertSame( 'data:text/plain;base64,aGVsbG8=', $copy->uri() );
+    }
+
+
     public function testSerializeSubclassKeepsInternalHosts() : void
     {
         // the network is a private property of File, so it must be restored for subclasses too
