@@ -221,11 +221,14 @@ class MartllmTest extends TestCase
 
     #[TestWith( [200, ['Content-Type' => 'video/mp4'], 'File download is incomplete'] )]
     #[TestWith( [302, ['Location' => 'https://:80:x/'], 'Unable to parse URI'] )]
-    public function testResumeTemporaryError( int $status, array $headers, string $message ) : void
+    #[TestWith( [200, ['Content-Type' => 'text/html; charset=utf-8'], 'returned "text/html" instead of a video', '<html>Login</html>'] )]
+    #[TestWith( [200, ['Content-Type' => 'application/json'], 'returned "application/json" instead of a video', '{"error": "busy"}'] )]
+    #[TestWith( [200, ['Content-Type' => 'application/problem+json'], 'returned "application/problem+json" instead of a video', '{}'] )]
+    public function testResumeTemporaryError( int $status, array $headers, string $message, string $body = '' ) : void
     {
         $job = ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0]]];
         $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->response( $job );
-        $this->response( '', $headers, $status );
+        $this->response( $body, $headers, $status );
         $this->response( $job );
         $this->response( self::MP4 );
 
@@ -297,6 +300,16 @@ class MartllmTest extends TestCase
 
         // the error page must not be returned as video
         $this->assertSame( self::MP4, $provider->resume( 'job' )->binary() );
+    }
+
+
+    public function testResumeUnlimited() : void
+    {
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )
+            ->response( ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0]]] );
+        $this->response( self::MP4 );
+
+        $this->assertSame( self::MP4, $this->provider()->withMaxResponseSize( PHP_INT_MAX )->resume( 'job' )->binary() );
     }
 
 

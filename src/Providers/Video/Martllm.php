@@ -94,12 +94,18 @@ class Martllm extends Base implements Cancel, Imagine, Resume
      * @param int $index Index of the video in the job results
      * @return Video Downloaded video in a temporary stream
      * @throws FailedException If the video doesn't exist anymore or exceeds the maximum size
+     * @throws PrismaException If the download failed for another reason or isn't a video
      */
     protected function download( string $id, int $index ) : Video
     {
         $path = 'media/artifacts/' . rawurlencode( $id ) . '/' . $index;
         [$stream, $type] = $this->fetchFile( $path, max( self::MAX_BYTES, $this->maxResponseSize() ) );
         $type = strtolower( trim( explode( ';', $type )[0] ) );
+
+        // e.g. the login or error page of a gateway
+        if( preg_match( '#^(text/|application/(.+\+)?(json|xml)$)#', $type ) ) {
+            throw new PrismaException( 'File download returned "' . $type . '" instead of a video' );
+        }
 
         $video = Video::fromStream( $stream, str_starts_with( $type, 'video/' ) ? $type : null );
 
