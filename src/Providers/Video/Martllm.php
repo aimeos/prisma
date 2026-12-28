@@ -155,10 +155,9 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
             /** @var array<string, mixed> $usage */
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-            $cost = $usage['cost_usd'] ?? null;
 
             // succeeded jobs are billed even if downloading the videos fails
-            $result->withUsage( $cost, $usage );
+            $result->withUsage( $usage['cost_usd'] ?? null, $usage );
 
             // all videos are downloaded before any is added, so a failed download leaves no partial response
             $indexes = array_column( is_array( $data['results'] ?? null ) ? $data['results'] : [], 'artifact_index' );

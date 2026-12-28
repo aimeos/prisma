@@ -43,8 +43,7 @@ trait HasImageResponse
 
         /** @var array<string, mixed> $usage */
         $usage = $result['usage'] ?? [];
-        $units = $usage[$used] ?? null;
 
-        return $files->withUsage( $units, $usage )->withMeta( $meta );
+        return $files->withUsage( $usage[$used] ?? null, $usage )->withMeta( $meta );
     }
 }

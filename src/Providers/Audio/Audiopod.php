@@ -167,12 +167,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
     }
 
 
-    protected function getResponse( string $url ) : ResponseInterface
-    {
-        return $this->client()->get( $url );
-    }
-
-
     /**
      * Returns the response polling a file based job.
      *
@@ -226,7 +220,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
     {
         return function( FileResponse $fr ) use ( $path, $key, $prefix, $mimeType ) : bool {
 
-            $data = $this->toData( $this->getResponse( $path ) );
+            $data = $this->toData( $this->client()->get( $path ) );
             $fr->withMeta( $data );
 
             if( !$this->completed( $data ) ) {
@@ -301,27 +295,23 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
     {
         return function( TextResponse $tr ) use ( $id ) : bool {
 
-            $data = $this->toData( $this->getResponse( sprintf( self::TRANSCRIPTION, $id ) ) );
+            $data = $this->toData( $this->client()->get( sprintf( self::TRANSCRIPTION, $id ) ) );
             $tr->withMeta( $data );
 
             if( !$this->completed( $data ) ) {
                 return false;
             }
 
-            $data = $this->toData( $this->getResponse( "api/v1/transcription/jobs/{$id}/transcript" ) );
+            $data = $this->toData( $this->client()->get( "api/v1/transcription/jobs/{$id}/transcript" ) );
 
             /** @var array<int, array<string, mixed>> */
             $segments = $data['segments'] ?? [];
-
-            $text = join( ' ', array_map( function( $segment ) {
-                return $segment['text'];
-            }, $segments ) );
 
             /** @var array<string, mixed> */
             $statistics = $data['statistics'] ?? [];
 
             // withMeta() replaces the meta data, so keep the fields of the job status too
-            $tr->add( $text )
+            $tr->add( join( ' ', array_column( $segments, 'text' ) ) )
                 ->withStructured( $segments )
                 ->withMeta( $statistics + $tr->meta()->all() );
 

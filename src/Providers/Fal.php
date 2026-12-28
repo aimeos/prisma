@@ -279,10 +279,9 @@ abstract class Fal extends Base implements Cancel, Resume
             }
 
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-            $used = $usage['total_tokens'] ?? null;
 
             $response->add( $data['output'] )
-                ->withUsage( $used, $usage )
+                ->withUsage( $usage['total_tokens'] ?? null, $usage )
                 ->withMeta( array_diff_key( $data, ['output' => 1, 'usage' => 1] ) );
         } );
     }

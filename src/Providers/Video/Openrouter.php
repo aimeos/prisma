@@ -123,9 +123,8 @@ class Openrouter extends Base implements Describe, Imagine, Resume
 
             /** @var array<string, mixed> $usage */
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-            $used = $usage['cost'] ?? null;
 
-            $result->withUsage( $used, $usage );
+            $result->withUsage( $usage['cost'] ?? null, $usage );
             return true;
         };
     }

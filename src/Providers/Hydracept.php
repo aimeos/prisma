@@ -285,10 +285,9 @@ abstract class Hydracept extends Base implements Cancel, Resume
      */
     protected function usage( FileResponse $result, array $data ) : void
     {
-        $used = $data['actualCost'] ?? null;
         $usage = $this->allowed( $data, ['actualCost', 'estimatedCost', 'pricing', 'receiptId'] );
 
-        $result->withUsage( $used, $usage );
+        $result->withUsage( $data['actualCost'] ?? null, $usage );
     }
 
 

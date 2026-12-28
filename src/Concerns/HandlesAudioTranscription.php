@@ -53,13 +53,9 @@ trait HandlesAudioTranscription
             $texts[] = is_string( $content ) ? $content : '';
         }
 
-        $totalTokens = $usage['total_tokens'] ?? null;
 
         return TextResponse::fromTexts( $texts )
-            ->withUsage(
-                $totalTokens,
-                $usage,
-            );
+            ->withUsage( $usage['total_tokens'] ?? null, $usage );
     }
 
 
@@ -112,13 +108,9 @@ trait HandlesAudioTranscription
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
-        $totalTokens = $usage['total_tokens'] ?? null;
 
         return TextResponse::fromText( is_string( $text ) ? $text : null )
             ->withStructured( $segments )
-            ->withUsage(
-                $totalTokens,
-                $usage,
-            );
+            ->withUsage( $usage['total_tokens'] ?? null, $usage );
     }
 }

@@ -66,7 +66,6 @@ class Openrouter extends Base implements Describe, Speak, Transcribe
         $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
         /** @var array<int, array<string, mixed>> $segments */
         $segments = is_array( $data['segments'] ?? null ) ? $data['segments'] : [];
-        $used = $usage['total_tokens'] ?? $usage['seconds'] ?? null;
         $text = $data['text'] ?? null;
 
         $meta = $data;
@@ -74,7 +73,7 @@ class Openrouter extends Base implements Describe, Speak, Transcribe
 
         return TextResponse::fromText( is_string( $text ) ? $text : null )
             ->withStructured( $segments )
-            ->withUsage( $used, $usage )
+            ->withUsage( $usage['total_tokens'] ?? $usage['seconds'] ?? null, $usage )
             ->withMeta( $meta );
     }
 }

@@ -72,12 +72,11 @@ class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, 
 
         /** @var array<string, mixed> $usage */
         $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-        $used = $usage['total_tokens'] ?? null;
         $meta = $data;
         unset( $meta['data'], $meta['usage'] );
 
         return FileResponse::fromFiles( $files )
-            ->withUsage( $used, $usage )
+            ->withUsage( $usage['total_tokens'] ?? null, $usage )
             ->withMeta( $meta );
     }
 

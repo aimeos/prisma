@@ -432,10 +432,9 @@ class Gemini extends Base
         $candidate = is_array( $data['candidates'][0] ?? null ) ? $data['candidates'][0] : [];
         $texts = $this->candidateTexts( [$candidate] );
         $usage = is_array( $data['usageMetadata'] ?? null ) ? $data['usageMetadata'] : [];
-        $used = $usage['totalTokenCount'] ?? null;
 
         return $response->add( $texts ? implode( '', $texts ) : null )
-            ->withUsage( $used, $usage )
+            ->withUsage( $usage['totalTokenCount'] ?? null, $usage )
             ->withMeta( is_array( $candidate['metadata'] ?? null ) ? $candidate['metadata'] : [] );
     }
 

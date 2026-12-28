@@ -21,11 +21,10 @@ class Z extends Base implements Transcribe
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
-        $used = $usage['total_tokens'] ?? null;
 
         $text = $data['text'] ?? '';
 
         return TextResponse::fromText( is_string( $text ) ? $text : '' )
-            ->withUsage( $used, $usage );
+            ->withUsage( $usage['total_tokens'] ?? null, $usage );
     }
 }
