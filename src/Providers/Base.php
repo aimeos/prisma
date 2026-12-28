@@ -195,6 +195,11 @@ abstract class Base implements Provider
         $failed = fn() => new FailedException( 'File exceeds the maximum allowed size of ' . $limit . ' bytes' );
         $body = Utils::streamFor( $file = Utils::tryFopen( 'php://temp', 'w+b' ) );
 
+        // curl aborts the transfer if not all data is written
+        $sink = FnStream::decorate( $body, ['write' => function( string $data ) use ( $file, $limit, &$size ) : int {
+            return ( $size += strlen( $data ) ) > $limit ? 0 : (int) fwrite( $file, $data );
+        }] );
+
         try
         {
             $response = $this->follow( $path, [
@@ -207,11 +212,15 @@ abstract class Base implements Provider
                     ftruncate( $file, 0 );
                     rewind( $file );
                 },
-                // curl aborts the transfer if not all data is written
-                'sink' => FnStream::decorate( $body, ['write' => function( string $data ) use ( $file, $limit, &$size ) : int {
-                    return ( $size += strlen( $data ) ) > $limit ? 0 : (int) fwrite( $file, $data );
-                }] ),
+                'sink' => $sink,
             ] );
+
+            // handlers of the application may return the content without using the sink, e.g. from a cache
+            if( !$size && ( $content = $response->getBody() ) !== $sink )
+            {
+                $content->isSeekable() && $content->rewind();
+                Utils::copyToStream( $content, $sink );
+            }
         }
         catch( GuzzleException | \InvalidArgumentException | \RuntimeException $e )
         {
