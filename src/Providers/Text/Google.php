@@ -3,7 +3,6 @@
 namespace Aimeos\Prisma\Providers\Text;
 
 use Aimeos\Prisma\Contracts\Text\Translate;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\TextResponse;
 
@@ -15,11 +14,7 @@ class Google extends Base implements Translate
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->apiKey = $this->config( $config, 'api_key' );
+        $this->apiKey = $this->apiKey( $config );
         $this->header( 'Content-Type', 'application/json' );
         $this->baseUrl( $this->config( $config, 'url', 'https://translation.googleapis.com' ) );
     }

@@ -79,13 +79,8 @@ class Openrouter extends Base implements Describe, Imagine, Resume
 
         /** @var array<string, mixed> $data */
         $data = $this->fromJson( $response );
-        $id = $data['id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $this->errorMessage( $data ) );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'OpenRouter' ) );
     }
 
 
@@ -136,7 +131,7 @@ class Openrouter extends Base implements Describe, Imagine, Resume
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
             $used = $usage['cost'] ?? null;
 
-            $result->withUsage( is_numeric( $used ) ? (float) $used : null, $usage );
+            $result->withUsage( $used, $usage );
             return true;
         };
     }
@@ -172,7 +167,7 @@ class Openrouter extends Base implements Describe, Imagine, Resume
      */
     protected function references( array $media ) : array
     {
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $references = $this->refs( $media );
         $result = [];
 
         foreach( $references as $reference )

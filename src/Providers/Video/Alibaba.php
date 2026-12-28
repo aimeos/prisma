@@ -84,7 +84,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
     {
         [$media, $options] = $this->repaintArguments( $media, $options );
 
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $references = $this->refs( $media );
         $media = array_merge( [['type' => 'reference_video', 'url' => $video->uri()]], $this->references( $references ) );
 
         return $this->submit( $this->request( $prompt, $media, $options ) );
@@ -123,13 +123,8 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
         $data = $this->fromJson( $response );
         /** @var array<string, mixed> $output */
         $output = is_array( $data['output'] ?? null ) ? $data['output'] : [];
-        $id = $output['task_id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $data['message'] ?? null );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $output['task_id'] ?? null, $data, 'Alibaba' ) );
     }
 
 
@@ -190,7 +185,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
             return $mapped;
         }
 
-        return $this->references( is_array( $media['references'] ?? null ) ? $media['references'] : [] );
+        return $this->references( $this->refs( $media ) );
     }
 
 

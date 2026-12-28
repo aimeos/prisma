@@ -38,15 +38,11 @@ class Fal extends Base implements Stream, Structure, Translate, Vectorize, Write
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         // "run_url" is the host of the synchronous fal endpoints
         $host = rtrim( $this->config( $config, 'run_url', 'https://fal.run' ), '/' );
         $url = $this->config( $config, 'url', $host . '/openrouter/router/openai/v1' );
 
-        $this->header( 'Authorization', 'Key ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Key ' . $this->apiKey( $config ) );
         $this->baseUrl( rtrim( $url, '/' ) . '/' );
     }
 

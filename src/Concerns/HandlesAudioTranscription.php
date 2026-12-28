@@ -59,7 +59,7 @@ trait HandlesAudioTranscription
 
         return TextResponse::fromTexts( $texts )
             ->withUsage(
-                is_numeric( $totalTokens ) ? (float) $totalTokens : null,
+                $totalTokens,
                 $usage,
             );
     }
@@ -120,7 +120,7 @@ trait HandlesAudioTranscription
         return TextResponse::fromText( is_string( $text ) ? $text : null )
             ->withStructured( $segments )
             ->withUsage(
-                is_numeric( $totalTokens ) ? (float) $totalTokens : null,
+                $totalTokens,
                 $usage,
             );
     }

@@ -77,7 +77,7 @@ class Openrouter extends Base implements Describe, Speak, Transcribe
 
         return TextResponse::fromText( is_string( $text ) ? $text : null )
             ->withStructured( $segments )
-            ->withUsage( is_numeric( $used ) ? (float) $used : null, $usage )
+            ->withUsage( $used, $usage )
             ->withMeta( $meta );
     }
 }

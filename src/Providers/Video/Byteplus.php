@@ -11,7 +11,6 @@ use Aimeos\Prisma\Contracts\Video\Describe;
 use Aimeos\Prisma\Contracts\Video\Extend;
 use Aimeos\Prisma\Contracts\Video\Imagine;
 use Aimeos\Prisma\Contracts\Video\Repaint;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
@@ -29,11 +28,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://ark.ap-southeast.bytepluses.com' ) );
     }
 
@@ -93,13 +88,8 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
 
         /** @var array<string, mixed> $data */
         $data = $this->fromJson( $response );
-        $id = $data['id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $this->errorMessage( $data ) );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'BytePlus' ) );
     }
 
 
@@ -130,7 +120,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
     {
         $result = [$video];
         $counts = ['audio' => 0, 'image' => 0, 'video' => 1];
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $references = $this->refs( $media );
 
         foreach( $references as $reference ) {
             $type = match( true ) {
@@ -201,7 +191,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
             return $content;
         }
 
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $references = $this->refs( $media );
         $visual = array_filter( $references, fn( mixed $item ) => $item instanceof Image || $item instanceof Video );
 
         // Seedance rejects audio-only reference mode.

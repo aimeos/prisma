@@ -80,7 +80,7 @@ class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, 
         unset( $meta['data'], $meta['usage'] );
 
         return FileResponse::fromFiles( $files )
-            ->withUsage( is_numeric( $used ) ? (float) $used : null, $usage )
+            ->withUsage( $used, $usage )
             ->withMeta( $meta );
     }
 

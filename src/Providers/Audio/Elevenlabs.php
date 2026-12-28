@@ -5,7 +5,6 @@ namespace Aimeos\Prisma\Providers\Audio;
 use Aimeos\Prisma\Contracts\Audio\Revoice;
 use Aimeos\Prisma\Contracts\Audio\Speak;
 use Aimeos\Prisma\Contracts\Audio\Transcribe;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -16,11 +15,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'xi-api-key', $this->config( $config, 'api_key' ) );
+        $this->header( 'xi-api-key', $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.elevenlabs.io' ) );
     }
 

@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers\Audio;
 
 use Aimeos\Prisma\Contracts\Audio\Speak;
 use Aimeos\Prisma\Contracts\Audio\Transcribe;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -15,14 +14,10 @@ class Azure extends Base implements Speak, Transcribe
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $region = $this->config( $config, 'region', 'eastus' );
         $url = $this->config( $config, 'url', 'https://' . $region . '.api.cognitive.microsoft.com' );
 
-        $this->header( 'Ocp-Apim-Subscription-Key', $this->config( $config, 'api_key' ) );
+        $this->header( 'Ocp-Apim-Subscription-Key', $this->apiKey( $config ) );
         $this->baseUrl( rtrim( $url, '/' ) . '/' );
     }
 

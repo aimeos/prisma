@@ -67,13 +67,8 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
 
         /** @var array<string, mixed> $data */
         $data = $this->fromJson( $response );
-        $id = $data['request_id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $data['message'] ?? null );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['request_id'] ?? null, $data, 'xAI' ) );
     }
 
 
@@ -173,12 +168,8 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
             return $request;
         }
 
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-
-        foreach( $references as $reference ) {
-            if( $reference instanceof Image && count( $request['reference_images'] ?? [] ) < 7 ) {
-                $request['reference_images'][] = ['url' => $reference->uri()];
-            }
+        foreach( array_slice( $this->refs( $media, Image::class ), 0, 7 ) as $reference ) {
+            $request['reference_images'][] = ['url' => $reference->uri()];
         }
 
         return $request;

@@ -3,7 +3,6 @@
 namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Contracts\Image\Vectorize;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\VectorResponse;
@@ -13,12 +12,8 @@ class Voyageai extends Base implements Vectorize
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $this->header( 'Content-Type', 'application/json' );
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseurl( 'https://api.voyageai.com' );
     }
 

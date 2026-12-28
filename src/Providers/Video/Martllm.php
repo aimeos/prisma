@@ -73,13 +73,8 @@ class Martllm extends Base implements Cancel, Imagine, Resume
         $this->validate( $response );
 
         $data = $this->fromJson( $response );
-        $id = $data['id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            throw new FailedException( $this->errorMessage( $data ) ?: 'No MartLLM job ID in response' );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'MartLLM' ) );
     }
 
 
@@ -129,7 +124,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             }
         }
 
-        if( $refs = $this->uris( $media['references'] ?? null ) ) {
+        if( $refs = $this->uris( $this->refs( $media, Image::class ) ) ) {
             $fields['input_images'] = $refs;
         }
 
@@ -167,7 +162,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             $cost = $usage['cost_usd'] ?? null;
 
             // succeeded jobs are billed even if downloading the videos fails
-            $result->withUsage( is_numeric( $cost ) ? (float) $cost : null, $usage );
+            $result->withUsage( $cost, $usage );
 
             // all videos are downloaded before any is added, so a failed download leaves no partial response
             $indexes = array_column( is_array( $data['results'] ?? null ) ? $data['results'] : [], 'artifact_index' );

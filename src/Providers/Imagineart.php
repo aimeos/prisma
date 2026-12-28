@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\FileResponse;
 
@@ -39,11 +38,7 @@ abstract class Imagineart extends Base implements Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.imagine.art' ) );
 
         $this->pollTimeout( $config );
@@ -127,12 +122,7 @@ abstract class Imagineart extends Base implements Resume
         $this->validate( $response );
 
         $data = $this->fromJson( $response );
-        $id = $data['data']['id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            throw new FailedException( $this->errorMessage( $data ) ?: 'No ImagineArt generation ID in response' );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['data']['id'] ?? null, $data, 'ImagineArt' ) );
     }
 }

@@ -31,11 +31,7 @@ class Ideogram
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Api-Key', $this->config( $config, 'api_key' ) );
+        $this->header( 'Api-Key', $this->apiKey( $config ) );
         $this->baseUrl( 'https://api.ideogram.ai' );
 
         $this->pollTimeout( $config );
@@ -478,13 +474,8 @@ class Ideogram
     {
         $this->validate( $response );
         $result = $this->fromJson( $response );
-        $id = $result['generation_id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            throw new FailedException( 'No generation ID found in response' );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $result['generation_id'] ?? null, $result, 'Ideogram' ) );
     }
 
 

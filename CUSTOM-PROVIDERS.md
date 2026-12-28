@@ -198,7 +198,6 @@ different from all existing responses.
 namespace Aimeos\Prisma\Providers\Embedding;
 
 use Aimeos\Prisma\Contracts\Embedding\Embed;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\VectorResponse;
 
@@ -206,11 +205,7 @@ class Openai extends Base implements Embed
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $config['api_key'] );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( 'https://api.openai.com' );
     }
 
@@ -265,7 +260,6 @@ namespace Aimeos\Prisma\Providers\Text;
 // for Video providers
 namespace Aimeos\Prisma\Providers\Video;
 
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Providers\Base;
 
 
@@ -273,12 +267,8 @@ class Myprovider extends Base implements ...
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( sprintf( 'No API key' ) );
-        }
-
         // if authentication is done via headers
-        $this->header( '<api key name>', $config['api_key'] );
+        $this->header( '<api key name>', $this->apiKey( $config ) );
         // base url for all requests (no paths)
         $this->baseUrl( '<provider URL>' );
     }
@@ -314,16 +304,13 @@ the default value if the key is missing or not a string:
 protected function config( array $config, string $key, string $default = '' ) : string
 ```
 
-Use it in constructors to support custom API URLs (for self-hosted or proxy setups):
+Use it in constructors to support custom API URLs (for self-hosted or proxy setups).
+The *apiKey()* method returns the `api_key` setting or throws an exception if it's missing:
 
 ```php
 public function __construct( array $config )
 {
-    if( !isset( $config['api_key'] ) ) {
-        throw new PrismaException( 'No API key' );
-    }
-
-    $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+    $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
     $this->baseUrl( $this->config( $config, 'url', 'https://api.default.com' ) );
 }
 ```
@@ -1231,7 +1218,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
 
 
 class Myprovider extends Base
@@ -1241,11 +1227,7 @@ class Myprovider extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.myprovider.com' ) );
     }
 }
@@ -1321,18 +1303,13 @@ Mid-level base with shared authentication and helpers:
 
 namespace Aimeos\Prisma\Providers;
 
-use Aimeos\Prisma\Exceptions\PrismaException;
 
 
 class Myprovider extends Base
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.myprovider.com' ) );
     }
 
@@ -1402,7 +1379,6 @@ contract, file class and method signature differ:
 namespace Aimeos\Prisma\Providers\Image; // or Audio, Video
 
 use Aimeos\Prisma\Contracts\Image\Describe; // or Audio\Describe, Video\Describe
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image; // or Audio, Video
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\TextResponse;
@@ -1412,11 +1388,7 @@ class Myprovider extends Base implements Describe
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'x-api-key', $config['api_key'] );
+        $this->header( 'x-api-key', $this->apiKey( $config ) );
         $this->baseUrl( 'https://ai.com' );
     }
 
@@ -1450,7 +1422,6 @@ class Myprovider extends Base implements Describe
 namespace Aimeos\Prisma\Providers\Text;
 
 use Aimeos\Prisma\Contracts\Text\Translate;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\TextResponse;
 
@@ -1459,11 +1430,7 @@ class Myprovider extends Base implements Translate
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $config['api_key'] );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( 'https://ai.com' );
     }
 

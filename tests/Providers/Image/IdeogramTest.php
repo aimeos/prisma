@@ -746,7 +746,7 @@ class IdeogramTest extends TestCase
     {
         $this->prisma( 'image', 'ideogram', ['api_key' => 'test'] )->response( $result );
         $this->expectException( FailedException::class );
-        $this->expectExceptionMessage( 'No generation ID found in response' );
+        $this->expectExceptionMessage( 'No Ideogram job ID in response' );
         $this->provider()->imagine( 'A sunflower', [], ['async' => true] );
     }
 

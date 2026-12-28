@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
 
 
 class Requesty extends Base
@@ -15,14 +14,10 @@ class Requesty extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $site = is_array( $config['site'] ?? null ) ? $config['site'] : [];
         $url = $this->config( $config, 'url', 'https://router.requesty.ai/v1' );
 
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->header( 'HTTP-Referer', $site['http_referer'] ?? null );
         $this->header( 'X-Title', $site['x_title'] ?? null );
         $this->baseUrl( rtrim( $url, '/' ) . '/' );

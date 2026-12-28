@@ -32,11 +32,7 @@ abstract class Bria extends Base implements Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'api_token', $this->config( $config, 'api_key' ) );
+        $this->header( 'api_token', $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://engine.prod.bria-api.com/v2/' ) );
 
         $this->pollTimeout( $config );
@@ -124,13 +120,7 @@ abstract class Bria extends Base implements Resume
         }
 
         // Bria may still accept synchronous requests as asynchronous ones
-        $id = $data['request_id'] ?? null;
-
-        if( !is_string( $id ) || $id === '' ) {
-            throw new FailedException( $this->errorMessage( $data ) ?: 'No Bria request ID in response' );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['request_id'] ?? null, $data, 'Bria' ) );
     }
 
 

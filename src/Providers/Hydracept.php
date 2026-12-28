@@ -5,7 +5,6 @@ namespace Aimeos\Prisma\Providers;
 use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\FileResponse;
 
@@ -29,11 +28,7 @@ abstract class Hydracept extends Base implements Cancel, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.hydracept.com' ) );
         $this->projectId = $this->config( $config, 'project_id' );
 
@@ -273,13 +268,8 @@ abstract class Hydracept extends Base implements Cancel, Resume
 
         /** @var array<string, mixed> $data */
         $data = $this->fromJson( $response );
-        $jobId = $data['jobId'] ?? null;
 
-        if( !is_string( $jobId ) || $jobId === '' ) {
-            throw new PrismaException( $this->errorMessage( $data ) ?: 'No Hydracept job ID in response' );
-        }
-
-        return $jobId;
+        return $this->newJobId( $data['jobId'] ?? null, $data, 'Hydracept' );
     }
 
 
@@ -304,7 +294,7 @@ abstract class Hydracept extends Base implements Cancel, Resume
         $used = $data['actualCost'] ?? null;
         $usage = $this->allowed( $data, ['actualCost', 'estimatedCost', 'pricing', 'receiptId'] );
 
-        $result->withUsage( is_numeric( $used ) ? (float) $used : null, $usage );
+        $result->withUsage( $used, $usage );
     }
 
 

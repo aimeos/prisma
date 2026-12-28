@@ -138,20 +138,7 @@ class Omni extends Base implements Imagine, Repaint
     {
         $start = $media['start'] ?? null;
 
-        if( $start instanceof Image ) {
-            return [$start];
-        }
-
-        $images = [];
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-
-        foreach( $references as $reference ) {
-            if( $reference instanceof Image ) {
-                $images[] = $reference;
-            }
-        }
-
-        return $images;
+        return $start instanceof Image ? [$start] : $this->refs( $media, Image::class );
     }
 
 

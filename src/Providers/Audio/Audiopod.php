@@ -34,11 +34,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'X-API-Key', $this->config( $config, 'api_key' ) );
+        $this->header( 'X-API-Key', $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.audiopod.ai' ) );
     }
 

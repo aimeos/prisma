@@ -6,7 +6,6 @@ use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\FileResponse;
 use Aimeos\Prisma\Responses\TextResponse;
@@ -57,13 +56,9 @@ abstract class Fal extends Base implements Cancel, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $this->restUrl = rtrim( $this->config( $config, 'rest_url', 'https://rest.fal.ai' ), '/' ) . '/';
 
-        $this->header( 'Authorization', 'Key ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Key ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://queue.fal.run' ) );
         $this->pollTimeout( $config );
     }
@@ -293,7 +288,7 @@ abstract class Fal extends Base implements Cancel, Resume
             $used = $usage['total_tokens'] ?? null;
 
             $response->add( $data['output'] )
-                ->withUsage( is_numeric( $used ) ? (float) $used : null, $usage )
+                ->withUsage( $used, $usage )
                 ->withMeta( array_diff_key( $data, ['output' => 1, 'usage' => 1] ) );
         } );
     }

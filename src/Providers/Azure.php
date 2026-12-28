@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
 
 
 class Azure extends Base
@@ -15,11 +14,7 @@ class Azure extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'api-key', $this->config( $config, 'api_key' ) );
+        $this->header( 'api-key', $this->apiKey( $config ) );
 
         if( $url = $this->config( $config, 'url' ) ) {
             $this->baseUrl( rtrim( $url, '/' ) . '/' );

@@ -7,7 +7,6 @@ use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
 use Aimeos\Prisma\Contracts\Video\Repaint;
 use Aimeos\Prisma\Contracts\Video\Uncrop;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Base;
@@ -21,11 +20,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( rtrim( $this->config( $config, 'url', 'https://agents.lumalabs.ai/v1' ), '/' ) . '/' );
     }
 
@@ -142,11 +137,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
      */
     protected function editKeyframes( array $media, array $options ) : array
     {
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-        $images = array_slice( array_values( array_filter(
-            $references,
-            fn( mixed $item ) => $item instanceof Image
-        ) ), 0, 64 );
+        $images = array_slice( $this->refs( $media, Image::class ), 0, 64 );
 
         if( empty( $images ) ) {
             return [];

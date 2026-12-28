@@ -26,13 +26,13 @@ trait HasUsage
     /**
      * Sets the usage information.
      *
-     * @param float|null $used Used units
+     * @param mixed $used Used units, NULL is stored for non-numeric values
      * @param array<string, mixed> $more Additional usage information
      * @return static Same instance for fluent chaining
      */
-    public function withUsage( ?float $used, array $more = [] ) : static
+    public function withUsage( mixed $used, array $more = [] ) : static
     {
-        $this->usage = ['used' => $used] + $more;
+        $this->usage = ['used' => is_numeric( $used ) ? (float) $used : null] + $more;
         return $this;
     }
 }

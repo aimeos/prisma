@@ -48,6 +48,6 @@ trait HasImageResponse
         $usage = $result['usage'] ?? [];
         $units = $usage[$used] ?? null;
 
-        return $files->withUsage( is_numeric( $units ) ? (float) $units : null, $usage )->withMeta( $meta );
+        return $files->withUsage( $units, $usage )->withMeta( $meta );
     }
 }

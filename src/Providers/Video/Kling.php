@@ -21,11 +21,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api-singapore.klingai.com' ) );
     }
 
@@ -159,7 +155,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
     {
         $images = $videos = [];
 
-        foreach( is_array( $media['references'] ?? null ) ? $media['references'] : [] as $reference )
+        foreach( $this->refs( $media ) as $reference )
         {
             // IDs are required for multiple references of the same type, e.g. @image_1 in the prompt
             if( $reference instanceof Image && count( $images ) < 10 ) {
@@ -219,13 +215,8 @@ class Kling extends Base implements Imagine, Repaint, Resume
         $this->validate( $response );
 
         $data = $this->fromJson( $response );
-        $id = $data['data']['id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $data['message'] ?? null );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['data']['id'] ?? null, $data, 'Kling' ) );
     }
 
 

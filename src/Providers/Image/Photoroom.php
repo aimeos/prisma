@@ -27,11 +27,7 @@ class Photoroom extends Base implements Background, Detext, Imagine, Isolate, Re
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'x-api-key', $this->config( $config, 'api_key' ) );
+        $this->header( 'x-api-key', $this->apiKey( $config ) );
         $this->baseUrl( $config['url'] ?? 'https://image-api.photoroom.com' );
     }
 

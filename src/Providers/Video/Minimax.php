@@ -5,7 +5,6 @@ namespace Aimeos\Prisma\Providers\Video;
 use Aimeos\Prisma\Concerns\GeneratesVideo;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
@@ -20,11 +19,7 @@ class Minimax extends Base implements Imagine, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.minimax.io' ) );
     }
 
@@ -38,13 +33,8 @@ class Minimax extends Base implements Imagine, Resume
 
         /** @var array<string, mixed> $data */
         $data = $this->fromJson( $response );
-        $id = $data['task_id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $this->errorMessage( $data ) );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['task_id'] ?? null, $data, 'MiniMax' ) );
     }
 
 
@@ -80,7 +70,7 @@ class Minimax extends Base implements Imagine, Resume
             return $content;
         }
 
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $references = $this->refs( $media );
 
         foreach( $references as $reference )
         {

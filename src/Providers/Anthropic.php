@@ -22,14 +22,10 @@ class Anthropic extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         // Gateways serving the Messages API, like Bedrock's "/anthropic/" endpoint, take the key as bearer token
         $this->config( $config, 'auth' ) === 'bearer'
-            ? $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) )
-            : $this->header( 'x-api-key', $this->config( $config, 'api_key' ) );
+            ? $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) )
+            : $this->header( 'x-api-key', $this->apiKey( $config ) );
         $this->header( 'anthropic-version', '2023-06-01' );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.anthropic.com' ) );
     }

@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\TextResponse;
 use GuzzleHttp\Psr7\Request;
@@ -31,11 +30,7 @@ class Gemini extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'x-goog-api-key', $this->config( $config, 'api_key' ) );
+        $this->header( 'x-goog-api-key', $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://generativelanguage.googleapis.com' ) );
         $this->pollTimeout( $config );
     }
@@ -442,7 +437,7 @@ class Gemini extends Base
         $used = $usage['totalTokenCount'] ?? null;
 
         return $response->add( $texts ? implode( '', $texts ) : null )
-            ->withUsage( is_numeric( $used ) ? (float) $used : null, $usage )
+            ->withUsage( $used, $usage )
             ->withMeta( is_array( $candidate['metadata'] ?? null ) ? $candidate['metadata'] : [] );
     }
 

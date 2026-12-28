@@ -36,11 +36,7 @@ class Modelslab extends Base implements Imagine, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->apiKey = $this->config( $config, 'api_key' );
+        $this->apiKey = $this->apiKey( $config );
         $this->baseUrl( $this->config( $config, 'url', 'https://modelslab.com' ) );
     }
 
