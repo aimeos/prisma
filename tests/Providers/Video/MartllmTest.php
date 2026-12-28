@@ -3,6 +3,7 @@
 namespace Tests\Providers\Video;
 
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use PHPUnit\Framework\TestCase;
@@ -100,6 +101,29 @@ class MartllmTest extends TestCase
         $this->assertCount( 3, $requests );
         $this->assertSame( 'https://gateway.example.com/martllm/v1/media/artifacts/' . $id . '/0', (string) $requests[1]->getUri() );
         $this->assertSame( 'https://gateway.example.com/martllm/v1/media/artifacts/' . $id . '/1', (string) $requests[2]->getUri() );
+    }
+
+
+    public function testResumeIncompleteFile() : void
+    {
+        $job = ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0]]];
+        $headers = ['Content-Type' => 'video/mp4', 'Content-Length' => (string) strlen( self::MP4 )];
+
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->response( $job );
+        $this->response( substr( self::MP4, 0, -1 ), $headers );
+        $this->response( $job );
+        $this->response( self::MP4, $headers );
+
+        try {
+            $this->provider()->resume( 'job' )->ready();
+            $this->fail( 'No exception for an incomplete video' );
+        } catch( PrismaException $e ) {
+            // the job hasn't failed, so the video can be downloaded again
+            $this->assertNotInstanceOf( FailedException::class, $e );
+            $this->assertSame( 'File download is incomplete', $e->getMessage() );
+        }
+
+        $this->assertSame( self::MP4, $this->provider()->resume( 'job' )->binary() );
     }
 
 
