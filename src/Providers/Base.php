@@ -196,7 +196,7 @@ abstract class Base implements Provider
                 }] ),
             ] );
         }
-        catch( GuzzleException | \RuntimeException $e )
+        catch( GuzzleException | \InvalidArgumentException | \RuntimeException $e )
         {
             throw $size > $limit ? $failed() : new PrismaException( 'File download failed: ' . $e->getMessage(), 0, $e );
         }
@@ -214,7 +214,7 @@ abstract class Base implements Provider
         }
 
         // not all handlers report dropped connections
-        if( $size < (int) $response->getHeaderLine( 'Content-Length' ) ) {
+        if( !$size || $size < (int) $response->getHeaderLine( 'Content-Length' ) ) {
             throw new PrismaException( 'File download is incomplete' );
         }
 
