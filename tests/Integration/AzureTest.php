@@ -119,7 +119,7 @@ class AzureTest extends TestCase
     {
         $response = $this->provider()
             ->ensure( 'translate' )
-            ->translate( ['Hello', 'World'], 'de', 'en', null, array_filter( ['translate_url' => $_ENV['AZURE_TRANSLATE_URL'] ?? null] ) );
+            ->translate( ['Hello', 'World'], 'de', 'en' );
 
         $this->assertEquals( ['Hallo', 'Welt'], $response->texts() );
     }
@@ -192,7 +192,9 @@ class AzureTest extends TestCase
             'api_key' => $_ENV['AZURE_API_KEY'],
             'url' => $_ENV['AZURE_URL'],
             'region' => $_ENV['AZURE_REGION'] ?? '',
-        ];
+        ] + array_filter( [
+            'translate_url' => $_ENV['AZURE_TRANSLATE_URL'] ?? null,
+        ] );
 
         return Prisma::text()->using( 'azure', $config )->model( $_ENV['AZURE_DEPLOYMENT'] ?? 'gpt-5.6-sol' );
     }

@@ -145,19 +145,32 @@ class AzureTest extends TestCase
     }
 
 
+    public function testTranslateIgnoresUrlOption() : void
+    {
+        $this->prisma( 'text', 'azure', ['api_key' => 'test', 'url' => 'https://myres.openai.azure.com'] )
+            ->response( [['translations' => [['text' => 'Hallo', 'to' => 'de']]]] )
+            ->translate( ['Hello'], 'de', null, null, ['translate_url' => 'https://example.com'] );
+
+        // the API key must not be sent to a host passed as option
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertEquals( 'https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=de', (string) $request->getUri() );
+        } );
+    }
+
+
     public function testTranslateWithUrl() : void
     {
-        $this->prisma( 'text', 'azure', ['api_key' => 'test', 'url' => 'https://myres.openai.azure.com', 'region' => 'westeurope'] )
+        $this->prisma( 'text', 'azure', ['api_key' => 'test', 'url' => 'https://myres.openai.azure.com', 'region' => 'westeurope',
+            'translate_url' => 'https://myres.cognitiveservices.azure.com/translator/text/v3.0/'] )
             ->response( [['translations' => [['text' => 'Hallo', 'to' => 'de']]]] )
             ->ensure( 'translate' )
-            ->translate( ['Hello'], 'de', null, null, ['translate_url' => 'https://myres.cognitiveservices.azure.com/translator/text/v3.0/'] );
+            ->translate( ['Hello'], 'de' );
 
         $this->assertPrismaRequest( function( $request, $options ) {
             $this->assertEquals(
                 'https://myres.cognitiveservices.azure.com/translator/text/v3.0/translate?api-version=3.0&to=de',
                 (string) $request->getUri()
             );
-            $this->assertStringNotContainsString( 'translate_url', $request->getUri()->getQuery() );
             $this->assertEquals( 'westeurope', $request->getHeaderLine( 'Ocp-Apim-Subscription-Region' ) );
         } );
     }
