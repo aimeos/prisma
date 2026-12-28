@@ -8,6 +8,7 @@ use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
@@ -213,6 +214,36 @@ class MartllmTest extends TestCase
         $request = $handler->getLastRequest();
         $this->assertStringEndsWith( $url, (string) $request->getUri() );
         $this->assertSame( $sent, array_merge( $request->getHeader( 'Authorization' ), $request->getHeader( 'X-Gateway-Key' ) ) );
+    }
+
+
+    public function testResumeRedirectCredentials() : void
+    {
+        $handler = new MockHandler( [
+            new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' ),
+            new Response( 302, ['Location' => 'https://93.184.215.14/video.mp4'] ),
+            new Response( 302, ['Location' => '/moved.mp4'] ),
+            new Response( 200, [], self::MP4 ),
+        ] );
+        $stack = HandlerStack::create( $handler );
+        $stack->push( Middleware::mapRequest( fn( $request ) => $request->withHeader( 'X-Gateway-Key', 'secret' ) ) );
+
+        $response = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider()
+            ->withClientHandler( $stack )
+            ->withClientOptions( [
+                'auth' => ['user', 'secret'], 'cert' => '/secret.pem', 'verify' => '/ca.pem', 'connect_timeout' => 5,
+                'curl' => [CURLOPT_COOKIE => 'secret', CURLOPT_USERNAME => 'secret', CURLOPT_LOW_SPEED_TIME => 90],
+            ] )
+            ->resume( 'job' );
+
+        $this->assertSame( self::MP4, $response->binary() );
+
+        $options = $handler->getLastOptions();
+        $this->assertSame( 'https://93.184.215.14/moved.mp4', (string) $handler->getLastRequest()->getUri() );
+        $this->assertStringNotContainsString( 'secret', (string) json_encode( [$handler->getLastRequest()->getHeaders(), $options] ) );
+        $this->assertSame( ['/ca.pem', 5, 600], [$options['verify'], $options['connect_timeout'], $options['timeout']] );
+        $this->assertSame( 90, $options['curl'][CURLOPT_LOW_SPEED_TIME] );
+        $this->assertSame( 1024, $options['curl'][CURLOPT_LOW_SPEED_LIMIT] );
     }
 
 
