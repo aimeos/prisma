@@ -235,17 +235,18 @@ trait HasHttpResponse
 
 
     /**
-     * Reads the result file of a finished job from its download response.
+     * Downloads the file of a finished job into a temporary stream.
      *
-     * Missing and oversized files won't change, so the job fails instead of being polled again.
-     * Other errors, e.g. rate limits, are temporary and keep their own exceptions.
+     * Large files are kept on disk instead of in memory. Missing and oversized files won't change,
+     * so the job fails instead of being polled again. Other errors, e.g. rate limits, are temporary
+     * and keep their own exceptions.
      *
      * @param ResponseInterface $response HTTP response of the file download
-     * @return string File content, at most maxResponseSize bytes
+     * @return resource Temporary stream at the beginning of the file
      * @throws \Aimeos\Prisma\Exceptions\FailedException If the file doesn't exist or exceeds the maximum response size
      * @throws \Aimeos\Prisma\Exceptions\PrismaException If the request failed for another reason
      */
-    protected function readFile( ResponseInterface $response ) : string
+    protected function readFile( ResponseInterface $response ) : mixed
     {
         try {
             $this->validate( $response );
@@ -253,11 +254,29 @@ trait HasHttpResponse
             throw new \Aimeos\Prisma\Exceptions\FailedException( $e->getMessage() );
         }
 
-        try {
-            return $this->readBody( $response );
-        } catch( \Aimeos\Prisma\Exceptions\PrismaException $e ) {
-            throw new \Aimeos\Prisma\Exceptions\FailedException( $e->getMessage() );
+        if( ( $file = fopen( 'php://temp', 'w+b' ) ) === false ) {
+            throw new \RuntimeException( 'Unable to create temporary file' );
         }
+
+        $body = $response->getBody();
+        $len = 0;
+
+        while( !$body->eof() )
+        {
+            $chunk = $body->read( 65536 );
+
+            if( ( $len += strlen( $chunk ) ) > $this->maxResponseSize ) {
+                throw new \Aimeos\Prisma\Exceptions\FailedException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
+            }
+
+            // the job hasn't failed if the disk is full, so it can be polled again
+            if( fwrite( $file, $chunk ) !== strlen( $chunk ) ) {
+                throw new \RuntimeException( 'Unable to write temporary file' );
+            }
+        }
+
+        rewind( $file );
+        return $file;
     }
 
 

@@ -155,7 +155,7 @@ abstract class Hydracept extends Base implements Cancel, Resume
             ['stream' => true]
         );
 
-        return $this->readFile( $response );
+        return (string) stream_get_contents( $this->readFile( $response ) );
     }
 
 

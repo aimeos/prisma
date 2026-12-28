@@ -103,6 +103,24 @@ class MartllmTest extends TestCase
     }
 
 
+    public function testResumeLargeFile() : void
+    {
+        $size = 24 * 1024 * 1024;
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider();
+        $this->response( ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0]]] );
+        $this->response( str_repeat( 'x', $size ), ['Content-Type' => 'video/mp4'] );
+
+        // the response is in memory already, so only copies of the video are measured
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $stream = $provider->resume( 'job' )->stream();
+
+        $this->assertLessThan( 8 * 1024 * 1024, memory_get_peak_usage() - $before );
+        $this->assertSame( $size, fstat( $stream )['size'] );
+        $this->assertSame( 0, ftell( $stream ) );
+    }
+
+
     public function testResumeMaxSize() : void
     {
         $id = '0b1f7c2e-4d3a-4e5b-9c6d-000000000007';

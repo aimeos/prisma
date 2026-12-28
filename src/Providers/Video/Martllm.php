@@ -99,7 +99,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
      *
      * @param string $id Job identifier
      * @param int $index Index of the video in the job results
-     * @return Video Downloaded video
+     * @return Video Downloaded video in a temporary stream
      * @throws FailedException If the video doesn't exist anymore or exceeds the maximum response size
      */
     protected function download( string $id, int $index ) : Video
@@ -108,7 +108,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             'stream' => true, 'allow_redirects' => false,
         ] );
 
-        return Video::fromBinary( $this->readFile( $response ) );
+        return Video::fromStream( $this->readFile( $response ) );
     }
 
 
