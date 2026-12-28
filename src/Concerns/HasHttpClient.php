@@ -209,6 +209,23 @@ trait HasHttpClient
 
 
     /**
+     * Returns an HTTP client for hosts which don't belong to the provider.
+     *
+     * Only the settings needed to connect are used, because the headers, the other options and the
+     * middleware of the handler stack may contain credentials.
+     *
+     * @return Client Guzzle HTTP client
+     */
+    protected function foreignClient() : Client
+    {
+        $options = array_intersect_key( $this->clientOptions, ['connect_timeout' => 0, 'proxy' => 0, 'verify' => 0] );
+        $handler = $this->network()->withoutMiddleware()->handler( $this->retryMiddleware );
+
+        return new Client( $options + ['http_errors' => false, 'handler' => $handler] );
+    }
+
+
+    /**
      * Sets a default HTTP header for requests.
      *
      * @param string $name Header name

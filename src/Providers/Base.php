@@ -226,11 +226,11 @@ abstract class Base implements Provider
     /**
      * Sends a GET request and follows up to three redirects without sending credentials to other hosts.
      *
-     * Guzzle removes the "Authorization" and "Cookie" headers only, but the API key or the key of a
-     * gateway can be sent in other headers too.
+     * Guzzle removes the "Authorization" and "Cookie" headers only, but credentials can be part of other
+     * headers, client options and the middleware of the handler stack too.
      *
      * @param string $path Path relative to the base URL
-     * @param array<string, mixed> $options Request options
+     * @param array<string, mixed>&array{curl: array<int, mixed>} $options Request options
      * @return ResponseInterface HTTP response
      * @throws PrismaException If a redirect is insecure or there are too many
      */
@@ -239,10 +239,11 @@ abstract class Base implements Provider
         $url = new Uri( $this->apiUrl( $path ) );
         $schemes = ['https', $url->getScheme()];
         $options['allow_redirects'] = false;
+        $client = $this->client();
 
         for( $i = 0; $i <= 3; $i++ )
         {
-            $response = $this->client()->get( $url, $options );
+            $response = $client->get( $url, $options );
             $location = $response->getHeaderLine( 'Location' );
 
             if( !in_array( $response->getStatusCode(), [301, 302, 303, 307, 308], true ) || $location === '' ) {
@@ -257,8 +258,8 @@ abstract class Base implements Provider
 
             if( UriComparator::isCrossOrigin( $url, $target ) )
             {
-                $options = ['auth' => null, 'headers' => null] + $options;
-                $options['curl'] = array_diff_key( (array) ( $options['curl'] ?? [] ), [CURLOPT_HTTPAUTH => 0, CURLOPT_HTTPHEADER => 0, CURLOPT_USERPWD => 0] );
+                $client = $this->foreignClient();
+                $options['curl'] = array_intersect_key( $options['curl'], [CURLOPT_LOW_SPEED_LIMIT => 0, CURLOPT_LOW_SPEED_TIME => 0] );
             }
 
             $options['query'] = null; // default parameters would replace those of the redirect
