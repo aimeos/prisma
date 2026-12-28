@@ -217,6 +217,31 @@ class MartllmTest extends TestCase
     }
 
 
+    #[TestWith( [200, ['Content-Type' => 'video/mp4'], 'File download is incomplete'] )]
+    #[TestWith( [302, ['Location' => 'https://:80:x/'], 'Unable to parse URI'] )]
+    public function testResumeTemporaryError( int $status, array $headers, string $message ) : void
+    {
+        $job = ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0]]];
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->response( $job );
+        $this->response( '', $headers, $status );
+        $this->response( $job );
+        $this->response( self::MP4 );
+
+        $response = $this->provider()->resume( 'job' );
+
+        try {
+            $response->ready();
+            $this->fail( 'No exception: ' . $message );
+        } catch( PrismaException $e ) {
+            $this->assertNotInstanceOf( FailedException::class, $e );
+            $this->assertStringContainsString( $message, $e->getMessage() );
+        }
+
+        // the job can be polled again
+        $this->assertSame( self::MP4, $response->binary() );
+    }
+
+
     public function testResumeRedirectCredentials() : void
     {
         $handler = new MockHandler( [
