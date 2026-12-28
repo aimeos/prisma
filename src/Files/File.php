@@ -371,6 +371,17 @@ class File
 
 
     /**
+     * Tests if the file may be downloaded from internal hosts, which providers can't reach.
+     *
+     * @return bool TRUE if withInternalHosts() has been used, FALSE for public hosts only
+     */
+    public function internal() : bool
+    {
+        return $this->network()->internal();
+    }
+
+
+    /**
      * Sets the maximum number of bytes fetched from a URL.
      *
      * @param int $bytes Maximum size in bytes or -1 for no limit

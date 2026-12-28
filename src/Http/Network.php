@@ -97,6 +97,17 @@ class Network
 
 
     /**
+     * Tests if requests to internal hosts are allowed.
+     *
+     * @return bool TRUE if internal hosts are allowed, FALSE for public hosts only
+     */
+    public function internal() : bool
+    {
+        return !$this->strict;
+    }
+
+
+    /**
      * Returns a copy using the given Guzzle handler stack.
      *
      * @param HandlerStack $stack Guzzle handler stack

@@ -91,13 +91,16 @@ class DeepgramTest extends TestCase
     {
         $this->prisma( 'audio', 'deepgram', ['api_key' => 'test'] )->response( [] );
         $this->response( [] );
+        $this->response( [] );
 
-        $files = new HandlerStack( new MockHandler( [new Response( 200, [], 'MP3' ), new Response( 200, [], 'MP3' )] ) );
-        $http = Audio::fromUrl( 'http://minio.example.com/speech.mp3', 'audio/mpeg' )->withInternalHosts()->withClientHandler( $files );
+        $files = new HandlerStack( new MockHandler( array_fill( 0, 3, new Response( 200, [], 'MP3' ) ) ) );
+        $http = Audio::fromUrl( 'http://93.184.215.14/speech.mp3', 'audio/mpeg' )->withClientHandler( $files );
+        $internal = Audio::fromUrl( 'https://minio.example.com/speech.mp3', 'audio/mpeg' )->withInternalHosts()->withClientHandler( $files );
         $loaded = Audio::fromUrl( 'https://minio.example.com/speech.mp3', 'audio/mpeg' )->withInternalHosts()->withClientHandler( $files );
         $loaded->binary();
 
         $this->provider()->transcribe( $http );
+        $this->provider()->transcribe( $internal );
         $this->provider()->transcribe( $loaded );
 
         foreach( $this->requests() as $request )
@@ -106,6 +109,6 @@ class DeepgramTest extends TestCase
             $this->assertSame( 'MP3', (string) $request->getBody() );
         }
 
-        $this->assertCount( 2, $this->requests() );
+        $this->assertCount( 3, $this->requests() );
     }
 }

@@ -1799,7 +1799,7 @@ public function transcribe( Audio $audio, ?string $lang = null, array $options =
 **Provider notes:**
 
 * AudioPod (also demix and denoise), Deepgram, ElevenLabs, Groq, Mistral: `fromUrl()` audio is fetched by the provider, so it sees the URL including signed tokens and can't reach internal hosts
-* Deepgram: only HTTPS URLs are passed on; call `$audio->binary()` before to upload files from internal HTTPS hosts instead
+* Deepgram: only HTTPS URLs are passed on, files using `withInternalHosts()` are uploaded
 * Azure: see [Provider settings](#provider-settings) for endpoints
 * Meta: mono 16-bit PCM WAV at 16 or 24 kHz, up to 10 minutes; `$lang` is mapped to the `languageBias` name
 * OpenAI: `gpt-transcribe` returns no timestamped segments; use Groq or OpenRouter (segments), Deepgram (sentences) or ElevenLabs (words) for timestamps
