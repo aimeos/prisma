@@ -178,10 +178,11 @@ abstract class Base implements Provider
         try
         {
             $response = $this->client()->get( $path, [
-                'allow_redirects' => false,
+                // the API key isn't sent to other hosts
+                'allow_redirects' => ['max' => 3, 'protocols' => ['https']],
                 'timeout' => $timeout ? max( $timeout, self::FILE_TIMEOUT ) : 0,
-                // curl has no read timeout, so abort transfers slower than 1 KiB/s instead
-                'curl' => $curl + [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 30],
+                // curl has no read timeout, so abort transfers slower than 1 KiB/s instead, including the wait for the first byte
+                'curl' => $curl + [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => (int) max( $timeout, 60 )],
                 // retried requests write into the same file
                 'on_headers' => function() use ( $file, &$size ) : void {
                     $size = 0;

@@ -166,7 +166,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
             /** @var array<string, mixed> $usage */
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-            $cost = $usage['cost_usd'] ?? null;
+            $cost = $usage['cost_usd'] ?? $data['estimated_cost_usd'] ?? null;
 
             // succeeded jobs are billed even if downloading the videos fails
             $result->withUsage( is_numeric( $cost ) ? (float) $cost : null, $usage );
