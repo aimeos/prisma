@@ -13,10 +13,15 @@ use Aimeos\Prisma\Concerns\HasTools;
 use Aimeos\Prisma\Contracts\Provider;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\NotFoundException;
 use Aimeos\Prisma\Exceptions\NotImplementedException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\File;
+use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Utils;
+use Psr\Http\Message\ResponseInterface;
 
 
 /**
@@ -40,6 +45,9 @@ abstract class Base implements Provider
 
 
     protected const GEN = 'generation';
+
+    /** Maximum time for downloading a result file in seconds */
+    private const FILE_TIMEOUT = 600;
     protected const STRUCT = 'structured';
 
 
@@ -159,6 +167,71 @@ abstract class Base implements Provider
     protected function config( array $config, string $key, string $default = '' ) : string
     {
         return isset( $config[$key] ) && is_string( $config[$key] ) ? $config[$key] : $default;
+    }
+
+
+    /**
+     * Downloads the result file of a job from the API into a temporary stream.
+     *
+     * Large files are kept on disk instead of in memory. Missing and oversized files won't change,
+     * so the job fails instead of being polled again. Other errors, e.g. rate limits or incomplete
+     * and overlong transfers, are temporary and throw other exceptions.
+     *
+     * @param string $path Path of the file relative to the base URL
+     * @param int $limit Maximum file size in bytes
+     * @return array{resource, string} Temporary stream at the beginning of the file and its content type
+     * @throws FailedException If the file doesn't exist or exceeds the maximum size
+     * @throws PrismaException If the download failed for another reason
+     */
+    protected function fetchFile( string $path, int $limit ) : array
+    {
+        $size = 0;
+        $failed = fn() => new FailedException( 'File exceeds the maximum allowed size of ' . $limit . ' bytes' );
+        $body = Utils::streamFor( $file = Utils::tryFopen( 'php://temp', 'w+b' ) );
+
+        try
+        {
+            $response = $this->client()->get( $path, [
+                'allow_redirects' => false,
+                'timeout' => self::FILE_TIMEOUT,
+                // curl has no read timeout, so abort transfers slower than 1 KiB/s instead
+                'curl' => [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 30],
+                // retried requests write into the same file
+                'on_headers' => function() use ( $file, &$size ) : void {
+                    $size = 0;
+                    ftruncate( $file, 0 );
+                    rewind( $file );
+                },
+                // curl aborts the transfer if not all data is written
+                'sink' => FnStream::decorate( $body, ['write' => function( string $data ) use ( $file, $limit, &$size ) : int {
+                    return ( $size += strlen( $data ) ) > $limit ? 0 : (int) fwrite( $file, $data );
+                }] ),
+            ] );
+        }
+        catch( GuzzleException | \RuntimeException $e )
+        {
+            throw $size > $limit ? $failed() : new PrismaException( 'File download failed: ' . $e->getMessage(), 0, $e );
+        }
+
+        if( $size > $limit ) {
+            throw $failed();
+        }
+
+        $body->rewind();
+
+        try {
+            $this->validate( $response->withBody( $body ) );
+        } catch( NotFoundException $e ) {
+            throw new FailedException( $e->getMessage() );
+        }
+
+        // not all handlers report dropped connections
+        if( $size < (int) $response->getHeaderLine( 'Content-Length' ) ) {
+            throw new PrismaException( 'File download is incomplete' );
+        }
+
+        $body->detach(); // the stream object would close the file
+        return [$file, $response->getHeaderLine( 'Content-Type' )];
     }
 
 

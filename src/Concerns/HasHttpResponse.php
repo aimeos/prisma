@@ -3,7 +3,6 @@
 namespace Aimeos\Prisma\Concerns;
 
 use Aimeos\Prisma\Exceptions\BadRequestException;
-use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\ForbiddenException;
 use Aimeos\Prisma\Exceptions\NotFoundException;
 use Aimeos\Prisma\Exceptions\OverloadedException;
@@ -281,57 +280,6 @@ trait HasHttpResponse
 
 
     /**
-     * Downloads the file of a finished job into a temporary stream.
-     *
-     * Large files are kept on disk instead of in memory. Missing and oversized files won't change,
-     * so the job fails instead of being polled again. Other errors, e.g. rate limits, are temporary
-     * and keep their own exceptions.
-     *
-     * @param ResponseInterface $response HTTP response of the file download
-     * @return resource Temporary stream at the beginning of the file
-     * @throws FailedException If the file doesn't exist or exceeds the maximum response size
-     * @throws PrismaException If the request failed for another reason or the download is incomplete
-     */
-    protected function readFile( ResponseInterface $response ) : mixed
-    {
-        try {
-            $this->validate( $response );
-        } catch( NotFoundException $e ) {
-            throw new FailedException( $e->getMessage() );
-        }
-
-        if( ( $file = fopen( 'php://temp', 'w+b' ) ) === false ) {
-            throw new \RuntimeException( 'Unable to create temporary file' );
-        }
-
-        $body = $response->getBody();
-        $len = 0;
-
-        while( !$body->eof() )
-        {
-            $chunk = $body->read( 65536 );
-
-            if( ( $len += strlen( $chunk ) ) > $this->maxResponseSize ) {
-                $this->tooLarge( FailedException::class );
-            }
-
-            // the job hasn't failed if the disk is full, so it can be polled again
-            if( fwrite( $file, $chunk ) !== strlen( $chunk ) ) {
-                throw new \RuntimeException( 'Unable to write temporary file' );
-            }
-        }
-
-        // a dropped connection ends the body like a complete download, but it can be repeated
-        if( $len < (int) $response->getHeaderLine( 'Content-Length' ) ) {
-            throw new PrismaException( 'File download is incomplete' );
-        }
-
-        rewind( $file );
-        return $file;
-    }
-
-
-    /**
      * Returns the seconds to wait from the Retry-After header.
      *
      * @param ResponseInterface $response HTTP response
@@ -386,13 +334,12 @@ trait HasHttpResponse
     /**
      * Rejects a response body exceeding the maximum size.
      *
-     * @param class-string<PrismaException> $class Class of the exception
      * @return never Always throws an exception
      * @throws PrismaException
      */
-    private function tooLarge( string $class = PrismaException::class ) : never
+    private function tooLarge() : never
     {
-        throw new $class( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
+        throw new PrismaException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
     }
 
 
