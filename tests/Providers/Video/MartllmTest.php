@@ -64,7 +64,7 @@ class MartllmTest extends TestCase
         $this->assertSame( 'https://api.martllm.com/v1/media/artifacts/0b1f7c2e-4d3a-4e5b-9c6d-000000000001/0', (string) $requests[3]->getUri() );
         $this->assertSame( 'Bearer test', $requests[3]->getHeaderLine( 'Authorization' ) );
         $this->assertNotNull( $this->requested( fn( $request, $options ) => str_contains( (string) $request->getUri(), '/media/artifacts/' )
-            && ( $options['allow_redirects']['protocols'] ?? null ) === ['https'] ) );
+            && ( $options['allow_redirects'] ?? null ) === false ) );
     }
 
 
@@ -192,19 +192,46 @@ class MartllmTest extends TestCase
     }
 
 
-    public function testResumeRedirect() : void
+    #[TestWith( ['https://api.martllm.com/v1', 'https://93.184.215.14/video.mp4?sig=1', []] )]
+    #[TestWith( ['https://api.martllm.com/v1', '/files/video.mp4?sig=1', ['Bearer test', 'secret']] )]
+    #[TestWith( ['http://gateway.example.com/v1', 'http://storage.example.com/video.mp4?sig=1', []] )]
+    public function testResumeRedirect( string $base, string $url, array $sent ) : void
     {
         $handler = new MockHandler( [
             new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' ),
-            new Response( 302, ['Location' => 'https://93.184.215.14/video.mp4'], 'Found' ),
+            new Response( 302, ['Location' => $url], 'Found' ),
             new Response( 200, [], self::MP4 ),
+        ] );
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test', 'url' => $base] )->provider();
+        $response = $provider->withClientHandler( HandlerStack::create( $handler ) )
+            ->withClientOptions( ['headers' => ['X-Gateway-Key' => 'secret'], 'query' => ['tenant' => '1']] )
+            ->resume( 'job' );
+
+        $this->assertSame( self::MP4, $response->binary() );
+
+        // credentials are only sent to the host of the API
+        $request = $handler->getLastRequest();
+        $this->assertStringEndsWith( $url, (string) $request->getUri() );
+        $this->assertSame( $sent, array_merge( $request->getHeader( 'Authorization' ), $request->getHeader( 'X-Gateway-Key' ) ) );
+    }
+
+
+    public function testResumeRedirectLoop() : void
+    {
+        $handler = new MockHandler( [
+            new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' ),
+            ...array_fill( 0, 5, new Response( 302, ['Location' => '/v1/loop'] ) ),
         ] );
         $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider();
         $response = $provider->withClientHandler( HandlerStack::create( $handler ) )->resume( 'job' );
 
-        $this->assertSame( self::MP4, $response->binary() );
-        $this->assertSame( '93.184.215.14', $handler->getLastRequest()->getUri()->getHost() );
-        $this->assertFalse( $handler->getLastRequest()->hasHeader( 'Authorization' ) );
+        try {
+            $response->ready();
+            $this->fail( 'No exception for a redirect loop' );
+        } catch( PrismaException $e ) {
+            $this->assertStringContainsString( 'Too many redirects', $e->getMessage() );
+            $this->assertCount( 1, $handler );
+        }
     }
 
 
