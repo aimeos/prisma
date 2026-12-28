@@ -14,6 +14,7 @@ use Aimeos\Prisma\Providers\Openrouter as Base;
 use Aimeos\Prisma\Responses\FileResponse;
 use Aimeos\Prisma\Responses\TextResponse;
 use Aimeos\Prisma\Responses\VectorResponse;
+use Psr\Http\Message\ResponseInterface;
 
 
 class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, Vectorize
@@ -51,33 +52,7 @@ class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, 
         ] + $allowed;
         $response = $this->client()->post( 'api/v1/images', ['json' => $request] );
 
-        $data = $this->json( $response );
-        /** @var array<int, array<string, mixed>> $items */
-        $items = is_array( $data['data'] ?? null ) ? $data['data'] : [];
-        $files = [];
-
-        foreach( $items as $item )
-        {
-            $base64 = $item['b64_json'] ?? null;
-            $mimeType = $item['media_type'] ?? null;
-
-            if( is_string( $base64 ) && $base64 !== '' ) {
-                $files[] = Image::fromBase64( $base64, is_string( $mimeType ) ? $mimeType : 'image/png' );
-            }
-        }
-
-        if( !$files ) {
-            throw new PrismaException( 'No image data found in response' );
-        }
-
-        /** @var array<string, mixed> $usage */
-        $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-        $meta = $data;
-        unset( $meta['data'], $meta['usage'] );
-
-        return FileResponse::fromFiles( $files )
-            ->withUsage( $usage['total_tokens'] ?? null, $usage )
-            ->withMeta( $meta );
+        return $this->toFileResponse( $response );
     }
 
 
@@ -109,4 +84,41 @@ class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, 
         );
     }
 
+
+    /**
+     * Converts the OpenRouter response into a file response.
+     *
+     * @param ResponseInterface $response HTTP response
+     * @return FileResponse Generated images
+     */
+    protected function toFileResponse( ResponseInterface $response ) : FileResponse
+    {
+        $data = $this->json( $response );
+        /** @var array<int, array<string, mixed>> $items */
+        $items = is_array( $data['data'] ?? null ) ? $data['data'] : [];
+        $files = [];
+
+        foreach( $items as $item )
+        {
+            $base64 = $item['b64_json'] ?? null;
+            $mimeType = $item['media_type'] ?? null;
+
+            if( is_string( $base64 ) && $base64 !== '' ) {
+                $files[] = Image::fromBase64( $base64, is_string( $mimeType ) ? $mimeType : 'image/png' );
+            }
+        }
+
+        if( !$files ) {
+            throw new PrismaException( 'No image data found in response' );
+        }
+
+        /** @var array<string, mixed> $usage */
+        $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
+        $meta = $data;
+        unset( $meta['data'], $meta['usage'] );
+
+        return FileResponse::fromFiles( $files )
+            ->withUsage( $usage['total_tokens'] ?? null, $usage )
+            ->withMeta( $meta );
+    }
 }

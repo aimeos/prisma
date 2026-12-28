@@ -58,6 +58,18 @@ class Deepgram extends Base implements Speak, Transcribe
             'body' => $audio->binary()
         ] );
 
+        return $this->toTextResponse( $response );
+    }
+
+
+    /**
+     * Converts the Deepgram transcription into a text response.
+     *
+     * @param ResponseInterface $response HTTP response
+     * @return TextResponse Transcript with its sentences as structured data
+     */
+    protected function toTextResponse( ResponseInterface $response ) : TextResponse
+    {
         $data = $this->json( $response );
 
         /** @var array<string, mixed> */

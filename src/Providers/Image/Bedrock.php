@@ -100,39 +100,8 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
 
         foreach( $images as $index => $image )
         {
-            $request = [
-                'inputImage' => $image->base64(),
-                'embeddingConfig' => [
-                    'outputEmbeddingLength' => $size ?? 1024
-                ]
-            ];
-
-            if( $nova )
-            {
-                $format = match( $image->mimeType() ) {
-                    'image/jpeg', 'image/jpg' => 'jpeg',
-                    'image/gif' => 'gif',
-                    'image/webp' => 'webp',
-                    default => 'png',
-                };
-
-                $request = [
-                    'schemaVersion' => 'nova-multimodal-embed-v1',
-                    'taskType' => 'SINGLE_EMBEDDING',
-                    'singleEmbeddingParams' => [
-                        'embeddingPurpose' => $allowed['embeddingPurpose'] ?? 'GENERIC_INDEX',
-                        'embeddingDimension' => $size ?? 3072,
-                        'image' => [
-                            'detailLevel' => $allowed['detailLevel'] ?? 'STANDARD_IMAGE',
-                            'format' => $format,
-                            'source' => ['bytes' => $image->base64()],
-                        ],
-                    ],
-                ];
-            }
-
             $promises[$index] = $this->client()->postAsync( $this->baseUrl . '/model/' . $model . '/invoke', [
-                'json' => $request,
+                'json' => $this->vectorRequest( $image, $nova, $size, $allowed ),
             ] );
         }
 
@@ -181,5 +150,49 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
         }
 
         return FileResponse::fromFiles( $files );
+    }
+
+
+    /**
+     * Builds the embedding request for an image.
+     *
+     * @param Image $image Input image
+     * @param bool $nova TRUE for Nova models, FALSE for Titan models
+     * @param int|null $size Size of the vector or NULL for the default of the model
+     * @param array<string, mixed> $options Sanitized options, only used by Nova models
+     * @return array<string, mixed> Request payload
+     */
+    protected function vectorRequest( Image $image, bool $nova, ?int $size, array $options ) : array
+    {
+        if( !$nova )
+        {
+            return [
+                'inputImage' => $image->base64(),
+                'embeddingConfig' => [
+                    'outputEmbeddingLength' => $size ?? 1024
+                ]
+            ];
+        }
+
+        $format = match( $image->mimeType() ) {
+            'image/jpeg', 'image/jpg' => 'jpeg',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+            default => 'png',
+        };
+
+        return [
+            'schemaVersion' => 'nova-multimodal-embed-v1',
+            'taskType' => 'SINGLE_EMBEDDING',
+            'singleEmbeddingParams' => [
+                'embeddingPurpose' => $options['embeddingPurpose'] ?? 'GENERIC_INDEX',
+                'embeddingDimension' => $size ?? 3072,
+                'image' => [
+                    'detailLevel' => $options['detailLevel'] ?? 'STANDARD_IMAGE',
+                    'format' => $format,
+                    'source' => ['bytes' => $image->base64()],
+                ],
+            ],
+        ];
     }
 }
