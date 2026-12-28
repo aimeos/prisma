@@ -304,7 +304,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
      */
     protected function mediaReference( Image $image ) : array
     {
-        if( $url = $image->url() ) {
+        if( $url = $image->publicUrl() ) {
             return ['url' => $url];
         }
 
@@ -325,7 +325,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
     {
         $source = ['media_type' => $video->mimeType() ?? 'video/mp4'];
 
-        if( $url = $video->url() ) {
+        if( $url = $video->publicUrl() ) {
             return ['url' => $url] + $source;
         }
 

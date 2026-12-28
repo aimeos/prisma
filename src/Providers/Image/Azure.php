@@ -66,8 +66,8 @@ class Azure extends Base implements Imagine, Recognize, Repaint
     {
         $query = ['api-version' => '2024-02-01', 'features' => 'read'] + $this->allowed( $options, ['model-version'] );
 
-        $request = $image->url()
-            ? ['json' => ['url' => $image->url()]]
+        $request = $image->publicUrl()
+            ? ['json' => ['url' => $image->publicUrl()]]
             : ['headers' => ['Content-Type' => 'application/octet-stream'], 'body' => $image->binary()];
 
         $response = $this->client()->post( 'computervision/imageanalysis:analyze', ['query' => $query] + $request );

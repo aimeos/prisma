@@ -322,7 +322,7 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
      */
     protected function imageReference( Image $image ) : array
     {
-        if( $url = $image->url() ) {
+        if( $url = $image->publicUrl() ) {
             return ['source' => ['url' => $url]];
         }
 

@@ -49,7 +49,7 @@ class Anthropic extends Base
 
         foreach( $files as $file )
         {
-            $url = $file->url();
+            $url = $file->publicUrl();
 
             // A URL source doesn't need the mime, so an undeterminable type just defaults
             // to an image block (the long-standing default) instead of failing; a base64

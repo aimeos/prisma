@@ -54,10 +54,10 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
         $request = [
             'mode' => $mode,
             'stem' => $mode === 'single' ? 'vocals' : null,
-            'url' => $audio->url(),
+            'url' => $audio->publicUrl(),
         ];
 
-        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
+        $request = $this->payload( $request, ['file' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( "api/v1/stem-extraction/api/extract", ['multipart' => $request] );
 
         /** @var string */
@@ -70,7 +70,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
     {
         $allowed = $this->allowed( $options, ['quality_mode'] ) + ['quality_mode' => 'balanced'];
 
-        $request = $this->payload( ['url' => $audio->url()] + $allowed, ['file' => $audio->url() ? null : $audio] );
+        $request = $this->payload( ['url' => $audio->publicUrl()] + $allowed, ['file' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( "api/v1/denoiser/denoise", ['multipart' => $request] );
 
         /** @var string */
@@ -132,11 +132,11 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
             'enable_word_timestamps' => 0,
             'language' => $lang ?: null,
             'model_type' => $this->modelName(), // without a model, Audiopod uses its default "Standard" accuracy tier
-            'source_urls' => $audio->url(),
+            'source_urls' => $audio->publicUrl(),
         ];
 
-        $url = $audio->url() ? 'api/v1/transcription/transcribe' : 'api/v1/transcription/transcribe-upload';
-        $request = $this->payload( $request, ['files' => $audio->url() ? null : $audio] );
+        $url = $audio->publicUrl() ? 'api/v1/transcription/transcribe' : 'api/v1/transcription/transcribe-upload';
+        $request = $this->payload( $request, ['files' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( $url, ['multipart' => $request] );
 
         /** @var string */

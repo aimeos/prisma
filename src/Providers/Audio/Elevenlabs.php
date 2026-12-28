@@ -61,12 +61,12 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         ] );
 
         $request = [
-            'cloud_storage_url' => $audio->url(),
+            'cloud_storage_url' => $audio->publicUrl(),
             'language_code' => $lang ?: null,
             'model_id' => $this->modelName( 'scribe_v2' ),
         ] + $allowed;
 
-        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
+        $request = $this->payload( $request, ['file' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( 'v1/speech-to-text', ['multipart' => $request] );
 
         $data = $this->json( $response );
