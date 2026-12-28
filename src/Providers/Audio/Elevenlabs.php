@@ -31,10 +31,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         $request = $this->payload( ['model_id' => $model] + $allowed, ['audio' => $audio] );
         $response = $this->client()->post( '/v1/speech-to-speech/' . $voice, ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 
 
@@ -52,10 +49,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         $request = ['model_id' => $model, 'text' => $text] + $allowed;
         $response = $this->client()->post( '/v1/text-to-speech/' . $selected, ['json' => $request] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 
 

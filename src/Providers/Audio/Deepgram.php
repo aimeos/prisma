@@ -30,10 +30,7 @@ class Deepgram extends Base implements Speak, Transcribe
 
         $response = $this->client()->post( '/v1/speak?' . http_build_query( $params ), ['json' => ['text' => $text]] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 
 

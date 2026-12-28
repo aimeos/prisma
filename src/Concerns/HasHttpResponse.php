@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Concerns;
 
+use Aimeos\Prisma\Responses\FileResponse;
 use Psr\Http\Message\ResponseInterface;
 
 
@@ -33,6 +34,25 @@ trait HasHttpResponse
     {
         $this->maxResponseSize = max( 1, $bytes );
         return $this;
+    }
+
+
+    /**
+     * Validates a binary response and returns its body as file.
+     *
+     * @param ResponseInterface $response HTTP response
+     * @param string|null $mimeType Mime type if the response has no content type, NULL to detect it from the content
+     * @return FileResponse File based response
+     * @throws \Aimeos\Prisma\Exceptions\PrismaException If the request failed
+     */
+    protected function binaryResponse( ResponseInterface $response, ?string $mimeType = null ) : FileResponse
+    {
+        $this->validate( $response );
+
+        return FileResponse::fromBinary(
+            $response->getBody()->getContents(),
+            $response->getHeaderLine( 'Content-Type' ) ?: $mimeType
+        );
     }
 
 

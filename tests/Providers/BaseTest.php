@@ -72,6 +72,21 @@ class BaseTest extends TestCase
     }
 
 
+    public function testBinaryResponse() : void
+    {
+        $binary = fn( Response $response, ?string $mimeType = null ) => $this->binaryResponse( $response, $mimeType );
+
+        $response = $binary->call( $this->provider(), new Response( 200, ['Content-Type' => 'audio/wav'], 'data' ), 'audio/mpeg' );
+        $this->assertSame( 'data', $response->binary() );
+        $this->assertSame( 'audio/wav', $response->mimeType() );
+        $this->assertSame( 'audio/mpeg', $binary->call( $this->provider(), new Response( 200, [], 'data' ), 'audio/mpeg' )->mimeType() );
+        $this->assertSame( 'text/plain', $binary->call( $this->provider(), new Response( 200, [], 'data' ) )->mimeType() );
+
+        $this->expectException( BadRequestException::class );
+        $binary->call( $this->provider(), new Response( 400, [], 'data' ) );
+    }
+
+
     public function testJson() : void
     {
         $json = fn( Response $response ) => $this->json( $response );

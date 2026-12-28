@@ -142,8 +142,6 @@ class Photoroom extends Base implements Background, Detext, Imagine, Isolate, Re
         }
         $request = $this->payload( $data, $files );
         $response = $this->client()->post( 'v2/edit', ['multipart' => $request] );
-        $this->validate( $response );
-
-        return FileResponse::fromBinary( $response->getBody(), $response->getHeaderLine( 'Content-Type' ) );
+        return $this->binaryResponse( $response );
     }
 }

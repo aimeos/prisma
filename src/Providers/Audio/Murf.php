@@ -50,9 +50,6 @@ class Murf extends Base implements Revoice, Speak
         $request = ['voiceId' => $selected, 'text' => $text, 'model' => $model] + $allowed + ['format' => 'MP3'];
         $response = $this->client()->post( $this->streamUrl, ['json' => $request] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 }

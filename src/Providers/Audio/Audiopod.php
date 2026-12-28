@@ -60,8 +60,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
         $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( "api/v1/stem-extraction/api/extract", ['multipart' => $request] );
 
-        $this->validate( $response );
-
         /** @var string */
         $id = $this->toData( $response, 'id' )['id'];
         return $this->queued( 'api/v1/stem-extraction/status/%s', $id );
@@ -74,8 +72,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
 
         $request = $this->payload( ['url' => $audio->url()] + $allowed, ['file' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( "api/v1/denoiser/denoise", ['multipart' => $request] );
-
-        $this->validate( $response );
 
         /** @var string */
         $id = $this->toData( $response, 'id' )['id'];
@@ -106,8 +102,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
         $request = $this->payload( ['voice_uuid' => $voice], ['file' => $audio] );
         $response = $this->client()->post( 'api/v1/voice/voice-convert', ['multipart' => $request] );
 
-        $this->validate( $response );
-
         /** @var string */
         $id = $this->toData( $response, 'id' )['id'];
         return $this->queued( 'api/v1/voice/convert/%s/status', $id );
@@ -121,8 +115,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
 
         $request = $this->payload( ['input_text' => $text] + $allowed );
         $response = $this->client()->post( "api/v1/voice/voices/{$selected}/generate", ['multipart' => $request] );
-
-        $this->validate( $response );
 
         /** @var string */
         $jobId = $this->toData( $response, 'job_id' )['job_id'];
@@ -146,8 +138,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
         $url = $audio->url() ? 'api/v1/transcription/transcribe' : 'api/v1/transcription/transcribe-upload';
         $request = $this->payload( $request, ['files' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( $url, ['multipart' => $request] );
-
-        $this->validate( $response );
 
         /** @var string */
         $jobId = $this->toData( $response, 'job_id' )['job_id'];
@@ -179,10 +169,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
 
     protected function getResponse( string $url ) : ResponseInterface
     {
-        $response = $this->client()->get( $url );
-        $this->validate( $response );
-
-        return $response;
+        return $this->client()->get( $url );
     }
 
 
@@ -287,7 +274,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
      */
     protected function toData( ResponseInterface $response, ?string $key = null ) : array
     {
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         if( $key && !isset( $data[$key] ) ) {
             throw new PrismaException( sprintf( 'Required key "%1$s" missing in response', $key ) );

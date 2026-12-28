@@ -35,10 +35,7 @@ class Azure extends Base implements Speak, Transcribe
             'body' => $this->ssml( $text, $selected ),
         ] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 
 

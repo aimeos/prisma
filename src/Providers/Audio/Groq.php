@@ -33,10 +33,7 @@ class Groq extends Base implements Describe, Speak, Transcribe
         $request = ['model' => $model, 'input' => $text, 'voice' => $selected] + $allowed;
         $response = $this->client()->post( 'openai/v1/audio/speech', ['json' => $request] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/wav';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/wav' );
     }
 
 
