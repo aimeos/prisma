@@ -203,7 +203,7 @@ abstract class Base implements Provider
             {
                 $copy = Utils::streamFor( $file = Utils::tryFopen( 'php://temp', 'w+b' ) );
                 $content->isSeekable() && $content->rewind();
-                Utils::copyToStream( $content, $copy, $limit + 1 );
+                Utils::copyToStream( $content, $copy, min( $limit, PHP_INT_MAX - 1 ) + 1 );
 
                 $size = $copy->tell();
                 $body = $copy;
