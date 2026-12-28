@@ -12,6 +12,17 @@ class GroqTest extends TestCase
     use MakesPrismaRequests;
 
 
+    public function testDescribeSummaryFails() : void
+    {
+        $this->prisma( 'audio', 'groq', ['api_key' => 'test'] )->response( ['text' => 'transcript'] );
+        $this->response( ['error' => ['message' => 'slow down']], [], 429 );
+
+        $this->expectException( \Aimeos\Prisma\Exceptions\RateLimitException::class );
+        $this->expectExceptionMessage( 'slow down' );
+        $this->provider()->describe( Audio::fromBinary( 'MP3', 'audio/mpeg' ) );
+    }
+
+
     public function testDescribe() : void
     {
         $prisma = $this->prisma( 'audio', 'groq', ['api_key' => 'test'] );

@@ -35,8 +35,7 @@ trait HandlesAudioTranscription
             ]
         ];
         $response = $this->client()->post( $endpoint, ['json' => $request] );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> */
         $choices = $data['choices'] ?? [];
