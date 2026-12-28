@@ -371,17 +371,6 @@ class File
 
 
     /**
-     * Tests if the file may be downloaded from internal hosts, which providers can't reach.
-     *
-     * @return bool TRUE if withInternalHosts() has been used, FALSE for public hosts only
-     */
-    public function internal() : bool
-    {
-        return $this->network()->internal();
-    }
-
-
-    /**
      * Sets the maximum number of bytes fetched from a URL.
      *
      * @param int $bytes Maximum size in bytes or -1 for no limit
@@ -432,6 +421,19 @@ class File
 
 
     /**
+     * Returns the URL if providers can fetch the file themselves.
+     *
+     * Files using withInternalHosts() or withClientHandler() can be downloaded by the application only.
+     *
+     * @return string|null URL of the file or NULL if the content must be sent instead
+     */
+    public function publicUrl() : ?string
+    {
+        return $this->network()->public() ? $this->url() : null;
+    }
+
+
+    /**
      * Sets the mime type.
      *
      * @param string|null $mimeType Mime type
@@ -463,7 +465,7 @@ class File
      */
     public function source() : string
     {
-        return $this->url() ?: (string) $this->base64();
+        return $this->publicUrl() ?: (string) $this->base64();
     }
 
 
@@ -496,7 +498,7 @@ class File
      */
     public function uri() : string
     {
-        return $this->url() ?: $this->dataUri();
+        return $this->publicUrl() ?: $this->dataUri();
     }
 
 

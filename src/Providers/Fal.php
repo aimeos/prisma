@@ -326,7 +326,7 @@ abstract class Fal extends Base implements Cancel, Resume
     {
         $this->uploads ??= new \WeakMap();
 
-        if( $url = $file->url() ?: $this->uploads[$file] ?? null ) {
+        if( $url = $file->publicUrl() ?: $this->uploads[$file] ?? null ) {
             return $url;
         }
 

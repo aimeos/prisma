@@ -119,6 +119,32 @@ class FileTest extends TestCase
     }
 
 
+    public function testUriNotPublic() : void
+    {
+        $handler = $this->handler( new Response( 200, [], 'hello' ), new Response( 200, [], 'hello' ) );
+        $internal = File::fromUrl( 'https://10.0.0.5/a.txt', 'text/plain' )->withClientHandler( $handler )->withInternalHosts();
+        $handled = File::fromUrl( 'https://8.8.8.8/a.txt', 'text/plain' )->withClientHandler( $handler );
+
+        // providers can't fetch these files
+        $this->assertSame( 'data:text/plain;base64,aGVsbG8=', $internal->uri() );
+        $this->assertSame( 'data:text/plain;base64,aGVsbG8=', $handled->uri() );
+        $this->assertSame( 'aGVsbG8=', $internal->source() );
+        $this->assertSame( 'aGVsbG8=', $handled->source() );
+    }
+
+
+    public function testPublicUrl() : void
+    {
+        $url = 'https://example.com/a.txt';
+
+        $this->assertSame( $url, File::fromUrl( $url )->publicUrl() );
+        $this->assertNull( File::fromUrl( $url )->withInternalHosts()->publicUrl() );
+        $this->assertNull( File::fromUrl( $url )->withClientHandler( new HandlerStack() )->publicUrl() );
+        $this->assertSame( $url, File::fromUrl( $url )->withInternalHosts()->withInternalHosts( false )->publicUrl() );
+        $this->assertNull( File::fromBinary( 'hello', 'text/plain' )->publicUrl() );
+    }
+
+
     public function testBinaryPinsResolvedIp() : void
     {
         $mock = new MockHandler( [new Response( 200, [], 'hello' )] );

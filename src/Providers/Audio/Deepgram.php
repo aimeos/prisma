@@ -52,8 +52,8 @@ class Deepgram extends Base implements Speak, Transcribe
         ] );
 
         // Deepgram can only fetch public files, others are uploaded
-        $public = $audio->urlOnly() && !$audio->internal() && str_starts_with( (string) $audio->url(), 'https://' );
-        $response = $this->client()->post( '/v1/listen?' . http_build_query( $params ), $public ? ['json' => ['url' => $audio->url()]] : [
+        $url = $audio->urlOnly() && str_starts_with( (string) $audio->publicUrl(), 'https://' ) ? $audio->url() : null;
+        $response = $this->client()->post( '/v1/listen?' . http_build_query( $params ), $url ? ['json' => ['url' => $url]] : [
             'headers' => [
                 'Content-Type' => $audio->mimeType() ?: 'audio/mpeg'
             ],

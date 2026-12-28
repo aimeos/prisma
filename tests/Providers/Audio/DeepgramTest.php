@@ -94,21 +94,33 @@ class DeepgramTest extends TestCase
         $this->response( [] );
 
         $files = new HandlerStack( new MockHandler( array_fill( 0, 3, new Response( 200, [], 'MP3' ) ) ) );
-        $http = Audio::fromUrl( 'http://93.184.215.14/speech.mp3', 'audio/mpeg' )->withClientHandler( $files );
-        $internal = Audio::fromUrl( 'https://minio.example.com/speech.mp3', 'audio/mpeg' )->withInternalHosts()->withClientHandler( $files );
-        $loaded = Audio::fromUrl( 'https://minio.example.com/speech.mp3', 'audio/mpeg' )->withInternalHosts()->withClientHandler( $files );
+        $http = PublicAudio::fromUrl( 'http://93.184.215.14/speech.mp3', 'audio/mpeg' )->withClientHandler( $files );
+        $loaded = PublicAudio::fromUrl( 'https://93.184.215.14/speech.mp3', 'audio/mpeg' )->withClientHandler( $files );
         $loaded->binary();
+        $internal = Audio::fromUrl( 'https://minio.example.com/speech.mp3', 'audio/mpeg' )->withInternalHosts()->withClientHandler( $files );
 
-        $this->provider()->transcribe( $http );
-        $this->provider()->transcribe( $internal );
-        $this->provider()->transcribe( $loaded );
+        foreach( [$http, $loaded, $internal] as $audio ) {
+            $this->provider()->transcribe( $audio );
+        }
+
+        $this->assertCount( 3, $this->requests() );
 
         foreach( $this->requests() as $request )
         {
             $this->assertSame( 'audio/mpeg', $request->getHeaderLine( 'Content-Type' ) );
             $this->assertSame( 'MP3', (string) $request->getBody() );
         }
+    }
+}
 
-        $this->assertCount( 3, $this->requests() );
+
+/**
+ * Audio which is public in spite of its handler, so only the scheme and the loaded content matter
+ */
+class PublicAudio extends Audio
+{
+    public function publicUrl() : ?string
+    {
+        return $this->url();
     }
 }

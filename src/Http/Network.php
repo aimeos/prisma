@@ -97,13 +97,13 @@ class Network
 
 
     /**
-     * Tests if requests to internal hosts are allowed.
+     * Tests if others can send the same requests.
      *
-     * @return bool TRUE if internal hosts are allowed, FALSE for public hosts only
+     * @return bool TRUE for requests to public hosts without own handler stack, FALSE otherwise
      */
-    public function internal() : bool
+    public function public() : bool
     {
-        return !$this->strict;
+        return $this->strict && !$this->stack;
     }
 
 

@@ -598,8 +598,9 @@ Prisma::text()
 
 Set the maximum number of bytes read for a single provider response.
 
-Applies to JSON and SSE responses (default 64 MiB) per HTTP request, so each tool-loop turn
-has its own limit. File downloads are limited by `$file->maxSize( $bytes )` instead (`-1` for no limit).
+Applies to JSON and SSE responses and to files returned directly, e.g. generated speech (default
+64 MiB) per HTTP request, so each tool-loop turn has its own limit. Raise it for long audio or several
+large images because rejected responses may be billed already. File downloads are limited by `$file->maxSize( $bytes )` instead (`-1` for no limit).
 
 ```php
 public function withMaxResponseSize( int $bytes ) : self
@@ -1799,7 +1800,7 @@ public function transcribe( Audio $audio, ?string $lang = null, array $options =
 **Provider notes:**
 
 * AudioPod (also demix and denoise), Deepgram, ElevenLabs, Groq, Mistral: `fromUrl()` audio is fetched by the provider, so it sees the URL including signed tokens and can't reach internal hosts
-* Deepgram: only HTTPS URLs are passed on, files using `withInternalHosts()` are uploaded
+* Deepgram: only HTTPS URLs are passed on, files using `withInternalHosts()` or `withClientHandler()` are uploaded
 * Azure: see [Provider settings](#provider-settings) for endpoints
 * Meta: mono 16-bit PCM WAV at 16 or 24 kHz, up to 10 minutes; `$lang` is mapped to the `languageBias` name
 * OpenAI: `gpt-transcribe` returns no timestamped segments; use Groq or OpenRouter (segments), Deepgram (sentences) or ElevenLabs (words) for timestamps
@@ -1834,6 +1835,9 @@ internal hosts, call `withInternalHosts()` like for providers:
 ```php
 $image = Image::fromUrl( 'http://10.0.0.5/image.png' )->withInternalHosts();
 ```
+
+Providers can't fetch files using `withInternalHosts()` or `withClientHandler()` themselves, so their
+content is sent instead of the URL if the provider supports inline files.
 
 The optional third argument of `fromUrl()`, `bool $strict = true`, does the same if `false`.
 
