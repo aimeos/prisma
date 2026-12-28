@@ -25,7 +25,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
     /** Polling interval in seconds, MartLLM recommends 5 to 10 */
     private const RETRY = 10;
 
-    /** Maximum size of a downloaded video in bytes */
+    /** Maximum size of a downloaded video in bytes unless the maximum response size is larger */
     private const MAX_BYTES = 512 * 1024 * 1024;
 
     protected int $pollTimeout = 3600;
@@ -34,7 +34,6 @@ class Martllm extends Base implements Cancel, Imagine, Resume
     public function __construct( array $config )
     {
         parent::__construct( $config );
-        $this->withMaxResponseSize( self::MAX_BYTES );
         $this->pollTimeout( $config );
     }
 
@@ -100,15 +99,16 @@ class Martllm extends Base implements Cancel, Imagine, Resume
      * @param string $id Job identifier
      * @param int $index Index of the video in the job results
      * @return Video Downloaded video in a temporary stream
-     * @throws FailedException If the video doesn't exist anymore or exceeds the maximum response size
+     * @throws FailedException If the video doesn't exist anymore or exceeds the maximum size
      */
     protected function download( string $id, int $index ) : Video
     {
-        $response = $this->client()->get( 'media/artifacts/' . rawurlencode( $id ) . '/' . $index, [
-            'stream' => true, 'allow_redirects' => false,
-        ] );
+        $path = 'media/artifacts/' . rawurlencode( $id ) . '/' . $index;
+        [$stream, $type] = $this->fetchFile( $path, max( self::MAX_BYTES, $this->maxResponseSize() ) );
+        $type = strtolower( trim( explode( ';', $type )[0] ) );
 
-        return Video::fromStream( $this->readFile( $response ) );
+        // other types are detected from the content
+        return Video::fromStream( $stream, str_starts_with( $type, 'video/' ) ? $type : null );
     }
 
 

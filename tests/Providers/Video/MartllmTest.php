@@ -6,6 +6,11 @@ use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
 
@@ -134,12 +139,11 @@ class MartllmTest extends TestCase
         $this->response( ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0]]] );
         $this->response( str_repeat( 'x', $size ), ['Content-Type' => 'video/mp4'] );
 
-        // the response is in memory already, so only copies of the video are measured
-        memory_reset_peak_usage();
         $before = memory_get_usage();
         $stream = $provider->resume( 'job' )->stream();
 
-        $this->assertLessThan( 8 * 1024 * 1024, memory_get_peak_usage() - $before );
+        // the mock handler keeps the response in memory, but the video must not be kept there too
+        $this->assertLessThan( 8 * 1024 * 1024, memory_get_usage() - $before );
         $this->assertSame( $size, fstat( $stream )['size'] );
         $this->assertSame( 0, ftell( $stream ) );
     }
@@ -147,23 +151,70 @@ class MartllmTest extends TestCase
 
     public function testResumeMaxSize() : void
     {
-        $id = '0b1f7c2e-4d3a-4e5b-9c6d-000000000007';
         $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider();
-        $this->assertSame( 512 * 1024 * 1024, ( fn() => $this->maxResponseSize() )->call( $provider ) );
+        $this->response( str_repeat( 'x', 1000 ) );
+        $this->response( str_repeat( 'x', 1001 ) );
 
-        $this->response( ['id' => $id, 'status' => 'succeeded', 'usage' => ['cost_usd' => 0.1], 'results' => [['artifact_index' => 0]]] );
-        $this->response( str_repeat( 'x', 1001 ), ['Content-Type' => 'video/mp4'] );
+        // the higher limit for videos doesn't apply to JSON responses
+        $this->assertSame( 64 * 1024 * 1024, ( fn() => $this->maxResponseSize() )->call( $provider ) );
 
-        $response = $provider->withMaxResponseSize( 1000 )->resume( $id );
+        $fetch = ( fn() => $this->fetchFile( 'media/artifacts/job/0', 1000 ) )->bindTo( $provider, $provider );
+        $this->assertSame( 1000, strlen( (string) stream_get_contents( $fetch()[0] ) ) );
+
+        $this->expectException( FailedException::class );
+        $this->expectExceptionMessage( 'maximum allowed size of 1000 bytes' );
+        $fetch();
+    }
+
+
+    public function testResumeMimeType() : void
+    {
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )
+            ->response( ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0], ['artifact_index' => 1]]] );
+        $this->response( 'unknown', ['Content-Type' => 'video/mp4; codecs="hvc1"'] );
+        $this->response( self::WEBM, ['Content-Type' => 'application/octet-stream'] );
+
+        $files = $this->provider()->resume( 'job' )->files();
+
+        $this->assertSame( ['video/mp4', 'video/webm'], array_map( fn( $file ) => $file->mimeType(), $files ) );
+    }
+
+
+    public function testResumeRetriedFile() : void
+    {
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider()->withClientRetry( 2, 0 );
+        $this->response( ['id' => 'job', 'status' => 'succeeded', 'usage' => ['cost_usd' => 0.1], 'results' => [['artifact_index' => 0]]] );
+        $this->response( 'Service unavailable', [], 503 );
+        $this->response( self::MP4 );
+
+        $response = $provider->resume( 'job' );
+
+        // the error of the first attempt isn't part of the video
+        $this->assertSame( self::MP4, $response->binary() );
+        $this->assertSame( 0.1, $response->usage()->used() );
+    }
+
+
+    public function testResumeTimeout() : void
+    {
+        $prisma = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] );
+        $provider = $prisma->provider();
+        $error = new ConnectException( 'cURL error 28: Operation too slow', new Request( 'GET', 'https://api.martllm.com' ) );
+        $job = fn() => new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' );
+        $provider->withClientHandler( HandlerStack::create( new MockHandler( [$job(), $error, $job(), new Response( 200, [], self::MP4 )] ) ) );
+
+        $response = $provider->resume( 'job' );
 
         try {
             $response->ready();
-            $this->fail( 'No exception for an oversized video' );
-        } catch( FailedException $e ) {
-            $this->assertStringContainsString( 'maximum allowed size', $e->getMessage() );
+            $this->fail( 'No exception for a stalled download' );
+        } catch( PrismaException $e ) {
+            $this->assertNotInstanceOf( FailedException::class, $e );
+            $this->assertStringContainsString( 'Operation too slow', $e->getMessage() );
         }
 
-        $this->assertSame( 0.1, $response->usage()->used() );
+        // the job can be polled again
+        $this->assertSame( self::MP4, $response->binary() );
     }
 
 

@@ -150,12 +150,9 @@ abstract class Hydracept extends Base implements Cancel, Resume
      */
     protected function download( string $jobId, string $artifactId ) : string
     {
-        $response = $this->client()->get(
-            'v1/jobs/' . rawurlencode( $jobId ) . '/artifacts/' . rawurlencode( $artifactId ),
-            ['stream' => true]
-        );
+        $path = 'v1/jobs/' . rawurlencode( $jobId ) . '/artifacts/' . rawurlencode( $artifactId );
 
-        return (string) stream_get_contents( $this->readFile( $response ) );
+        return (string) stream_get_contents( $this->fetchFile( $path, $this->maxResponseSize() )[0] );
     }
 
 
