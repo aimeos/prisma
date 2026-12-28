@@ -526,6 +526,9 @@ Prisma::image()
     ->withClientOptions( ['timeout' => 120] );
 ```
 
+Redirects of API requests aren't followed, so API keys are never sent to other hosts. If your gateway
+redirects requests, set its final URL as `url` or allow redirects with `['allow_redirects' => true]`.
+
 ### withClientRetry
 
 Configure automatic retry for failed HTTP requests.

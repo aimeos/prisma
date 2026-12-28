@@ -2,7 +2,9 @@
 
 namespace Tests\Providers\Audio;
 
+use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Files\Audio;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
 
@@ -39,6 +41,30 @@ class ElevenlabsTest extends TestCase
         } );
 
         $this->assertEquals( 'MP3', $response->binary() );
+    }
+
+
+    public function testVoiceEncoded() : void
+    {
+        $this->prisma( 'audio', 'elevenlabs', ['api_key' => 'test'] )->response( 'MP3' );
+        $this->response( 'MP3' );
+
+        $this->provider()->speak( 'This is a test.', '../../v1/user?a=b' );
+        $this->provider()->revoice( Audio::fromBinary( 'MP3', 'audio/mpeg' ), '../../v1/user?a=b' );
+
+        $this->assertSame( [
+            'https://api.elevenlabs.io/v1/text-to-speech/..%2F..%2Fv1%2Fuser%3Fa%3Db',
+            'https://api.elevenlabs.io/v1/speech-to-speech/..%2F..%2Fv1%2Fuser%3Fa%3Db',
+        ], array_map( fn( $request ) => (string) $request->getUri(), $this->requests() ) );
+    }
+
+
+    #[TestWith( ['.'] )]
+    #[TestWith( ['..'] )]
+    public function testVoiceInvalid( string $voice ) : void
+    {
+        $this->expectException( BadRequestException::class );
+        $this->prisma( 'audio', 'elevenlabs', ['api_key' => 'test'] )->response( 'MP3' )->speak( 'This is a test.', $voice );
     }
 
 
