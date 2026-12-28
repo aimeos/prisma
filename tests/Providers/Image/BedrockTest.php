@@ -173,6 +173,29 @@ class BedrockTest extends TestCase
     }
 
 
+    public function testVectorizeMissing() : void
+    {
+        $response = $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] )
+            ->response( json_encode( ['embeddings' => []] ) )
+            ->ensure( 'vectorize' )
+            ->vectorize( [Image::fromBinary( 'PNG', 'image/png' )] );
+
+        $this->assertSame( [null], $response->vectors() );
+    }
+
+
+    public function testVectorizeMissingTitan() : void
+    {
+        $response = $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] )
+            ->response( json_encode( ['embedding' => null] ) )
+            ->ensure( 'vectorize' )
+            ->model( 'amazon.titan-embed-image-v1' )
+            ->vectorize( [Image::fromBinary( 'PNG', 'image/png' )] );
+
+        $this->assertSame( [null], $response->vectors() );
+    }
+
+
     public function testVectorizeTitan() : void
     {
         $response = $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] )

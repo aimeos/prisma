@@ -53,7 +53,7 @@ class Deepgram extends Base implements Speak, Transcribe
 
         $response = $this->client()->post( '/v1/listen?' . http_build_query( $params ), [
             'headers' => [
-                'Content-Type' => $audio->mimetype() ?: 'audio/mpeg'
+                'Content-Type' => $audio->mimeType() ?: 'audio/mpeg'
             ],
             'body' => $audio->binary()
         ] );

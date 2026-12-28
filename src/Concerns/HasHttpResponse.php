@@ -256,7 +256,7 @@ trait HasHttpResponse
         if( ( $size = $stream->getSize() ) !== null )
         {
             if( $size > $this->maxResponseSize ) {
-                throw new PrismaException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
+                $this->tooLarge();
             }
 
             return $stream->getContents();
@@ -273,7 +273,7 @@ trait HasHttpResponse
         }
 
         if( $len > $this->maxResponseSize ) {
-            throw new PrismaException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
+            $this->tooLarge();
         }
 
         return $body;
@@ -356,6 +356,18 @@ trait HasHttpResponse
             case 503: throw new OverloadedException( $message, $status );
             default: throw new PrismaException( $message, $status );
         }
+    }
+
+
+    /**
+     * Rejects a response body exceeding the maximum size.
+     *
+     * @return never Always throws an exception
+     * @throws PrismaException
+     */
+    private function tooLarge() : never
+    {
+        throw new PrismaException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
     }
 
 

@@ -112,8 +112,8 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
             $data = $this->json( $response );
             /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
             $embeddings = $data['embeddings'] ?? [];
-            /** @var array<int, float> $embedding */
-            $embedding = $nova ? ( $embeddings[0]['embedding'] ?? [] ) : ( $data['embedding'] ?? [] );
+            /** @var array<int, float>|null $embedding */
+            $embedding = $nova ? ( $embeddings[0]['embedding'] ?? null ) : ( $data['embedding'] ?? null );
             $vectors[$index] = $embedding;
         }
 
