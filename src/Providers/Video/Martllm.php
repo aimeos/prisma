@@ -5,10 +5,7 @@ namespace Aimeos\Prisma\Providers\Video;
 use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
-use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\NotFoundException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Martllm as Base;
@@ -20,19 +17,16 @@ use Aimeos\Prisma\Responses\FileResponse;
  *
  * Uses HappyWan (text, first and last frame to video) unless another model is set by
  * model(). The common duration, aspectRatio and audio options are mapped and the native
- * options are passed through. Finished videos are downloaded with the API key, which is
- * only sent to the configured API host.
+ * options are passed through. Finished videos are downloaded from the configured API host
+ * because they need the API key.
  */
 class Martllm extends Base implements Cancel, Imagine, Resume
 {
     /** Polling interval in seconds */
     private const RETRY = 5;
 
-    /** Statuses of finished jobs that produced no video */
-    private const FAILED = ['failed', 'canceled', 'expired'];
-
-    /** MartLLM job IDs are UUIDs */
-    private const JOB_ID = '#^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$#Di';
+    /** Maximum size of a downloaded video in bytes */
+    private const MAX_BYTES = 512 * 1024 * 1024;
 
     protected int $pollTimeout = 3600;
 
@@ -40,13 +34,16 @@ class Martllm extends Base implements Cancel, Imagine, Resume
     public function __construct( array $config )
     {
         parent::__construct( $config );
+        $this->withMaxResponseSize( self::MAX_BYTES );
         $this->pollTimeout( $config );
     }
 
 
     public function cancel( string $jobId ) : void
     {
-        $response = $this->client()->delete( 'video/generations/' . $this->validJobId( $jobId ) );
+        $jobId = $this->jobId( $jobId );
+
+        $response = $this->client()->delete( 'video/generations/' . rawurlencode( $jobId ) );
         $this->validate( $response );
     }
 
@@ -69,26 +66,9 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             $request['aspect_ratio'] = $options['aspectRatio'];
         }
 
-        if( ( $start = $media['start'] ?? null ) instanceof Image ) {
-            $request['image_url'] = $start->uri();
-        }
-
-        if( ( $end = $media['end'] ?? null ) instanceof Image ) {
-            $request['end_image_url'] = $end->uri();
-        }
-
-        $refs = $this->uris( array_filter(
-            is_array( $media['references'] ?? null ) ? $media['references'] : [],
-            fn( mixed $file ) : bool => $file instanceof Image
-        ) );
-
-        if( $refs ) {
-            $request['input_images'] = $refs;
-        }
-
         $response = $this->client()->post( 'video/generations', [
             'headers' => ['Idempotency-Key' => bin2hex( random_bytes( 16 ) )],
-            'json' => $request,
+            'json' => $request + $this->media( $media ),
         ] );
         $this->validate( $response );
 
@@ -105,66 +85,55 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
     public function resume( string $jobId ) : FileResponse
     {
-        $jobId = $this->validJobId( $jobId );
+        $jobId = $this->jobId( $jobId );
 
         return $this->asyncResponse( $this->poll( $jobId ), self::RETRY, $this->pollTimeout, $jobId );
     }
 
 
     /**
-     * Downloads a finished video from the API host.
+     * Downloads a finished video.
      *
-     * Videos there need the API key. Other URLs, e.g. of an "output_upload_url" upload,
-     * are left to the file response, which fetches them without credentials.
+     * The path is built from the job ID instead of using the returned URL, so the API key is
+     * only sent to the configured host and API gateways work too.
      *
-     * @param string $url Video URL
-     * @return Video|null Downloaded video or NULL if the URL isn't one of the API host
+     * @param string $id Job identifier
+     * @param int $index Index of the video in the job results
+     * @return Video Downloaded video
      * @throws FailedException If the video doesn't exist anymore or exceeds the maximum response size
      */
-    protected function download( string $url ) : ?Video
+    protected function download( string $id, int $index ) : Video
     {
-        if( !$this->trusted( $url ) ) {
-            return null;
-        }
+        $response = $this->client()->get( 'media/artifacts/' . rawurlencode( $id ) . '/' . $index, [
+            'stream' => true, 'allow_redirects' => false,
+        ] );
 
-        $response = $this->client()->get( $url, ['stream' => true, 'allow_redirects' => false] );
-
-        // expired and oversized files won't change, so the job fails instead of being polled again
-        try {
-            $this->validate( $response );
-        } catch( NotFoundException $e ) {
-            throw new FailedException( $e->getMessage() );
-        }
-
-        try {
-            $binary = $this->readBody( $response );
-        } catch( PrismaException $e ) {
-            throw new FailedException( $e->getMessage() );
-        }
-
-        $mime = strtolower( trim( explode( ';', $response->getHeaderLine( 'Content-Type' ) )[0] ) );
-
-        return Video::fromBinary( $binary, str_starts_with( $mime, 'video/' ) ? $mime : 'video/mp4' );
+        return Video::fromBinary( $this->readFile( $response ) );
     }
 
 
     /**
-     * Returns the job ID if it is a MartLLM job ID.
+     * Returns the request fields for the input media.
      *
-     * The ID is passed back by callers and sent with the API key, so only UUIDs are
-     * accepted and no slashes, queries or dot segments reach other endpoints.
-     *
-     * @param string $jobId Job ID returned by imagine()
-     * @return string Validated job ID
-     * @throws BadRequestException If the job ID isn't a MartLLM job ID
+     * @param array<string, mixed> $media Input media by semantic role
+     * @return array<string, mixed> Request fields
      */
-    protected function validJobId( string $jobId ) : string
+    protected function media( array $media ) : array
     {
-        if( !preg_match( self::JOB_ID, $jobId ) ) {
-            throw new BadRequestException( 'Invalid MartLLM job ID' );
+        $fields = [];
+
+        foreach( ['start' => 'image_url', 'end' => 'end_image_url'] as $role => $field )
+        {
+            if( ( $image = $media[$role] ?? null ) instanceof Image ) {
+                $fields[$field] = $image->uri();
+            }
         }
 
-        return $jobId;
+        if( $refs = $this->uris( $media['references'] ?? null ) ) {
+            $fields['input_images'] = $refs;
+        }
+
+        return $fields;
     }
 
 
@@ -177,7 +146,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
     protected function poll( string $id ) : \Closure
     {
         return function( FileResponse $result ) use ( $id ) : bool {
-            $response = $this->client()->get( 'video/generations/' . $id );
+            $response = $this->client()->get( 'video/generations/' . rawurlencode( $id ) );
             $this->validate( $response );
 
             $data = $this->fromJson( $response );
@@ -185,46 +154,33 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
             $result->withMeta( array_diff_key( $data, ['results' => null] ) )->withRetry( $this->retryHeader( $response ) ?: self::RETRY );
 
-            if( in_array( $status, self::FAILED, true ) ) {
+            if( in_array( $status, ['canceled', 'expired', 'failed'], true ) ) {
                 throw new FailedException( $this->errorMessage( $data ) ?: 'MartLLM video job ' . $status );
             }
 
-            if( in_array( $status, ['queued', 'running'], true ) ) {
+            if( $status !== 'succeeded' ) {
                 return false;
             }
 
-            if( $status !== 'succeeded' ) {
-                throw new PrismaException( 'Unknown MartLLM video status' );
-            }
-
-            $results = is_array( $data['results'] ?? null ) ? $data['results'] : [];
-            $urls = array_filter( array_map( fn( $item ) => is_array( $item ) ? $item['url'] ?? null : null, $results ),
-                fn( $url ) => is_string( $url ) && $url !== '' );
-
-            if( !$urls ) {
-                throw new FailedException( 'MartLLM video job returned no file' );
-            }
-
-            // all videos are downloaded before any is added, so a failed download leaves no partial response
-            $files = [];
-
-            foreach( $urls as $url ) {
-                $files[$url] = $this->download( $url );
-            }
-
-            foreach( $files as $url => $file )
-            {
-                if( $file ) {
-                    $result->add( $file );
-                } else {
-                    $result->addUrl( $url, Video::class, 'video/mp4' );
-                }
-            }
-
+            /** @var array<string, mixed> $usage */
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
             $cost = $usage['cost_usd'] ?? null;
 
+            // succeeded jobs are billed even if downloading the videos fails
             $result->withUsage( is_numeric( $cost ) ? (float) $cost : null, $usage );
+
+            // all videos are downloaded before any is added, so a failed download leaves no partial response
+            $indexes = array_column( is_array( $data['results'] ?? null ) ? $data['results'] : [], 'artifact_index' );
+            $videos = array_map( fn( $index ) => $this->download( $id, (int) $index ), $indexes );
+
+            if( !$videos ) {
+                throw new FailedException( 'MartLLM video job returned no file' );
+            }
+
+            foreach( $videos as $video ) {
+                $result->add( $video );
+            }
+
             return true;
         };
     }

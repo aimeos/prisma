@@ -18,7 +18,7 @@ class MartllmTest extends TestCase
         $this->prisma( 'image', 'martllm', ['api_key' => 'test'] )
             ->response( ['data' => [['b64_json' => base64_encode( 'PNG' )]], 'usage' => ['cost_usd' => 0.029]] );
 
-        $response = $this->provider()->ensure( 'imagine' )->imagine( 'Lake', [], ['size' => '1920x1080', 'resolution' => '2K', 'seed' => 42] );
+        $response = $this->provider()->ensure( 'imagine' )->imagine( 'Lake', [], ['size' => '1920x1080', 'resolution' => '2K', 'seed' => 42, 'fps' => 24] );
 
         $this->assertInstanceOf( Image::class, $response->first() );
         $this->assertSame( 'PNG', $response->binary() );
@@ -29,7 +29,7 @@ class MartllmTest extends TestCase
         $this->assertSame( 'Bearer test', $request->getHeaderLine( 'Authorization' ) );
         $this->assertSame( [
             'model' => 'bytedance/seedream-v5-5', 'prompt' => 'Lake',
-            'resolution' => '2K', 'aspect_ratio' => '16:9', 'response_format' => 'b64_json',
+            'resolution' => '2K', 'seed' => 42, 'aspect_ratio' => '16:9', 'response_format' => 'b64_json',
         ], json_decode( (string) $request->getBody(), true ) );
     }
 

@@ -14,7 +14,7 @@ use Aimeos\Prisma\Responses\FileResponse;
  *
  * Uses Seedream 5.5 (its edit model with reference images) unless another model is set
  * by model(). The size option is mapped to the closest common aspect ratio and the native
- * aspect_ratio, max_cost, metadata, n and resolution options are passed through. The
+ * aspect_ratio, max_cost, metadata, n, resolution and seed options are passed through. The
  * images are returned inline, so no download with the API key is needed.
  */
 class Martllm extends Base implements Imagine
@@ -34,7 +34,7 @@ class Martllm extends Base implements Imagine
         $request = [
             'model' => $this->modelName( $refs ? 'bytedance/seedream-v5-5-edit' : 'bytedance/seedream-v5-5' ),
             'prompt' => $prompt,
-        ] + $this->allowed( $options, ['aspect_ratio', 'max_cost', 'metadata', 'n', 'resolution'] );
+        ] + $this->allowed( $options, ['aspect_ratio', 'max_cost', 'metadata', 'n', 'resolution', 'seed'] );
 
         if( $refs ) {
             $request['input_images'] = $refs;
@@ -43,12 +43,8 @@ class Martllm extends Base implements Imagine
         $request['response_format'] = 'b64_json';
 
         $response = $this->client()->post( $refs ? 'images/edits' : 'images/generations', ['json' => $request] );
-        $files = $this->toFileResponse( $response );
 
         // MartLLM reports the cost in USD instead of tokens
-        $usage = array_diff_key( $files->usage()->all(), ['used' => null] );
-        $cost = $usage['cost_usd'] ?? null;
-
-        return $files->withUsage( is_numeric( $cost ) ? (float) $cost : null, $usage );
+        return $this->toFileResponse( $response, 'cost_usd' );
     }
 }

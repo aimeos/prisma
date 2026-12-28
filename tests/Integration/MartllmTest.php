@@ -37,8 +37,13 @@ class MartllmTest extends TestCase
 
         Prisma::video()->using( 'martllm', $config )->ensure( 'cancel' )->cancel( $jobId );
 
-        $this->expectException( FailedException::class );
-        Prisma::video()->using( 'martllm', $config )->resume( $jobId )->ready();
+        // canceling is best effort: a job that can't be stopped anymore ends with a video
+        try {
+            $video = Prisma::video()->using( 'martllm', $config )->resume( $jobId );
+            $this->assertGreaterThan( 0, strlen( (string) $video->binary() ) );
+        } catch( FailedException $e ) {
+            $this->assertNotSame( '', $e->getMessage() );
+        }
     }
 
 

@@ -135,7 +135,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 - [Kimi](https://platform.kimi.ai/docs/overview)
 - [Kling](https://kling.ai/document-api/)
 - [Luma](https://docs.agents.lumalabs.ai/)
-- [MartLLM](https://martllm.com/docs/media?ref=agent:prisma)
+- [MartLLM](https://martllm.com/docs/media)
 - [Meta Model API](https://dev.meta.ai/docs/overview)
 - [MiniMax](https://platform.minimax.io/docs/)
 - [Mistral](https://docs.mistral.ai/api)
@@ -2088,7 +2088,7 @@ Prisma::image()
 
 *Note: ImagineArt uses `imagineart-2.0` (`imagineart-2.0-edit` with reference images); other models can be set by `model()`, e.g. `imagineart-1.5-pro` for the `style` option. Prisma maps `size` to `1:1`, `16:9` or `9:16` and passes `aspect_ratio`, `style` and `resolution` unchanged. Reference images must be public HTTPS URLs.*
 
-*Note: MartLLM uses Seedream 5.5 (`bytedance/seedream-v5-5`, `bytedance/seedream-v5-5-edit` with reference images) unless another model is set by `model()`; `https://api.martllm.com/v1/models?type=image` lists the others. Prisma maps `size` to the closest common aspect ratio and passes `aspect_ratio`, `resolution`, `n`, `max_cost` (the most a request may cost in USD) and `metadata` unchanged. Reference images can be URLs or inline files; requests with inline files must stay under 10 MB.*
+*Note: MartLLM uses Seedream 5.5 (`bytedance/seedream-v5-5`, `bytedance/seedream-v5-5-edit` with reference images) unless another model is set by `model()`; `https://api.martllm.com/v1/models?type=image` lists the others. Prisma maps `size` to the closest common aspect ratio and passes `aspect_ratio`, `resolution`, `n`, `seed`, `max_cost` (the most a request may cost in USD) and `metadata` unchanged. Reference images can be URLs or inline files; requests with inline files must stay under 10 MB.*
 
 *Note: PixelDojo uses `p-image` (`p-image-edit` with reference images) unless another model is set by `model()`. Prisma maps `size` to the nearest supported aspect ratio and passes `aspect_ratio`, `seed`, `width` and `height` unchanged. Reference images must be public HTTPS URLs.*
 
@@ -3178,7 +3178,7 @@ Most video jobs are asynchronous and wait when the files are accessed, see
 * Hydracept: videos are limited to 8 seconds; reference images are only used if the selected execution target supports them
 * ImagineArt: uses `seedance-2.5` (`seedance-2.5-frames` with a start frame, `seedance-2.5-references` with references); other models set by `model()`, e.g. `kling-4.5`, must support the media passed. Prisma maps `aspectRatio` and `audio` and passes all other options unchanged, e.g. the duration as string (`'5'`) for `kling-4.0`. Input media must be public HTTPS URLs
 * Kling: uses `kling-4.0` or the model set by `model()`, e.g. `kling-4.0-flash`. It always generates audio and supports `dynamic_range` (`sdr` or `hdr`) for 1080p and 4k. References get the IDs `image_1`, ... and `video_1`, ... in the order passed, e.g. for `@image_1` in the prompt. Use an API key from the Kling console; legacy access/secret key pairs aren't supported
-* MartLLM: uses HappyWan (`alibaba/happy-wan/text-to-video`, from text or a start and end frame) unless another model is set by `model()`, e.g. a `…-reference-to-video` model for references; `https://api.martllm.com/v1/models?type=video` lists them. Prisma maps `duration`, `aspectRatio` and `audio` and passes `resolution`, `seed`, `negative_prompt`, `max_cost` (USD), `metadata`, `callback_url` and `output_upload_url` unchanged. Input images can be URLs or inline files. Finished videos are downloaded with the API key, which is only sent to the API host
+* MartLLM: uses HappyWan (`alibaba/happy-wan/text-to-video`, from text or a start and end frame) unless another model is set by `model()`, e.g. a `…-reference-to-video` model for references; `https://api.martllm.com/v1/models?type=video` lists them. Prisma maps `duration`, `aspectRatio` and `audio` and passes `resolution`, `seed`, `negative_prompt`, `max_cost` (USD), `metadata`, `callback_url` and `output_upload_url` unchanged. Input images can be URLs or inline files. Finished videos are downloaded with the API key when the job is done and limited to 512 MiB each, use [withMaxResponseSize()](#withmaxresponsesize) for another limit
 * PixelDojo: uses `p-video` unless another model is set by `model()`. Prisma maps `aspectRatio` and passes `aspect_ratio`, `duration`, `resolution`, `fps`, `draft`, `seed`, `prompt_upsampling` and `save_audio` unchanged. Input media must be public HTTPS URLs
 * Pixel Router: uses the `auto` model unless another one is set by `model()` and caps each job by the `max_cost` option in USD (default: `0.80`). Prisma maps `duration` and `aspectRatio` and passes `aspect_ratio` and `resolution` unchanged. Frames must be public HTTPS URLs
 

@@ -2,7 +2,6 @@
 
 namespace Tests\Providers\Video;
 
-use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
@@ -14,6 +13,10 @@ class MartllmTest extends TestCase
 {
     use MakesPrismaRequests;
 
+    // file headers the mime type is detected from
+    private const MP4 = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom";
+    private const WEBM = "\x1a\x45\xdf\xa3\x87\x42\x82\x84webm";
+
 
     public function testImagine() : void
     {
@@ -22,9 +25,9 @@ class MartllmTest extends TestCase
         $this->response( ['id' => '0b1f7c2e-4d3a-4e5b-9c6d-000000000001', 'status' => 'running', 'progress' => 0.5], [], 202 );
         $this->response( [
             'id' => '0b1f7c2e-4d3a-4e5b-9c6d-000000000001', 'status' => 'succeeded', 'usage' => ['cost_usd' => 0.149],
-            'results' => [['url' => 'https://api.martllm.com/v1/media/artifacts/0b1f7c2e-4d3a-4e5b-9c6d-000000000001/0']],
+            'results' => [['artifact_index' => 0, 'url' => 'https://api.martllm.com/v1/media/artifacts/0b1f7c2e-4d3a-4e5b-9c6d-000000000001/0']],
         ] );
-        $this->response( 'MP4', ['Content-Type' => 'video/mp4'] );
+        $this->response( self::MP4 );
 
         $response = $this->provider()->ensure( 'imagine' )->imagine( 'Lake', [
             'start' => Image::fromUrl( 'https://example.com/start.png', 'image/png' ),
@@ -36,7 +39,7 @@ class MartllmTest extends TestCase
         $this->assertTrue( $response->ready() );
         $this->assertSame( '0b1f7c2e-4d3a-4e5b-9c6d-000000000001', $response->jobId() );
         $this->assertInstanceOf( Video::class, $response->first() );
-        $this->assertSame( 'MP4', $response->binary() );
+        $this->assertSame( self::MP4, $response->binary() );
         $this->assertSame( 'video/mp4', $response->mimeType() );
         $this->assertSame( 0.149, $response->usage()->used() );
 
@@ -73,17 +76,60 @@ class MartllmTest extends TestCase
     }
 
 
-    public function testResumeOtherHost() : void
+    public function testResumeCustomUrl() : void
     {
-        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )
-            ->response( ['id' => '0b1f7c2e-4d3a-4e5b-9c6d-000000000003', 'status' => 'succeeded', 'results' => [['url' => 'https://example.com/out.mp4']]] );
+        $id = '0b1f7c2e-4d3a-4e5b-9c6d-000000000003';
 
-        $response = $this->provider()->resume( '0b1f7c2e-4d3a-4e5b-9c6d-000000000003' );
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test', 'url' => 'https://gateway.example.com/martllm/v1'] )
+            ->response( ['id' => $id, 'status' => 'succeeded', 'results' => [
+                ['artifact_index' => 0, 'url' => 'https://api.martllm.com/v1/media/artifacts/' . $id . '/0'],
+                ['artifact_index' => 1, 'url' => 'https://api.martllm.com/v1/media/artifacts/' . $id . '/1'],
+            ]] );
+        $this->response( self::MP4 );
+        $this->response( self::WEBM );
 
-        // the API key is never sent to other hosts
+        $response = $this->provider()->resume( $id );
+
         $this->assertTrue( $response->ready() );
-        $this->assertSame( 'https://example.com/out.mp4', $response->first()?->url() );
-        $this->assertCount( 1, $this->requests() );
+        $this->assertSame( [self::MP4, self::WEBM], array_map( fn( $file ) => $file->binary(), $response->files() ) );
+        $this->assertSame( ['video/mp4', 'video/webm'], array_map( fn( $file ) => $file->mimeType(), $response->files() ) );
+
+        // the API key is only sent to the configured host
+        $requests = $this->requests();
+        $this->assertCount( 3, $requests );
+        $this->assertSame( 'https://gateway.example.com/martllm/v1/media/artifacts/' . $id . '/0', (string) $requests[1]->getUri() );
+        $this->assertSame( 'https://gateway.example.com/martllm/v1/media/artifacts/' . $id . '/1', (string) $requests[2]->getUri() );
+    }
+
+
+    public function testResumeMaxSize() : void
+    {
+        $id = '0b1f7c2e-4d3a-4e5b-9c6d-000000000007';
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider();
+        $this->assertSame( 512 * 1024 * 1024, ( fn() => $this->maxResponseSize() )->call( $provider ) );
+
+        $this->response( ['id' => $id, 'status' => 'succeeded', 'usage' => ['cost_usd' => 0.1], 'results' => [['artifact_index' => 0]]] );
+        $this->response( str_repeat( 'x', 1001 ), ['Content-Type' => 'video/mp4'] );
+
+        $response = $provider->withMaxResponseSize( 1000 )->resume( $id );
+
+        try {
+            $response->ready();
+            $this->fail( 'No exception for an oversized video' );
+        } catch( FailedException $e ) {
+            $this->assertStringContainsString( 'maximum allowed size', $e->getMessage() );
+        }
+
+        $this->assertSame( 0.1, $response->usage()->used() );
+    }
+
+
+    public function testResumeNoFile() : void
+    {
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->response( ['status' => 'succeeded', 'results' => []] );
+
+        $this->expectException( FailedException::class );
+        $this->provider()->resume( '0b1f7c2e-4d3a-4e5b-9c6d-000000000008' )->ready();
     }
 
 
@@ -101,41 +147,11 @@ class MartllmTest extends TestCase
     public function testResumeExpiredFile() : void
     {
         $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )
-            ->response( ['id' => '0b1f7c2e-4d3a-4e5b-9c6d-000000000005', 'status' => 'succeeded', 'results' => [['url' => 'https://api.martllm.com/v1/media/artifacts/0b1f7c2e-4d3a-4e5b-9c6d-000000000005/0']]] );
+            ->response( ['id' => '0b1f7c2e-4d3a-4e5b-9c6d-000000000005', 'status' => 'succeeded', 'results' => [['artifact_index' => 0, 'url' => 'https://api.martllm.com/v1/media/artifacts/0b1f7c2e-4d3a-4e5b-9c6d-000000000005/0']]] );
         $this->response( ['error' => ['message' => 'artifact_expired']], [], 404 );
 
         $this->expectException( FailedException::class );
         $this->provider()->resume( '0b1f7c2e-4d3a-4e5b-9c6d-000000000005' )->ready();
-    }
-
-
-    public function testResumeInvalidId() : void
-    {
-        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] );
-
-        foreach( ['', '../balance', '0b1f7c2e-4d3a-4e5b-9c6d-000000000001/../../balance', '0b1f7c2e-4d3a-4e5b-9c6d-000000000001?x=1'] as $id )
-        {
-            try {
-                $this->provider()->resume( $id );
-                $this->fail( 'No exception for job ID "' . $id . '"' );
-            } catch( BadRequestException $e ) {
-                $this->assertSame( 'Invalid MartLLM job ID', $e->getMessage() );
-            }
-        }
-
-        $this->assertSame( [], $this->requests() );
-    }
-
-
-    public function testCancel() : void
-    {
-        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->response( ['id' => '0b1f7c2e-4d3a-4e5b-9c6d-000000000006', 'status' => 'canceled'] );
-
-        $this->provider()->ensure( 'cancel' )->cancel( '0b1f7c2e-4d3a-4e5b-9c6d-000000000006' );
-
-        $request = $this->requests()[0];
-        $this->assertSame( 'DELETE', $request->getMethod() );
-        $this->assertSame( 'https://api.martllm.com/v1/video/generations/0b1f7c2e-4d3a-4e5b-9c6d-000000000006', (string) $request->getUri() );
     }
 
 

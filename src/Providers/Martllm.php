@@ -3,7 +3,7 @@
 namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Exceptions\PrismaException;
-use Aimeos\Prisma\Files\File;
+use Aimeos\Prisma\Files\Image;
 
 
 /**
@@ -26,22 +26,15 @@ abstract class Martllm extends Base
 
 
     /**
-     * Returns the URLs or data URIs of the input files.
+     * Returns the URLs or data URIs of the input images.
      *
-     * @param array<int|string, mixed> $files Input files
+     * @param mixed $files Input files, all except images are skipped
      * @return array<int, string> URLs or data URIs
      */
-    protected function uris( array $files ) : array
+    protected function uris( mixed $files ) : array
     {
-        $list = [];
+        $images = array_filter( is_array( $files ) ? $files : [], fn( mixed $file ) : bool => $file instanceof Image );
 
-        foreach( $files as $file )
-        {
-            if( $file instanceof File ) {
-                $list[] = $file->uri();
-            }
-        }
-
-        return $list;
+        return array_values( array_map( fn( Image $image ) : string => $image->uri(), $images ) );
     }
 }
