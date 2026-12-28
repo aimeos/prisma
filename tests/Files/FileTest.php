@@ -9,9 +9,10 @@ use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Http\Network;
 use Aimeos\Prisma\Http\Resolver;
+use Aimeos\Prisma\Responses\FileResponse;
 use GuzzleHttp\Exception\RequestException;
-use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\FnStream;
@@ -19,8 +20,8 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Tests\Http\CurlMock;
 use Psr\Http\Message\RequestInterface;
+use Tests\Http\CurlMock;
 
 
 class FileTest extends TestCase
@@ -142,6 +143,23 @@ class FileTest extends TestCase
         $this->assertNull( File::fromUrl( $url )->withClientHandler( new HandlerStack() )->publicUrl() );
         $this->assertSame( $url, File::fromUrl( $url )->withInternalHosts()->withInternalHosts( false )->publicUrl() );
         $this->assertNull( File::fromBinary( 'hello', 'text/plain' )->publicUrl() );
+    }
+
+
+    public function testPublicUrlOfResult() : void
+    {
+        $url = 'https://example.com/a.txt';
+        $network = ( new Network() )->withInternalHosts()->withHandler( new HandlerStack() );
+        $file = fn() => FileResponse::fromFiles( [] )->withNetwork( $network )->addUrl( $url )->first();
+
+        // the network of the provider doesn't say anything about the URL
+        $this->assertSame( $url, $file()->publicUrl() );
+        $this->assertSame( $url, $file()->uri() );
+        $this->assertSame( $url, unserialize( serialize( $file() ) )->publicUrl() );
+
+        // explicitly configured for the file
+        $this->assertNull( $file()->withInternalHosts()->publicUrl() );
+        $this->assertNull( $file()->withClientHandler( new HandlerStack() )->publicUrl() );
     }
 
 

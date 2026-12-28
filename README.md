@@ -1837,7 +1837,8 @@ $image = Image::fromUrl( 'http://10.0.0.5/image.png' )->withInternalHosts();
 ```
 
 Providers can't fetch files using `withInternalHosts()` or `withClientHandler()` themselves, so their
-content is sent instead of the URL if the provider supports inline files.
+content is sent instead of the URL if the provider supports inline files. Result files keep their URL
+even if these methods have been called on the provider.
 
 The optional third argument of `fromUrl()`, `bool $strict = true`, does the same if `false`.
 

@@ -29,6 +29,7 @@ use Psr\Http\Message\StreamInterface;
 trait FetchesUrls
 {
     private Network $fetchNetwork;
+    private bool $fetchResult = false;
 
     private const FETCH_STALL = 30;
     private const FETCH_TIMEOUT = 600;
@@ -44,6 +45,8 @@ trait FetchesUrls
     public function withClientHandler( HandlerStack $stack ) : static
     {
         $this->fetchNetwork = $this->network()->withHandler( $stack );
+        $this->fetchResult = false;
+
         return $this;
     }
 
@@ -59,6 +62,8 @@ trait FetchesUrls
     public function withInternalHosts( bool $allow = true ) : static
     {
         $this->fetchNetwork = $this->network()->withInternalHosts( $allow );
+        $this->fetchResult = $this->fetchResult && !$allow;
+
         return $this;
     }
 
@@ -77,6 +82,8 @@ trait FetchesUrls
     public function withNetwork( Network $network ) : static
     {
         $this->fetchNetwork = $network;
+        $this->fetchResult = true;
+
         return $this;
     }
 

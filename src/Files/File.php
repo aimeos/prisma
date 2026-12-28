@@ -423,13 +423,14 @@ class File
     /**
      * Returns the URL if providers can fetch the file themselves.
      *
-     * Files using withInternalHosts() or withClientHandler() can be downloaded by the application only.
+     * Files using withInternalHosts() or withClientHandler() can be downloaded by the application only,
+     * but result files of providers only share the network access of their provider.
      *
      * @return string|null URL of the file or NULL if the content must be sent instead
      */
     public function publicUrl() : ?string
     {
-        return $this->network()->public() ? $this->url() : null;
+        return $this->fetchResult || $this->network()->public() ? $this->url() : null;
     }
 
 
