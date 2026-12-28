@@ -6,6 +6,7 @@ use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Martllm as Base;
@@ -107,8 +108,16 @@ class Martllm extends Base implements Cancel, Imagine, Resume
         [$stream, $type] = $this->fetchFile( $path, max( self::MAX_BYTES, $this->maxResponseSize() ) );
         $type = strtolower( trim( explode( ';', $type )[0] ) );
 
-        // other types are detected from the content
-        return Video::fromStream( $stream, str_starts_with( $type, 'video/' ) ? $type : null );
+        $video = Video::fromStream( $stream, str_starts_with( $type, 'video/' ) ? $type : null );
+
+        // other types are detected from the content, but not all MP4 variants are known, e.g. H.265 and AV1
+        try {
+            $video->mimeType();
+        } catch( PrismaException $e ) {
+            $video->setMimeType( 'video/mp4' );
+        }
+
+        return $video;
     }
 
 

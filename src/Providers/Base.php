@@ -198,11 +198,15 @@ abstract class Base implements Provider
                 'sink' => $sink,
             ] );
 
-            // handlers of the application may return the content without using the sink, e.g. from a cache
-            if( !$size && ( $content = $response->getBody() ) !== $sink )
+            // handlers of the application may return another response than the one written to the sink, e.g. from a cache
+            if( ( $content = $response->getBody() ) !== $sink )
             {
+                $copy = Utils::streamFor( $file = Utils::tryFopen( 'php://temp', 'w+b' ) );
                 $content->isSeekable() && $content->rewind();
-                Utils::copyToStream( $content, $sink );
+                Utils::copyToStream( $content, $copy, $limit + 1 );
+
+                $size = $copy->tell();
+                $body = $copy;
             }
         }
         catch( GuzzleException | \InvalidArgumentException | \RuntimeException $e )
