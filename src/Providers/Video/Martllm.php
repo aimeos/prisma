@@ -159,7 +159,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
 
             // succeeded jobs are billed even if downloading the videos fails
-            $result->withUsage( $usage['cost_usd'] ?? null, $usage );
+            $result->withUsage( $usage['cost_usd'] ?? $data['estimated_cost_usd'] ?? null, $usage );
 
             // all videos are downloaded before any is added, so a failed download leaves no partial response
             // and only the missing ones are downloaded by the next poll

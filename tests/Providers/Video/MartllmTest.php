@@ -64,7 +64,7 @@ class MartllmTest extends TestCase
         $this->assertSame( 'https://api.martllm.com/v1/media/artifacts/0b1f7c2e-4d3a-4e5b-9c6d-000000000001/0', (string) $requests[3]->getUri() );
         $this->assertSame( 'Bearer test', $requests[3]->getHeaderLine( 'Authorization' ) );
         $this->assertNotNull( $this->requested( fn( $request, $options ) => str_contains( (string) $request->getUri(), '/media/artifacts/' )
-            && ( $options['allow_redirects'] ?? null ) === false ) );
+            && ( $options['allow_redirects']['protocols'] ?? null ) === ['https'] ) );
     }
 
 
@@ -174,8 +174,63 @@ class MartllmTest extends TestCase
     }
 
 
-    #[TestWith( [[], 600, [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 30]] )]
-    #[TestWith( [['timeout' => 0], 0, [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 30]] )]
+    #[TestWith( [['cost_usd' => null, 'cost_pending' => true], 0.15] )]
+    #[TestWith( [['cost_usd' => 0.2], 0.2] )]
+    #[TestWith( [['cost_usd' => 0], 0.0] )]
+    public function testResumeCost( array $usage, float $cost ) : void
+    {
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->response( [
+            'id' => 'job', 'status' => 'succeeded', 'estimated_cost_usd' => 0.15, 'usage' => $usage, 'results' => [['artifact_index' => 0]]
+        ] );
+        $this->response( self::MP4 );
+
+        $response = $this->provider()->resume( 'job' );
+
+        $this->assertTrue( $response->ready() );
+        $this->assertSame( $cost, $response->usage()->used() );
+        $this->assertSame( $usage['cost_pending'] ?? null, $response->usage()['cost_pending'] ?? null );
+    }
+
+
+    public function testResumeRedirect() : void
+    {
+        $handler = new MockHandler( [
+            new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' ),
+            new Response( 302, ['Location' => 'https://93.184.215.14/video.mp4'], 'Found' ),
+            new Response( 200, [], self::MP4 ),
+        ] );
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider();
+        $response = $provider->withClientHandler( HandlerStack::create( $handler ) )->resume( 'job' );
+
+        $this->assertSame( self::MP4, $response->binary() );
+        $this->assertSame( '93.184.215.14', $handler->getLastRequest()->getUri()->getHost() );
+        $this->assertFalse( $handler->getLastRequest()->hasHeader( 'Authorization' ) );
+    }
+
+
+    #[TestWith( ['http://93.184.215.14/video.mp4'] )]
+    #[TestWith( ['https://127.0.0.1/video.mp4'] )]
+    public function testResumeRedirectRefused( string $url ) : void
+    {
+        $handler = new MockHandler( [
+            new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' ),
+            new Response( 302, ['Location' => $url] ),
+            new Response( 200, [], self::MP4 ),
+        ] );
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider();
+        $response = $provider->withInternalHosts( false )->withClientHandler( HandlerStack::create( $handler ) )->resume( 'job' );
+
+        try {
+            $response->ready();
+            $this->fail( 'No exception for ' . $url );
+        } catch( PrismaException $e ) {
+            $this->assertCount( 1, $handler );
+        }
+    }
+
+
+    #[TestWith( [[], 600, [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 60]] )]
+    #[TestWith( [['timeout' => 0], 0, [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 60]] )]
     #[TestWith( [
         ['timeout' => 3000, 'curl' => [CURLOPT_INTERFACE => 'eth1', CURLOPT_LOW_SPEED_TIME => 90]], 3000,
         [CURLOPT_INTERFACE => 'eth1', CURLOPT_LOW_SPEED_TIME => 90, CURLOPT_LOW_SPEED_LIMIT => 1024]
