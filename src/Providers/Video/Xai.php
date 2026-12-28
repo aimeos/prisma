@@ -63,10 +63,7 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
     protected function submit( string $path, array $request ) : FileResponse
     {
         $response = $this->client()->post( $path, ['json' => $request] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['request_id'] ?? null, $data, 'xAI' ) );
     }
@@ -106,10 +103,7 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'v1/videos/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 

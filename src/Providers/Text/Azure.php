@@ -67,10 +67,8 @@ class Azure extends Base implements Stream, Structure, Translate, Vectorize, Wri
             'headers' => $this->translatorHeaders,
         ] );
 
-        $this->validate( $response );
-
         /** @var array<int, array<string, mixed>> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<int, string|null> $translated */
         $translated = array_map( fn( $item ) => $item['translations'][0]['text'] ?? '', $data );
 

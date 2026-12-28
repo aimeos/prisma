@@ -29,10 +29,7 @@ class Alibaba extends Base implements Speak
 
         $response = $this->client()->post( 'api/v1/services/aigc/multimodal-generation/generation', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> */
         $output = $data['output'] ?? [];

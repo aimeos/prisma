@@ -85,10 +85,7 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
         $response = $this->client()->post( $path, [
             'json' => $request,
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'Runway' ) );
     }
@@ -247,10 +244,7 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'v1/tasks/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 

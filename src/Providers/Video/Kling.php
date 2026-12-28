@@ -114,9 +114,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'tasks?task_ids=' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             /** @var array<string, mixed> $task */
             $task = is_array( $data['data'][0] ?? null ) ? $data['data'][0] : [];
             $result->withMeta( $task );
@@ -212,9 +210,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
         $response = $this->client()->post( $path, [
             'json' => array_filter( $request ),
         ] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['data']['id'] ?? null, $data, 'Kling' ) );
     }

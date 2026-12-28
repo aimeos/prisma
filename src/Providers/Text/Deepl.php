@@ -38,9 +38,7 @@ class Deepl extends Base implements Translate
 
         $response = $this->client()->post( '/v2/translate', ['json' => $payload] );
 
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<int, array<string, mixed>> $translations */
         $translations = $data['translations'] ?? [];
         $translated = array_map( fn( $item ) => $item['text'] ?? '', $translations );

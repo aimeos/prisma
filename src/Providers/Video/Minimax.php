@@ -29,10 +29,7 @@ class Minimax extends Base implements Imagine, Resume
         $response = $this->client()->post( 'v2/video_generation', [
             'json' => $this->request( $prompt, $media, $options ),
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['task_id'] ?? null, $data, 'MiniMax' ) );
     }
@@ -120,10 +117,7 @@ class Minimax extends Base implements Imagine, Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'v2/query/video_generation/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             /** @var array<string, mixed> $task */
             $task = is_array( $data['task'] ?? null ) ? $data['task'] : [];
             $status = $task['status'] ?? null;

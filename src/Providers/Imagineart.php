@@ -81,9 +81,7 @@ abstract class Imagineart extends Base implements Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'v1/generations/' . rawurlencode( $id ) . '/status' );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             /** @var array<string, mixed> $generation */
             $generation = is_array( $data['data'] ?? null ) ? $data['data'] : [];
             $result->withMeta( array_diff_key( $generation, [static::OUTPUT => null] ) );
@@ -119,9 +117,7 @@ abstract class Imagineart extends Base implements Resume
         $response = $this->client()->post( 'v1/' . static::TYPE . '/generate', [
             'json' => ['model' => $model, 'input' => $input],
         ] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['data']['id'] ?? null, $data, 'ImagineArt' ) );
     }

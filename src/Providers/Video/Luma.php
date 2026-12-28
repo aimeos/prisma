@@ -64,10 +64,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
         $response = $this->client()->post( 'generations', [
             'json' => $request,
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $id = $data['id'] ?? null;
 
         if( !is_string( $id ) || $id === '' ) {
@@ -231,10 +228,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'generations/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $state = $data['state'] ?? null;
 

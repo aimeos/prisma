@@ -70,9 +70,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             'headers' => ['Idempotency-Key' => bin2hex( random_bytes( 16 ) )],
             'json' => $request + $this->media( $media ),
         ] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'MartLLM' ) );
     }
@@ -142,9 +140,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'video/generations/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $status = $data['status'] ?? null;
 
             $result->withMeta( array_diff_key( $data, ['results' => null] ) )->withRetry( $this->retryHeader( $response ) ?: self::RETRY );

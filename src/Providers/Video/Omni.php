@@ -41,10 +41,7 @@ class Omni extends Base implements Imagine, Repaint
         $response = $this->client()->post( 'v1beta/interactions', [
             'json' => $request,
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $files = $this->files( $data );
 
         if( $files->empty() ) {

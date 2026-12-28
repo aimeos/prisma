@@ -195,10 +195,7 @@ abstract class Hydracept extends Base implements Cancel, Resume
     {
         return function( FileResponse $result ) use ( $jobId ) : bool {
             $response = $this->client()->get( 'v1/jobs/' . rawurlencode( $jobId ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $this->allowed( $data, self::META ) + $result->meta()->all() );
             $this->usage( $result, $data );
 
@@ -264,10 +261,7 @@ abstract class Hydracept extends Base implements Cancel, Resume
         $response = $this->client()->post( 'v1/capabilities/' . rawurlencode( $capability ) . '/jobs', [
             'json' => $this->body( $input, $options ),
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->newJobId( $data['jobId'] ?? null, $data, 'Hydracept' );
     }

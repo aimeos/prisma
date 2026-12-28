@@ -42,10 +42,7 @@ class Voyageai extends Base implements Vectorize
 
         $response = $this->client()->post( 'v1/multimodalembeddings', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> $dataItems */
         $dataItems = $data['data'] ?? [];

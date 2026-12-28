@@ -72,10 +72,7 @@ class Azure extends Base implements Imagine, Recognize, Repaint
 
         $response = $this->client()->post( 'computervision/imageanalysis:analyze', ['query' => $query] + $request );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> */
         $blocks = $data['readResult']['blocks'] ?? [];

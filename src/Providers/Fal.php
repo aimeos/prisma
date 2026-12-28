@@ -186,9 +186,7 @@ abstract class Fal extends Base implements Cancel, Resume
     {
         return function( FileResponse|TextResponse $response ) use ( $uri, $result ) : bool {
             $status = $this->client()->get( $uri->withPath( $uri->getPath() . '/status' ), ['allow_redirects' => false] );
-            $this->validate( $status );
-
-            $data = $this->fromJson( $status );
+            $data = $this->json( $status );
             $response->withMeta( $data );
 
             if( ( $data['status'] ?? null ) !== 'COMPLETED' ) {
@@ -200,9 +198,7 @@ abstract class Fal extends Base implements Cancel, Resume
             }
 
             $output = $this->client()->get( $uri, ['allow_redirects' => false] );
-            $this->validate( $output );
-
-            $result( $this->fromJson( $output ), $response );
+            $result( $this->json( $output ), $response );
             return true;
         };
     }
@@ -218,9 +214,7 @@ abstract class Fal extends Base implements Cancel, Resume
     protected function queue( string $endpoint, array $input ) : Uri
     {
         $response = $this->client()->post( $endpoint, ['json' => $input] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $url = $data['response_url'] ?? null;
 
         if( !is_string( $url ) || $url === '' ) {
@@ -422,8 +416,7 @@ abstract class Fal extends Base implements Cancel, Resume
             'file_name' => $file->filename() ?? 'upload',
         ]] );
 
-        $this->validate( $response );
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         if( !str_starts_with( (string) ( $data['upload_url'] ?? '' ), 'https://' ) || !is_string( $data['file_url'] ?? null ) ) {
             throw new FailedException( 'No upload URL in fal response' );

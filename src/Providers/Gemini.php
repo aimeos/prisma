@@ -428,9 +428,7 @@ class Gemini extends Base
             'generationConfig' => ['responseModalities' => ['TEXT']] + $config,
         ]] );
 
-        $this->validate( $result );
-
-        $data = $this->fromJson( $result );
+        $data = $this->json( $result );
         $candidate = is_array( $data['candidates'][0] ?? null ) ? $data['candidates'][0] : [];
         $texts = $this->candidateTexts( [$candidate] );
         $usage = is_array( $data['usageMetadata'] ?? null ) ? $data['usageMetadata'] : [];
@@ -514,9 +512,7 @@ class Gemini extends Base
     private function state( string $name ) : ?string
     {
         $response = $this->client()->get( 'v1beta/' . $name );
-        $this->validate( $response );
-
-        $state = $this->fromJson( $response )['state'] ?? null;
+        $state = $this->json( $response )['state'] ?? null;
 
         if( $state === 'FAILED' ) {
             throw new FailedException( 'Gemini failed to process the uploaded file' );

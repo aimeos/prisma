@@ -117,10 +117,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
             'headers' => ['X-DashScope-Async' => 'enable'],
             'json' => $request,
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<string, mixed> $output */
         $output = is_array( $data['output'] ?? null ) ? $data['output'] : [];
 
@@ -199,10 +196,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'api/v1/tasks/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             /** @var array<string, mixed> $output */
             $output = is_array( $data['output'] ?? null ) ? $data['output'] : [];

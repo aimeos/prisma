@@ -53,10 +53,7 @@ class Azure extends Base implements Speak, Transcribe
         $request = $this->payload( ['definition' => $definition ?: new \stdClass()], ['audio' => $audio] );
         $response = $this->client()->post( 'speechtotext/transcriptions:transcribe?api-version=2025-10-15', ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> */
         $combined = $data['combinedPhrases'] ?? [];

@@ -75,10 +75,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
         $response = $this->client()->post( 'v1/speech-to-text', ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];

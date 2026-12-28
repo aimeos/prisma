@@ -75,10 +75,7 @@ class Openrouter extends Base implements Describe, Imagine, Resume
     protected function submit( array $request ) : FileResponse
     {
         $response = $this->client()->post( 'api/v1/videos', ['json' => $request] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'OpenRouter' ) );
     }
@@ -94,10 +91,7 @@ class Openrouter extends Base implements Describe, Imagine, Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'api/v1/videos/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 

@@ -36,9 +36,7 @@ class Google extends Base implements Translate
 
         $response = $this->client()->post( '/language/translate/v2?key=' . $this->apiKey, ['json' => $payload] );
 
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<string, mixed> $dataObj */
         $dataObj = $data['data'] ?? [];
         /** @var array<int, array<string, mixed>> $translations */

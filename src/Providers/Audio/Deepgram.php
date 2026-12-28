@@ -61,10 +61,7 @@ class Deepgram extends Base implements Speak, Transcribe
             'body' => $audio->binary()
         ] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> */
         $results = $data['results'] ?? [];

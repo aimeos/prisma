@@ -167,9 +167,7 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
         return function( FileResponse $fr ) use ( $uri, $mimeType ) : bool {
 
             $response = $this->client()->get( $uri, ['allow_redirects' => false] );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $fr->withMeta( $data );
             $status = $data['status'] ?? null;
 
@@ -214,8 +212,7 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
      */
     protected function toFileResponse( ResponseInterface $response, ?string $mimeType = null ) : FileResponse
     {
-        $this->validate( $response );
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         if( !is_string( $data['polling_url'] ?? null ) || $data['polling_url'] === '' ) {
             throw new FailedException( 'No polling URL in response' );

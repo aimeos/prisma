@@ -36,7 +36,6 @@ trait HandlesAudioTranscription
         ];
         $response = $this->client()->post( $endpoint, ['json' => $request] );
 
-        /** @var array<string, mixed> */
         $data = $this->fromJson( $response );
 
         /** @var array<int, array<string, mixed>> */
@@ -105,7 +104,6 @@ trait HandlesAudioTranscription
             return TextResponse::fromText( $response->getBody()->getContents() );
         }
 
-        /** @var array<string, mixed> */
         $data = $this->fromJson( $response );
 
         $text = $data['text'] ?? null;

@@ -315,8 +315,7 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
         $response = $this->client()->post( 'v2/storage/image', [
             'headers' => ['Content-Type' => $image->mimeType()], 'body' => $image->binary(), 'allow_redirects' => false
         ] );
-        $this->validate( $response );
-        $id = $this->fromJson( $response )['images'][0]['id'] ?? null;
+        $id = $this->json( $response )['images'][0]['id'] ?? null;
 
         if( !is_string( $id ) || $id === '' ) {
             throw new PrismaException( 'No upload ID in Adobe response' );
@@ -341,8 +340,7 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
 
         return function( FileResponse $result ) use ( $uri, $job ) : bool {
             $response = $this->client()->get( $uri, ['allow_redirects' => false] );
-            $this->validate( $response );
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
 
             // Adobe doesn't repeat the job fields of the submit response in the status response
             $result->withMeta( $data + $job );
@@ -393,9 +391,7 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
     {
         $response = $this->client()->post( $endpoint, ['json' => $data, 'headers' => $model ? ['x-model-version' => $model] : [], 'allow_redirects' => false] );
 
-        $this->validate( $response );
-
-        $job = $this->fromJson( $response );
+        $job = $this->json( $response );
         $url = $job['statusUrl'] ?? null;
 
         if( !is_string( $url ) || $url === '' ) {

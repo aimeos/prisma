@@ -51,10 +51,7 @@ class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, 
         ] + $allowed;
         $response = $this->client()->post( 'api/v1/images', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<int, array<string, mixed>> $items */
         $items = is_array( $data['data'] ?? null ) ? $data['data'] : [];
         $files = [];

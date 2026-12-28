@@ -72,6 +72,18 @@ class BaseTest extends TestCase
     }
 
 
+    public function testJson() : void
+    {
+        $json = fn( Response $response ) => $this->json( $response );
+        $this->assertSame( ['id' => 1], $json->call( $this->provider(), new Response( 200, [], '{"id":1}' ) ) );
+
+        // the status decides about the exception even if the body is valid JSON
+        $this->expectException( BadRequestException::class );
+        $this->expectExceptionMessage( 'refused' );
+        $json->call( $this->provider(), new Response( 400, [], '{"message":"refused"}' ) );
+    }
+
+
     public function testApiKey() : void
     {
         $apiKey = fn( array $config ) => $this->apiKey( $config );

@@ -102,10 +102,7 @@ class Alibaba extends Base implements Imagine, Vectorize
 
         $response = $this->client()->post( 'api/v1/services/embeddings/multimodal-embedding/multimodal-embedding', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> $output */
         $output = $data['output'] ?? [];
@@ -126,10 +123,7 @@ class Alibaba extends Base implements Imagine, Vectorize
 
     protected function toFileResponse( ResponseInterface $response ) : FileResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $files = $this->fileResponse();
 
         /** @var array<string, mixed> $output */

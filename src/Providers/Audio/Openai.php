@@ -42,10 +42,7 @@ class Openai extends Base implements Describe, Speak, Transcribe
         $response = $this->client()->post( 'v1/chat/completions', [
             'json' => $this->speechRequest( $text, $voice ?: 'alloy', $format, $options ),
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $audio = $data['choices'][0]['message']['audio']['data'] ?? null;
 
         if( !is_string( $audio ) || $audio === '' ) {

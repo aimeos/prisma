@@ -84,10 +84,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
         $response = $this->client()->post( 'api/v3/contents/generations/tasks', [
             'json' => $this->request( $prompt, $media, $options ),
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'BytePlus' ) );
     }
@@ -221,10 +218,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'api/v3/contents/generations/tasks/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 

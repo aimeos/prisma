@@ -19,10 +19,7 @@ trait HasImageResponse
      */
     protected function toFileResponse( ResponseInterface $response, string $used = 'total_tokens' ) : FileResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $result */
-        $result = $this->fromJson( $response );
+        $result = $this->json( $response );
         $files = $this->fileResponse();
 
         /** @var array<int, array<string, mixed>> $dataItems */

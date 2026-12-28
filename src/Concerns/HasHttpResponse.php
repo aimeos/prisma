@@ -113,6 +113,21 @@ trait HasHttpResponse
 
 
     /**
+     * Validates a JSON response and decodes its body into an array.
+     *
+     * @param ResponseInterface $response HTTP response
+     * @return array<string, mixed> Decoded response data
+     * @throws \Aimeos\Prisma\Exceptions\PrismaException If the request failed or the body isn't valid JSON
+     */
+    protected function json( ResponseInterface $response ) : array
+    {
+        $this->validate( $response );
+
+        return $this->fromJson( $response );
+    }
+
+
+    /**
      * Returns the media type of a response for error messages.
      *
      * Parameters and everything else which isn't part of a media type are removed, so the

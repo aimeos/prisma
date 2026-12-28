@@ -41,10 +41,7 @@ class Mistral extends Base implements Describe, Transcribe
 
     protected function toTextResponse( ResponseInterface $response ) : TextResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         $text = $data['text'] ?? '';
 

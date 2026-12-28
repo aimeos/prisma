@@ -76,10 +76,7 @@ class Gemini extends Base implements Describe, Imagine, Repaint
 
     protected function toFileResponse( ResponseInterface $response ) : FileResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $files = [];
         /** @var string|null $description */
         $description = null;

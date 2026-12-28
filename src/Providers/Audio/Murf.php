@@ -30,9 +30,7 @@ class Murf extends Base implements Revoice, Speak
         $request = $this->payload( ['voice_id' => $voice] + $allowed, ['file' => $audio] );
         $response = $this->client()->post( '/v1/voice-changer/convert', ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        if( !is_string( $url = $this->fromJson( $response )['audio_file'] ?? null ) || $url === '' ) {
+        if( !is_string( $url = $this->json( $response )['audio_file'] ?? null ) || $url === '' ) {
             throw new FailedException( 'No audio in Murf response' );
         }
 

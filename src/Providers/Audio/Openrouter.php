@@ -61,10 +61,7 @@ class Openrouter extends Base implements Describe, Speak, Transcribe
         ] + $options;
         $response = $this->client()->post( 'api/v1/audio/transcriptions', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<string, mixed> $usage */
         $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
         /** @var array<int, array<string, mixed>> $segments */

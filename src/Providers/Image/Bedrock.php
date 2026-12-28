@@ -140,10 +140,7 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
         {
             /** @var \Psr\Http\Message\ResponseInterface $response */
             $response = $promise->wait();
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
             $embeddings = $data['embeddings'] ?? [];
             /** @var array<int, float> $embedding */
@@ -165,9 +162,7 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
      */
     protected function toFileResponse( ResponseInterface $response, array $options = [] ) : FileResponse
     {
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $mime = 'image/' . ( is_string( $options['output_format'] ?? null ) ? $options['output_format'] : 'png' );
         $files = [];
 

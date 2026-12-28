@@ -64,9 +64,7 @@ abstract class Pixelrouter extends Base implements Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'generations/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $status = $data['status'] ?? null;
 
             $result->withMeta( array_diff_key( $data, ['output' => null] ) )->withRetry( $this->retryHeader( $response ) ?: static::RETRY );
@@ -108,9 +106,7 @@ abstract class Pixelrouter extends Base implements Resume
             'headers' => ['Idempotency-Key' => bin2hex( random_bytes( 16 ) )],
             'json' => ['type' => static::TYPE, 'model' => $this->modelName( 'auto' )] + $input + ['max_cost' => static::LIMIT],
         ] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'Pixel Router' ) )->withRetry( $this->retryHeader( $response ) ?: static::RETRY );
     }

@@ -28,10 +28,7 @@ class Cohere extends Base
     {
         $response = $this->client()->post( 'v2/embed', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> $embeddings */
         $embeddings = $data['embeddings'] ?? [];

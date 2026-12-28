@@ -38,10 +38,7 @@ class Mistral extends Base implements Recognize
 
     protected function toTextResponse( ResponseInterface $response ) : TextResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> $pages */
         $pages = $data['pages'] ?? [];

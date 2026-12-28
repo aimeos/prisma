@@ -77,9 +77,7 @@ abstract class Bria extends Base implements Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'status/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( ['request_id' => $id] + $this->meta( $data ) );
 
             $status = $data['status'] ?? null;
@@ -110,9 +108,7 @@ abstract class Bria extends Base implements Resume
     protected function request( string $path, array $input, bool $sync = true ) : FileResponse
     {
         $response = $this->client()->post( $path, ['json' => $input + ( $sync ? ['sync' => true] : [] )] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         if( isset( $data['result'] ) ) {
             return $this->fileResponse()->withMaxSize( static::MAX_BYTES )

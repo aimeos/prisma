@@ -219,8 +219,7 @@ class Openai extends Base implements Embed
             'dimensions' => $size,
         ]] );
 
-        $this->validate( $response );
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         $vectors = array_map( fn( $item ) => $item['embedding'], $data['data'] ?? [] );
 
@@ -453,9 +452,7 @@ public function describe( Image $image, ?string $lang = null, array $options = [
     $data = ['multipart' => $this->payload( $params, ['file' => $image] )];
     $response = $this->client()->post( 'relative/api/path', $data );
 
-    $this->validate( $response );
-
-    $content = $this->fromJson( $response );
+    $content = $this->json( $response );
     return TextResponse::fromText( $content['text'] ?? '' );
 }
 ```
@@ -489,11 +486,12 @@ Video providers use *validate()* as well; the *validateVideoResponse()* method o
 Throw `FailedException` if the provider reports a failed or canceled job or if a
 finished job has no results, so callers know that retrying won't succeed.
 
-The *fromJson()* method decodes a JSON response body into an array, throwing
-`PrismaException` on invalid JSON.
+The *json()* method validates the response like *validate()* and decodes its JSON body
+into an array, throwing `PrismaException` on invalid JSON. Use *fromJson()* instead if the
+response has been validated already:
 
 ```php
-$data = $this->fromJson( $response );
+$data = $this->json( $response );
 ```
 
 #### Custom error handling
@@ -733,8 +731,7 @@ Attach it to any response with *withRateLimit()*:
 
 ```php
 $response = $this->client()->post( 'v1/chat', $data );
-$this->validate( $response );
-$data = $this->fromJson( $response );
+$data = $this->json( $response );
 
 return TextResponse::fromText( $data['text'] ?? '' )
     ->withRateLimit( $this->getRateLimit( $response ) );
@@ -840,8 +837,7 @@ public function structure( string $prompt, Schema $schema, array $files = [], ar
     ] + $allowed;
 
     $response = $this->client()->post( 'v1/chat/completions', ['json' => $payload] );
-    $this->validate( $response );
-    $data = $this->fromJson( $response );
+    $data = $this->json( $response );
 
     $text = $data['choices'][0]['message']['content'] ?? '';
     $structured = $this->parseJson( $text );
@@ -1068,8 +1064,7 @@ use Aimeos\Prisma\Responses\FileResponse;
 public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
 {
     $response = $this->client()->post( 'v1/generate', ['json' => ['prompt' => $prompt]] );
-    $this->validate( $response );
-    $data = $this->fromJson( $response );
+    $data = $this->json( $response );
 
     return $this->async( $this->download( $data['polling_url'] ?? '' ), 2 );
 }
@@ -1136,8 +1131,7 @@ use Aimeos\Prisma\Responses\FileResponse;
 public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse
 {
     $response = $this->client()->post( 'v1/videos', ['json' => ['prompt' => $prompt]] );
-    $this->validate( $response );
-    $data = $this->fromJson( $response );
+    $data = $this->json( $response );
 
     return $this->resume( $data['id'] ?? '' );
 }
@@ -1356,8 +1350,7 @@ class Myprovider extends Base implements Write
         }
 
         $response = $this->client()->post( 'v1/chat', ['json' => $payload] );
-        $this->validate( $response );
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return TextResponse::fromText( $data['choices'][0]['message']['content'] ?? '' )
             ->withUsage( $data['usage']['total_tokens'] ?? null, $data['usage'] ?? [] )
@@ -1402,9 +1395,7 @@ class Myprovider extends Base implements Describe
         $data = ['multipart' => $this->payload( $params, ['file' => $image] )];
         $response = $this->client()->post( 'relative/api/path', $data );
 
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return TextResponse::fromText( $data['text'] ?? '' )
             ->withStructured( $data['segments'] ?? [] )
@@ -1444,9 +1435,7 @@ class Myprovider extends Base implements Translate
         ] + $this->allowed( $options, ['formality'] );
 
         $response = $this->client()->post( '/v1/translate', ['json' => $payload] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $translated = array_map( fn( $item ) => $item['text'] ?? '', $data ?? [] );
 
         return TextResponse::fromTexts( $translated )
