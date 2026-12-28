@@ -5,8 +5,6 @@ namespace Aimeos\Prisma\Providers\Video;
 use Aimeos\Prisma\Concerns\GeneratesVideo;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
-use Aimeos\Prisma\Files\Audio;
-use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -52,35 +50,7 @@ class Minimax extends Base implements Imagine, Resume
      */
     protected function contents( string $prompt, array $media ) : array
     {
-        $content = [['type' => 'text', 'text' => $prompt]];
-        $start = $media['start'] ?? null;
-
-        // first and last frames can't be combined with references
-        if( $start instanceof Image )
-        {
-            $content[] = $this->mediaEntry( $start, 'first_frame' );
-
-            if( ( $media['end'] ?? null ) instanceof Image ) {
-                $content[] = $this->mediaEntry( $media['end'], 'last_frame' );
-            }
-
-            return $content;
-        }
-
-        $references = $this->refs( $media );
-
-        foreach( $references as $reference )
-        {
-            if( $reference instanceof Image ) {
-                $content[] = $this->mediaEntry( $reference, 'reference_image' );
-            } elseif( $reference instanceof Video ) {
-                $content[] = $this->mediaEntry( $reference, 'reference_video' );
-            } elseif( $reference instanceof Audio ) {
-                $content[] = $this->mediaEntry( $reference, 'reference_audio' );
-            }
-        }
-
-        return $content;
+        return [['type' => 'text', 'text' => $prompt], ...$this->mediaEntries( $media )];
     }
 
 

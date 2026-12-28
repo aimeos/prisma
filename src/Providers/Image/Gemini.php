@@ -113,9 +113,7 @@ class Gemini extends Base implements Describe, Imagine, Repaint
             throw new \Aimeos\Prisma\Exceptions\PrismaException( 'No image data found in response' );
         }
 
-        /** @var array<int, array<string, mixed>> $candidatesArr */
-        $candidatesArr = $data['candidates'] ?? [];
-        $first = current( $candidatesArr ) ?: [];
+        $first = current( $candidates ) ?: [];
 
         /** @var array<string, mixed> $metadata */
         $metadata = $first['metadata'] ?? [];

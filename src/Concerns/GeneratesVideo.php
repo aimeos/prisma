@@ -4,6 +4,7 @@ namespace Aimeos\Prisma\Concerns;
 
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
@@ -56,6 +57,47 @@ trait GeneratesVideo
         }
 
         return $result;
+    }
+
+
+    /**
+     * Returns the content entries of the input media for APIs using typed URL entries.
+     *
+     * Start and end frames can't be combined with references and take precedence. An end frame
+     * needs a start frame.
+     *
+     * @param array<string, mixed> $media Input media by semantic role
+     * @return array<int, array<string, mixed>> Content entries
+     */
+    protected function mediaEntries( array $media ) : array
+    {
+        if( ( $start = $media['start'] ?? null ) instanceof Image )
+        {
+            $end = $media['end'] ?? null;
+
+            return [
+                $this->mediaEntry( $start, 'first_frame' ),
+                ...( $end instanceof Image ? [$this->mediaEntry( $end, 'last_frame' )] : [] ),
+            ];
+        }
+
+        $entries = [];
+
+        foreach( $this->refs( $media ) as $file )
+        {
+            $role = match( true ) {
+                $file instanceof Image => 'reference_image',
+                $file instanceof Video => 'reference_video',
+                $file instanceof Audio => 'reference_audio',
+                default => null,
+            };
+
+            if( $role ) {
+                $entries[] = $this->mediaEntry( $file, $role );
+            }
+        }
+
+        return $entries;
     }
 
 

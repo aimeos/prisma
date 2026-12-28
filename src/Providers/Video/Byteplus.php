@@ -151,37 +151,14 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
      */
     protected function contents( string $prompt, array $media ) : array
     {
-        $content = [['type' => 'text', 'text' => $prompt]];
-        $start = $media['start'] ?? null;
-
-        if( $start instanceof Image )
-        {
-            $content[] = $this->mediaEntry( $start, 'first_frame' );
-
-            if( ( $media['end'] ?? null ) instanceof Image ) {
-                $content[] = $this->mediaEntry( $media['end'], 'last_frame' );
-            }
-
-            return $content;
-        }
-
-        $references = $this->refs( $media );
-        $visual = array_filter( $references, fn( mixed $item ) => $item instanceof Image || $item instanceof Video );
+        $entries = $this->mediaEntries( $media );
 
         // Seedance rejects audio-only reference mode.
-        if( !empty( $visual ) ) {
-            foreach( $references as $reference ) {
-                if( $reference instanceof Image ) {
-                    $content[] = $this->mediaEntry( $reference, 'reference_image' );
-                } elseif( $reference instanceof Video ) {
-                    $content[] = $this->mediaEntry( $reference, 'reference_video' );
-                } elseif( $reference instanceof Audio ) {
-                    $content[] = $this->mediaEntry( $reference, 'reference_audio' );
-                }
-            }
+        if( !array_diff( array_column( $entries, 'type' ), ['audio_url'] ) ) {
+            $entries = [];
         }
 
-        return $content;
+        return [['type' => 'text', 'text' => $prompt], ...$entries];
     }
 
 
