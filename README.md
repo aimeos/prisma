@@ -1091,7 +1091,10 @@ keep the whole file in memory, so prefer `stream()` for videos. Downloads are li
 (change with `$response->first()?->maxSize( $bytes )`, `-1` for no limit) and 10 minutes.
 
 MartLLM videos are downloaded into temporary streams as soon as the job is done. For them, `stream()`
-returns the same stream on each call, so rewind it before reading it again.
+returns the same stream on each call, so rewind it before reading it again. The `ready()` call which
+finds the job done waits for the downloads, so give queue jobs enough time, e.g. 10 minutes per video.
+Don't serialize the finished response because that loads the videos into memory. Store the videos or
+the job ID instead.
 
 To test queue jobs without provider requests, use the [Fake provider](CUSTOM-PROVIDERS.md#fake-provider).
 For `fromAsync()` in custom providers, see the [migration note](CUSTOM-PROVIDERS.md#async-operations).

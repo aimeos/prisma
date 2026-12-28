@@ -46,7 +46,7 @@ abstract class Base implements Provider
 
     protected const GEN = 'generation';
 
-    /** Maximum time for downloading a result file in seconds */
+    /** Maximum time for downloading a result file in seconds unless the client timeout is longer */
     private const FILE_TIMEOUT = 600;
     protected const STRUCT = 'structured';
 
@@ -185,6 +185,9 @@ abstract class Base implements Provider
      */
     protected function fetchFile( string $path, int $limit ) : array
     {
+        // request options replace the client options instead of being merged
+        ['curl' => $curl, 'timeout' => $timeout] = $this->clientOptions + ['curl' => [], 'timeout' => 0];
+
         $size = 0;
         $failed = fn() => new FailedException( 'File exceeds the maximum allowed size of ' . $limit . ' bytes' );
         $body = Utils::streamFor( $file = Utils::tryFopen( 'php://temp', 'w+b' ) );
@@ -193,9 +196,9 @@ abstract class Base implements Provider
         {
             $response = $this->client()->get( $path, [
                 'allow_redirects' => false,
-                'timeout' => self::FILE_TIMEOUT,
+                'timeout' => $timeout ? max( $timeout, self::FILE_TIMEOUT ) : 0,
                 // curl has no read timeout, so abort transfers slower than 1 KiB/s instead
-                'curl' => [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 30],
+                'curl' => $curl + [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 30],
                 // retried requests write into the same file
                 'on_headers' => function() use ( $file, &$size ) : void {
                     $size = 0;

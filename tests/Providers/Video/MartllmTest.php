@@ -11,6 +11,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
 
@@ -146,6 +147,50 @@ class MartllmTest extends TestCase
         $this->assertLessThan( 8 * 1024 * 1024, memory_get_usage() - $before );
         $this->assertSame( $size, fstat( $stream )['size'] );
         $this->assertSame( 0, ftell( $stream ) );
+    }
+
+
+    public function testResumeKeepsFinishedFiles() : void
+    {
+        $job = ['id' => 'job', 'status' => 'succeeded', 'results' => [['artifact_index' => 0], ['artifact_index' => 1]]];
+        $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->response( $job );
+        $this->response( self::MP4 );
+        $this->response( 'Service unavailable', [], 503 );
+        $this->response( $job );
+        $this->response( self::WEBM );
+
+        $response = $this->provider()->resume( 'job' );
+
+        try {
+            $response->ready();
+            $this->fail( 'No exception for the failed download' );
+        } catch( PrismaException $e ) {
+            $this->assertNotInstanceOf( FailedException::class, $e );
+        }
+
+        $this->assertTrue( $response->ready() );
+        $this->assertSame( [self::MP4, self::WEBM], array_map( fn( $file ) => $file->binary(), $response->files() ) );
+        $this->assertSame( ['job', '0', '1', 'job', '1'], array_map( fn( $request ) => basename( $request->getUri()->getPath() ), $this->requests() ) );
+    }
+
+
+    #[TestWith( [[], 600, [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 30]] )]
+    #[TestWith( [['timeout' => 0], 0, [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 30]] )]
+    #[TestWith( [
+        ['timeout' => 3000, 'curl' => [CURLOPT_INTERFACE => 'eth1', CURLOPT_LOW_SPEED_TIME => 90]], 3000,
+        [CURLOPT_INTERFACE => 'eth1', CURLOPT_LOW_SPEED_TIME => 90, CURLOPT_LOW_SPEED_LIMIT => 1024]
+    ] )]
+    public function testResumeClientOptions( array $options, int $timeout, array $curl ) : void
+    {
+        $handler = new MockHandler( [
+            new Response( 200, [], '{"id": "job", "status": "succeeded", "results": [{"artifact_index": 0}]}' ),
+            new Response( 200, [], self::MP4 ),
+        ] );
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider();
+        $provider->withClientHandler( HandlerStack::create( $handler ) )->withClientOptions( $options )->resume( 'job' )->ready();
+
+        $this->assertSame( $timeout, $handler->getLastOptions()['timeout'] );
+        $this->assertEquals( $curl, array_intersect_key( $handler->getLastOptions()['curl'], $curl ) );
     }
 
 
