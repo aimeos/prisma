@@ -111,27 +111,9 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
         }
 
         $model = (string) $this->modelName( 'image5' );
-        $data = ['prompt' => $prompt];
 
-        if( $model === 'image5' )
-        {
-            // references require the aspect ratio of the image
-            if( !$image ) {
-                $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspectRatio' => $ratio] );
-            }
-
-            if( $image && isset( $options['aspectRatio'] ) && $options['aspectRatio'] !== 'auto' ) {
-                throw new BadRequestException( 'Image5 references require aspectRatio auto or omitted' );
-            }
-
-            $allowed = $this->allowed( $options, ['aspectRatio', 'resolutionLevel', 'modelSpecificPayload', 'numVariations', 'seeds'] );
-            $data['modelId'] = 'firefly_image';
-
-            if( $image ) {
-                $data['referenceBlobs'] = [$this->imageReference( $image ) + ['usage' => 'general']];
-            }
-
-            return $this->request( 'v4/images/generate-async', $data + $allowed, $model );
+        if( $model === 'image5' ) {
+            return $this->imagine5( $prompt, $image, $options );
         }
 
         $options = $this->resize( $options, self::SIZES, fn( $size, $width, $height ) => [
@@ -150,7 +132,7 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
             $allowed['style']['imageReference'] = $this->imageReference( $image );
         }
 
-        return $this->request( 'v3/images/generate-async', $data + $allowed, $model );
+        return $this->request( 'v3/images/generate-async', ['prompt' => $prompt] + $allowed, $model );
     }
 
 
@@ -284,6 +266,38 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
         return $this->request( 'v3/images/upscale', [
             'image' => $this->imageReference( $image ), 'upscaleFactor' => $factor,
         ] + $this->allowed( $options, ['seeds'] ) + ['seeds' => [0]], 'precise_upsampler_v1' );
+    }
+
+
+    /**
+     * Generates an image with the Image5 model, which uses its own API version.
+     *
+     * @param string $prompt Prompt describing the image
+     * @param Image|null $image Reference image
+     * @param array<string, mixed> $options Provider specific options
+     * @return FileResponse Asynchronous file response
+     */
+    protected function imagine5( string $prompt, ?Image $image, array $options ) : FileResponse
+    {
+        $data = ['prompt' => $prompt, 'modelId' => 'firefly_image'];
+
+        if( $image )
+        {
+            // references require the aspect ratio of the image
+            if( isset( $options['aspectRatio'] ) && $options['aspectRatio'] !== 'auto' ) {
+                throw new BadRequestException( 'Image5 references require aspectRatio auto or omitted' );
+            }
+
+            $data['referenceBlobs'] = [$this->imageReference( $image ) + ['usage' => 'general']];
+        }
+        else
+        {
+            $options = $this->resize( $options, self::RATIOS, fn( $ratio ) => ['aspectRatio' => $ratio] );
+        }
+
+        $allowed = $this->allowed( $options, ['aspectRatio', 'resolutionLevel', 'modelSpecificPayload', 'numVariations', 'seeds'] );
+
+        return $this->request( 'v4/images/generate-async', $data + $allowed, 'image5' );
     }
 
 
