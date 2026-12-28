@@ -290,7 +290,7 @@ trait HasHttpResponse
      * @param ResponseInterface $response HTTP response of the file download
      * @return resource Temporary stream at the beginning of the file
      * @throws FailedException If the file doesn't exist or exceeds the maximum response size
-     * @throws PrismaException If the request failed for another reason
+     * @throws PrismaException If the request failed for another reason or the download is incomplete
      */
     protected function readFile( ResponseInterface $response ) : mixed
     {
@@ -319,6 +319,11 @@ trait HasHttpResponse
             if( fwrite( $file, $chunk ) !== strlen( $chunk ) ) {
                 throw new \RuntimeException( 'Unable to write temporary file' );
             }
+        }
+
+        // a dropped connection ends the body like a complete download, but it can be repeated
+        if( $len < (int) $response->getHeaderLine( 'Content-Length' ) ) {
+            throw new PrismaException( 'File download is incomplete' );
         }
 
         rewind( $file );
