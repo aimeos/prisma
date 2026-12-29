@@ -14,9 +14,10 @@ trait HasImageResponse
      * Converts the Guzzle response into a file response.
      *
      * @param ResponseInterface $response Guzzle HTTP response
+     * @param string $used Key of the used units in the usage data, e.g. tokens or costs
      * @return FileResponse File based response
      */
-    protected function toFileResponse( ResponseInterface $response ) : FileResponse
+    protected function toFileResponse( ResponseInterface $response, string $used = 'total_tokens' ) : FileResponse
     {
         $this->validate( $response );
 
@@ -45,8 +46,8 @@ trait HasImageResponse
 
         /** @var array<string, mixed> $usage */
         $usage = $result['usage'] ?? [];
-        $used = $usage['total_tokens'] ?? null;
+        $units = $usage[$used] ?? null;
 
-        return $files->withUsage( is_numeric( $used ) ? (float) $used : null, $usage )->withMeta( $meta );
+        return $files->withUsage( is_numeric( $units ) ? (float) $units : null, $usage )->withMeta( $meta );
     }
 }

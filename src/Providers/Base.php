@@ -12,9 +12,19 @@ use Aimeos\Prisma\Concerns\HasTokens;
 use Aimeos\Prisma\Concerns\HasTools;
 use Aimeos\Prisma\Contracts\Provider;
 use Aimeos\Prisma\Exceptions\BadRequestException;
+use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\NotFoundException;
 use Aimeos\Prisma\Exceptions\NotImplementedException;
+use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\File;
+use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriComparator;
+use GuzzleHttp\Psr7\UriResolver;
+use GuzzleHttp\Psr7\Utils;
+use Psr\Http\Message\ResponseInterface;
 
 
 /**
@@ -38,6 +48,9 @@ abstract class Base implements Provider
 
 
     protected const GEN = 'generation';
+
+    /** Maximum time for downloading a result file in seconds unless the client timeout is longer */
+    private const FILE_TIMEOUT = 600;
     protected const STRUCT = 'structured';
 
 
@@ -140,6 +153,133 @@ abstract class Base implements Provider
     protected function config( array $config, string $key, string $default = '' ) : string
     {
         return isset( $config[$key] ) && is_string( $config[$key] ) ? $config[$key] : $default;
+    }
+
+
+    /**
+     * Downloads the result file of a job from the API into a temporary stream.
+     *
+     * Large files are kept on disk instead of in memory. Missing and oversized files won't change,
+     * so the job fails instead of being polled again. Other errors, e.g. rate limits or incomplete
+     * and overlong transfers, are temporary and throw other exceptions.
+     *
+     * @param string $path Path of the file relative to the base URL
+     * @param int $limit Maximum file size in bytes
+     * @return array{resource, string} Temporary stream at the beginning of the file and its content type
+     * @throws FailedException If the file doesn't exist or exceeds the maximum size
+     * @throws PrismaException If the download failed for another reason
+     */
+    protected function fetchFile( string $path, int $limit ) : array
+    {
+        // request options replace the client options instead of being merged
+        ['curl' => $curl, 'timeout' => $timeout] = $this->clientOptions + ['curl' => [], 'timeout' => 0];
+
+        $size = 0;
+        $failed = fn() => new FailedException( 'File exceeds the maximum allowed size of ' . $limit . ' bytes' );
+        $body = Utils::streamFor( $file = Utils::tryFopen( 'php://temp', 'w+b' ) );
+
+        // curl aborts the transfer if not all data is written
+        $sink = FnStream::decorate( $body, ['write' => function( string $data ) use ( $file, $limit, &$size ) : int {
+            return ( $size += strlen( $data ) ) > $limit ? 0 : (int) fwrite( $file, $data );
+        }] );
+
+        try
+        {
+            $response = $this->follow( $path, [
+                'timeout' => $timeout ? max( $timeout, self::FILE_TIMEOUT ) : 0,
+                // curl has no read timeout, so abort transfers slower than 1 KiB/s instead, including the wait for the first byte
+                'curl' => $curl + [CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => (int) max( $timeout, 60 )],
+                // retried requests write into the same file
+                'on_headers' => function() use ( $file, &$size ) : void {
+                    $size = 0;
+                    ftruncate( $file, 0 );
+                    rewind( $file );
+                },
+                'sink' => $sink,
+            ] );
+
+            // handlers of the application may return another response than the one written to the sink, e.g. from a cache
+            if( ( $content = $response->getBody() ) !== $sink )
+            {
+                $copy = Utils::streamFor( $file = Utils::tryFopen( 'php://temp', 'w+b' ) );
+                $content->isSeekable() && $content->rewind();
+                Utils::copyToStream( $content, $copy, min( $limit, PHP_INT_MAX - 1 ) + 1 );
+
+                $size = $copy->tell();
+                $body = $copy;
+            }
+        }
+        catch( GuzzleException | \InvalidArgumentException | \RuntimeException $e )
+        {
+            throw $size > $limit ? $failed() : new PrismaException( 'File download failed: ' . $e->getMessage(), 0, $e );
+        }
+
+        if( $size > $limit ) {
+            throw $failed();
+        }
+
+        $body->rewind();
+
+        try {
+            $this->validate( $response->withBody( $body ) );
+        } catch( NotFoundException $e ) {
+            throw new FailedException( $e->getMessage() );
+        }
+
+        // not all handlers report dropped connections
+        if( !$size || $size < (int) $response->getHeaderLine( 'Content-Length' ) ) {
+            throw new PrismaException( 'File download is incomplete' );
+        }
+
+        $body->detach(); // the stream object would close the file
+        return [$file, $response->getHeaderLine( 'Content-Type' )];
+    }
+
+
+    /**
+     * Sends a GET request and follows up to three redirects without sending credentials to other hosts.
+     *
+     * Guzzle removes the "Authorization" and "Cookie" headers only, but credentials can be part of other
+     * headers, client options and the middleware of the handler stack too.
+     *
+     * @param string $path Path relative to the base URL
+     * @param array<string, mixed>&array{curl: array<int, mixed>} $options Request options
+     * @return ResponseInterface HTTP response
+     * @throws PrismaException If a redirect is insecure or there are too many
+     */
+    private function follow( string $path, array $options ) : ResponseInterface
+    {
+        $url = new Uri( $this->apiUrl( $path ) );
+        $schemes = ['https', $url->getScheme()];
+        $options['allow_redirects'] = false;
+        $client = $this->client();
+
+        for( $i = 0; $i <= 3; $i++ )
+        {
+            $response = $client->get( $url, $options );
+            $location = $response->getHeaderLine( 'Location' );
+
+            if( !in_array( $response->getStatusCode(), [301, 302, 303, 307, 308], true ) || $location === '' ) {
+                return $response;
+            }
+
+            $target = UriResolver::resolve( $url, new Uri( $location ) );
+
+            if( !in_array( $target->getScheme(), $schemes, true ) ) {
+                throw new PrismaException( 'Insecure redirect to ' . $target->getScheme() . '://' . $target->getHost() );
+            }
+
+            if( UriComparator::isCrossOrigin( $url, $target ) )
+            {
+                $client = $this->foreignClient();
+                $options['curl'] = array_intersect_key( $options['curl'], [CURLOPT_LOW_SPEED_LIMIT => 0, CURLOPT_LOW_SPEED_TIME => 0] );
+            }
+
+            $options['query'] = null; // default parameters would replace those of the redirect
+            $url = $target;
+        }
+
+        throw new PrismaException( 'Too many redirects' );
     }
 
 

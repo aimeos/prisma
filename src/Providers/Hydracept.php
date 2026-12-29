@@ -5,7 +5,6 @@ namespace Aimeos\Prisma\Providers;
 use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\NotFoundException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -151,22 +150,9 @@ abstract class Hydracept extends Base implements Cancel, Resume
      */
     protected function download( string $jobId, string $artifactId ) : string
     {
-        $response = $this->client()->get(
-            'v1/jobs/' . rawurlencode( $jobId ) . '/artifacts/' . rawurlencode( $artifactId ),
-            ['stream' => true]
-        );
-        // missing and oversized artifacts won't change, so the job fails instead of being polled again
-        try {
-            $this->validate( $response );
-        } catch( NotFoundException $e ) {
-            throw new FailedException( $e->getMessage() );
-        }
+        $path = 'v1/jobs/' . rawurlencode( $jobId ) . '/artifacts/' . rawurlencode( $artifactId );
 
-        try {
-            return $this->readBody( $response );
-        } catch( PrismaException $e ) {
-            throw new FailedException( $e->getMessage() );
-        }
+        return (string) stream_get_contents( $this->fetchFile( $path, $this->maxResponseSize() )[0] );
     }
 
 
