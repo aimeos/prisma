@@ -36,7 +36,7 @@ class AiapinetworkTest extends TestCase
     public function testVectorize() : void
     {
         $response = $this->provider()
-            ->model( 'text-embedding-3-small' )
+            ->model( 'text-embedding-3-large' )
             ->vectorize( ['hello'] );
 
         $this->assertNotEmpty( $response->first() );

@@ -77,7 +77,7 @@ class AiapinetworkTest extends TestCase
         $this->assertPrismaRequest( function( $request, $options ) {
             $body = json_decode( $request->getBody()->getContents(), true );
             $this->assertEquals( 'https://api.aiapi.network/v1/embeddings', (string) $request->getUri() );
-            $this->assertEquals( 'text-embedding-3-small', $body['model'] );
+            $this->assertEquals( 'text-embedding-3-large', $body['model'] );
             $this->assertEquals( 256, $body['dimensions'] );
         } );
     }

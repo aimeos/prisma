@@ -43,7 +43,7 @@ class Aiapinetwork extends Base implements Stream, Structure, Vectorize, Write
     {
         $options = $this->allowed( $options, ['encoding_format', 'user'] );
 
-        return $this->embeddings( 'embeddings', 'text-embedding-3-small', $texts, $size, $options );
+        return $this->embeddings( 'embeddings', 'text-embedding-3-large', $texts, $size, $options );
     }
 
 
