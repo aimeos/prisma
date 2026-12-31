@@ -109,6 +109,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 ## Supported providers
 
 - [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/)
+- [AI API (aiapi.network)](https://docs.aiapi.network)
 - [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 - [Anthropic](https://docs.anthropic.com/en/api)
 - [API4AI](https://api4.ai/docs/bg-removal)
@@ -244,6 +245,7 @@ Chat Completions (use `ollama`):
 
 |                       | stream | decide | structure | translate | vectorize | write | citations | custom tools | provider tools | system prompt | thinking budget |
 | :---                  | :---: | :---:  | :---:      | :---:     | :---:     | :---: | :---:     | :---:        | :---:          | :---:         | :---:           |
+| **AI API**            | beta  |        | beta       |           | beta      | beta  | -         | beta         |                | beta          | beta            |
 | **Alibaba**           | yes   |        | yes        |           | yes       | yes   | -         | yes          | yes            | yes           | yes             |
 | **Anthropic**         | yes   |        | yes        |           | -         | yes   | yes       | yes          | yes            | yes           | yes             |
 | **Azure**             | beta  |        | beta       | beta      | beta      | beta  | -         | beta         |                | beta          | beta            |
@@ -1306,7 +1308,7 @@ use Aimeos\Prisma\Providers\Base as Provider;
 $provider->withToolChoice( Provider::REQUIRED );
 ```
 
-The choice applies to the first tool-loop step. Supported choices vary: Deepseek,
+The choice applies to the first tool-loop step. Supported choices vary: AI API, Deepseek,
 fal, Meta, OpenRouter, Requesty and Z.AI only send `AUTO`; Groq and xAI omit `NONE`. Cohere's
 reasoning models (e.g. the default `command-a-plus-05-2026`) reject `REQUIRED` and `NONE`, so use
 a non-reasoning model like `command-a-03-2025` for them.
@@ -2602,6 +2604,7 @@ provider tools returns the answer of each message as one chunk.
 
 **Supported providers:**
 
+* [AI API](https://docs.aiapi.network/api-reference/chat-completions)
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 * [Anthropic](https://docs.anthropic.com/en/api/messages-streaming)
 * [Azure](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
@@ -2730,6 +2733,7 @@ public function structure( string $prompt, Schema $schema, array $files = [], ar
 
 **Supported options:**
 
+* [AI API](https://docs.aiapi.network/api-reference/chat-completions)
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/developer-reference/api-details)
 * [Anthropic](https://docs.anthropic.com/en/docs/build-with-claude/structured-output)
 * [Azure](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
@@ -2862,6 +2866,7 @@ public function vectorize( array $texts, ?int $size = null, array $options = [] 
 
 **Supported options:**
 
+* [AI API](https://docs.aiapi.network/api-reference/embeddings)
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/embedding-api-details)
 * [Azure](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/latest#create-embedding)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/titan-embedding-models.html)
@@ -2904,6 +2909,7 @@ public function write( string $prompt, array $files = [], array $options = [] ) 
 
 **Supported options:**
 
+* [AI API](https://docs.aiapi.network/api-reference/chat-completions)
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 * [Anthropic](https://docs.anthropic.com/en/api/messages)
 * Azure
