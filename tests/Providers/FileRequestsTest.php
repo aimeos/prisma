@@ -5,6 +5,7 @@ namespace Tests\Providers;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Files\Image;
+use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Http\Network;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -33,6 +34,9 @@ class FileRequestsTest extends TestCase
         return [
             'data URI' => ['image', 'cohere', ['api_key' => 'test'], ['embeddings' => ['float' => [[0.1]]]], fn( $p, $file ) => $p->vectorize( [$file] )],
             'multipart' => ['image', 'ideogram', ['api_key' => 'test'], ['data' => [['url' => 'https://example.com/a.png']]], fn( $p, $file ) => $p->isolate( $file )],
+            'image size' => ['image', 'clipdrop', ['api_key' => 'test'], [], fn( $p, $file ) => $p->upscale( $file, 2 )],
+            'inline upload' => ['image', 'fal', ['api_key' => 'test'], ['response_url' => 'https://queue.fal.run/fal-ai/flux/requests/1'], fn( $p, $file ) => $p->imagine( 'Edit', [$file] )],
+            'bedrock keyframe' => ['video', 'bedrock', ['api_key' => 'test', 's3_uri' => 's3://bucket/jobs'], ['invocationArn' => 'arn:aws:bedrock:us-east-1:123456789012:async-invoke/abc'], fn( $p, $file ) => $p->model( 'luma.ray-v2:0' )->imagine( 'Cat', ['start' => $file] )],
             'bedrock image' => ['image', 'bedrock', ['api_key' => 'test'], ['embeddings' => [['embedding' => [0.1]]]], fn( $p, $file ) => $p->vectorize( [$file] )],
             'bedrock text' => ['text', 'bedrock', ['api_key' => 'test'], ['output' => ['message' => ['content' => [['text' => 'cat']]]]], fn( $p, $file ) => $p->write( 'Describe', [$file] )],
             'anthropic' => ['text', 'anthropic', ['api_key' => 'test'], ['content' => [['type' => 'text', 'text' => 'cat']]], fn( $p, $file ) => $p->write( 'Describe', [$file] )],
@@ -57,6 +61,20 @@ class FileRequestsTest extends TestCase
         $this->assertPrismaRequest( function( $request ) {
             $this->assertMatchesRegularExpression( '#image\\\\?/png|"format":"png"#', (string) $request->getBody() );
         } );
+    }
+
+
+    public function testBedrockDownloadsVideoOnce() : void
+    {
+        $mock = $this->files( pack( 'N', 24 ) . 'ftypmp42' . pack( 'N', 0 ) . 'mp42isom' . str_repeat( "\0", 70000 ) );
+        $file = Video::fromUrl( 'https://8.8.8.8/a' )->withClientHandler( HandlerStack::create( $mock ) );
+
+        $this->prisma( 'video', 'bedrock', ['api_key' => 'test'] )
+            ->response( ['output' => ['message' => ['content' => [['text' => 'cat']]]]] )
+            ->describe( $file );
+
+        $this->assertSame( 1, $mock->count() );
+        $this->assertPrismaRequest( fn( $request ) => $this->assertStringContainsString( '"format":"mp4"', (string) $request->getBody() ) );
     }
 
 

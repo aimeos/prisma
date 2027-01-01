@@ -330,12 +330,15 @@ abstract class Fal extends Base implements Cancel, Resume
             return $url;
         }
 
+        $media = $this->local( $file );
+
         // files of unknown size, e.g. pipes, are uploaded because they may be large
-        if( ( $size = $file->bytes() ) !== null && $size <= self::INLINE_BYTES ) {
-            return $file->dataUri();
+        if( ( $size = $media->bytes() ) !== null && $size <= self::INLINE_BYTES ) {
+            return $media->dataUri();
         }
 
-        return $this->uploads[$file] = $this->upload( $file );
+        // the original file is the key, so files passed by URL are downloaded and uploaded once too
+        return $this->uploads[$file] = $this->upload( $media );
     }
 
 

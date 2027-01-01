@@ -408,6 +408,25 @@ abstract class Base implements Provider
 
 
     /**
+     * Returns the file with known size if possible.
+     *
+     * URLs are downloaded to a temporary stream once, so their size is known without keeping them in memory.
+     *
+     * @param File $file Input file
+     * @return File Input file or file using the downloaded stream
+     */
+    protected function local( File $file ) : File
+    {
+        if( $file->bytes() !== null || !$file->url() ) {
+            return $file;
+        }
+
+        $media = $file::fromStream( $file->stream(), $file->mimeType() );
+        return ( $name = $file->filename() ) !== null ? $media->as( $name ) : $media;
+    }
+
+
+    /**
      * Returns the ID of a job the provider accepted.
      *
      * @param mixed $id Job ID from the response

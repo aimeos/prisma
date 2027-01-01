@@ -84,6 +84,9 @@ class Bedrock extends Base implements Describe, Imagine, Resume
             $config['maxTokens'] = $this->maxTokens();
         }
 
+        // content first, so the mime type of URL files is detected from it without another request
+        $source = $this->videoSource( $video, $options );
+
         $request = [
             'schemaVersion' => 'messages-v1',
             'messages' => [[
@@ -91,7 +94,7 @@ class Bedrock extends Base implements Describe, Imagine, Resume
                 'content' => [[
                     'video' => [
                         'format' => $this->videoFormat( $video ),
-                        'source' => $this->videoSource( $video, $options ),
+                        'source' => $source,
                     ],
                 ], [
                     'text' => $this->summary( $lang ),
@@ -206,12 +209,15 @@ class Bedrock extends Base implements Describe, Imagine, Resume
      */
     protected function keyframe( Image $image ) : array
     {
+        // content first, so the mime type of URL files is detected from it without another request
+        $data = $image->base64();
+
         return [
             'type' => 'image',
             'source' => [
                 'type' => 'base64',
                 'media_type' => in_array( $image->mimeType(), ['image/jpeg', 'image/jpg'], true ) ? 'image/jpeg' : 'image/png',
-                'data' => $image->base64(),
+                'data' => $data,
             ],
         ];
     }
