@@ -3,7 +3,10 @@
 namespace Tests\Providers\Text;
 
 use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Schema\Schema;
+use Aimeos\Prisma\Tools;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
 
@@ -107,5 +110,73 @@ class AiapinetworkTest extends TestCase
         } );
 
         $this->assertEquals( 'Hello world', $response->text() );
+    }
+
+
+    #[DataProvider( 'reasoningEfforts' )]
+    public function testWriteWithReasoningEffort( bool $enabled, string $effort ) : void
+    {
+        $this->prisma( 'text', 'aiapinetwork', ['api_key' => 'test'] )
+            ->response( ['choices' => [['message' => ['content' => 'Hi']]]] )
+            ->withThinkingBudget( 4096 )
+            ->withReasoning( $enabled )
+            ->ensure( 'write' )
+            ->write( 'Say hello' );
+
+        $this->assertPrismaRequest( function( $request, $options ) use ( $effort ) {
+            $body = json_decode( $request->getBody()->getContents(), true );
+            $this->assertEquals( $effort, $body['reasoning_effort'] );
+        } );
+    }
+
+
+    /** @return array<string, array{bool, string}> */
+    public static function reasoningEfforts() : array
+    {
+        return ['disabled' => [false, 'none'], 'budget' => [true, 'medium']];
+    }
+
+
+    public function testWriteWithToolChoice() : void
+    {
+        $tool = Tools::make( 'ping', 'Returns pong', Schema::for( 'ping' ), fn() => 'pong' );
+
+        $provider = $this->prisma( 'text', 'aiapinetwork', ['api_key' => 'test'] )
+            ->response( [
+                'choices' => [[
+                    'finish_reason' => 'tool_calls',
+                    'message' => ['role' => 'assistant', 'content' => null, 'tool_calls' => [[
+                        'id' => 'call_1',
+                        'type' => 'function',
+                        'function' => ['name' => 'ping', 'arguments' => '{}'],
+                    ]]],
+                ]],
+            ] );
+        $this->response( ['choices' => [['finish_reason' => 'stop', 'message' => ['content' => 'pong!']]]] );
+
+        $response = $provider->withTools( [$tool] )
+            ->withToolChoice( Base::REQUIRED )
+            ->ensure( 'write' )
+            ->write( 'Ping the tool' );
+
+        $requests = $this->requests();
+        $first = json_decode( $requests[0]->getBody()->getContents(), true );
+        $second = json_decode( $requests[1]->getBody()->getContents(), true );
+
+        $this->assertEquals( 'required', $first['tool_choice'] );
+        $this->assertEquals( 'auto', $second['tool_choice'] );
+        $this->assertEquals( 'pong!', $response->text() );
+    }
+
+
+    public function testWriteWithUrl() : void
+    {
+        $this->prisma( 'text', 'aiapinetwork', ['api_key' => 'test', 'url' => 'https://proxy.example.com/v1/'] )
+            ->response( ['choices' => [['message' => ['content' => 'Hi']]]] )
+            ->write( 'Say hello' );
+
+        $this->assertPrismaRequest( function( $request, $options ) {
+            $this->assertEquals( 'https://proxy.example.com/v1/chat/completions', (string) $request->getUri() );
+        } );
     }
 }

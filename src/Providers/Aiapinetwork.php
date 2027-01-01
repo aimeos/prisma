@@ -30,10 +30,14 @@ class Aiapinetwork extends Base
 
 
     /**
-     * AI API serves models of many makers, so only the automatic tool selection all of them know is sent.
+     * Returns the reasoning effort levels.
+     *
+     * AI API turns off reasoning by "none", models that can't disable it may reject the request.
+     *
+     * @return array<int, string|null> Four effort levels
      */
-    protected function toolChoiceParam() : ?string
+    protected function effortLevels() : array
     {
-        return $this->toolChoice() === self::AUTO ? 'auto' : null;
+        return ['none', 'low', 'medium', 'high'];
     }
 }

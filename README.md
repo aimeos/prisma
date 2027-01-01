@@ -369,6 +369,16 @@ sends the files alone.
 
 ### Provider settings
 
+**AI API** and **Requesty** accept the address and name of your application as `site`, which are
+sent as `HTTP-Referer` and `X-Title` headers:
+
+```php
+Prisma::text()->using( 'aiapinetwork', [
+    'api_key' => 'xxx',
+    'site' => ['http_referer' => 'https://app.example.com', 'x_title' => 'My app'],
+] );
+```
+
 **Azure** uses the regional endpoint `https://{region}.api.cognitive.microsoft.com` of the
 `region` in the configuration (default: `eastus`) for speech and vision. Pass the endpoint of
 your resource as `url` instead if required (for `translate()`, see [translate](#translate)). The MAI
@@ -692,7 +702,7 @@ Prisma::text()
 
 ### withReasoning
 
-Enable reasoning or pass `false` to minimize it: Google Gemini and Ollama disable thinking,
+Enable reasoning or pass `false` to minimize it: AI API, Google Gemini and Ollama disable thinking,
 OpenRouter excludes reasoning, OpenAI, Meta and Perplexity use minimal effort and Mistral Small,
 Medium and Magistral no reasoning. It wins over the thinking budget. Providers without a reasoning
 control ignore it; options passed to `write()`, `stream()` or `structure()` take precedence.
@@ -1308,7 +1318,7 @@ use Aimeos\Prisma\Providers\Base as Provider;
 $provider->withToolChoice( Provider::REQUIRED );
 ```
 
-The choice applies to the first tool-loop step. Supported choices vary: AI API, Deepseek,
+The choice applies to the first tool-loop step. Supported choices vary: Deepseek,
 fal, Meta, OpenRouter, Requesty and Z.AI only send `AUTO`; Groq and xAI omit `NONE`. Cohere's
 reasoning models (e.g. the default `command-a-plus-05-2026`) reject `REQUIRED` and `NONE`, so use
 a non-reasoning model like `command-a-03-2025` for them.

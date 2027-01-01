@@ -33,11 +33,26 @@ class AiapinetworkTest extends TestCase
     }
 
 
+    public function testTools() : void
+    {
+        [$next, $ahead] = \Tests\Fixtures\PassphraseTools::make();
+
+        $response = $this->provider()
+            ->withTools( [$next, $ahead] )
+            ->withToolChoice( \Aimeos\Prisma\Providers\Base::REQUIRED )
+            ->withMaxSteps( 5 )
+            ->ensure( 'write' )
+            ->write( 'Give me the next passphrase and the passphrase for 2 days from now.' );
+
+        $this->assertGreaterThanOrEqual( 2, count( $response->steps() ) );
+        $this->assertStringContainsStringIgnoringCase( 'wobbly-marmalade-1987', $response->text() );
+        $this->assertStringContainsStringIgnoringCase( 'crimson-otter-4521', $response->text() );
+    }
+
+
     public function testVectorize() : void
     {
-        $response = $this->provider()
-            ->model( 'text-embedding-3-large' )
-            ->vectorize( ['hello'] );
+        $response = $this->provider()->vectorize( ['hello'] );
 
         $this->assertNotEmpty( $response->first() );
     }
@@ -46,6 +61,17 @@ class AiapinetworkTest extends TestCase
     public function testWrite() : void
     {
         $response = $this->provider()->write( 'Reply with just the word "hello" in lowercase, nothing else.' );
+
+        $this->assertStringContainsStringIgnoringCase( 'hello', $response->text() );
+    }
+
+
+    public function testWriteWithReasoningDisabled() : void
+    {
+        $response = $this->provider()
+            ->withReasoning( false )
+            ->ensure( 'write' )
+            ->write( 'Reply with just the word "hello" in lowercase, nothing else.' );
 
         $this->assertStringContainsStringIgnoringCase( 'hello', $response->text() );
     }
