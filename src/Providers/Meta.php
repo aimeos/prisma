@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Video;
 
 
@@ -18,15 +17,12 @@ class Meta extends Base
         'web_search' => ['type' => 'web_search', 'options' => ['search_context_size', 'user_location']],
     ];
 
+    protected const TOOL_CHOICES = [self::AUTO];
+
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.meta.ai' ) );
+        $this->bearer( $config, 'https://api.meta.ai' );
     }
 
 
@@ -63,17 +59,6 @@ class Meta extends Base
         $content[] = ['type' => 'text', 'text' => $prompt];
 
         return $content;
-    }
-
-
-    /**
-     * Meta only supports "auto"; unsupported forced choices are omitted.
-     *
-     * @return string|null Mapped tool_choice value or null to omit
-     */
-    protected function toolChoiceParam() : ?string
-    {
-        return $this->toolChoice() === self::AUTO ? 'auto' : null;
     }
 
 

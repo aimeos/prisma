@@ -8,7 +8,6 @@ use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -28,12 +27,7 @@ class Replicate extends Base implements Cancel, Imagine, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.replicate.com' ) );
+        $this->bearer( $config, 'https://api.replicate.com' );
     }
 
 
@@ -69,10 +63,7 @@ class Replicate extends Base implements Cancel, Imagine, Resume
             'json' => ['input' => $input],
         ] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->toFileResponse( $data, $this->formatMime( $input['output_format'] ?? null ) );
     }
@@ -151,10 +142,7 @@ class Replicate extends Base implements Cancel, Imagine, Resume
 
             $response = $this->client()->get( $uri, ['allow_redirects' => false] );
 
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $fr->withMeta( array_diff_key( $data, ['output' => null] ) );
 
             if( !$this->completed( $data ) ) {

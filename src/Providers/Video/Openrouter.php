@@ -75,17 +75,9 @@ class Openrouter extends Base implements Describe, Imagine, Resume
     protected function submit( array $request ) : FileResponse
     {
         $response = $this->client()->post( 'api/v1/videos', ['json' => $request] );
-        $this->validate( $response );
+        $data = $this->json( $response );
 
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
-        $id = $data['id'] ?? null;
-
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $this->errorMessage( $data ) );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'OpenRouter' ) );
     }
 
 
@@ -99,10 +91,7 @@ class Openrouter extends Base implements Describe, Imagine, Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'api/v1/videos/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 
@@ -119,25 +108,12 @@ class Openrouter extends Base implements Describe, Imagine, Resume
                 return false;
             }
 
-            /** @var array<int, mixed> $urls */
-            $urls = is_array( $data['unsigned_urls'] ?? null ) ? $data['unsigned_urls'] : [];
-
-            foreach( $urls as $url ) {
-                if( is_string( $url ) && $url !== '' ) {
-                    $result->addUrl( $url, Video::class, 'video/mp4' );
-                }
-            }
-
-            if( $result->empty() ) {
-                $this->videoFailed();
-            }
-
             /** @var array<string, mixed> $usage */
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-            $used = $usage['cost'] ?? null;
 
-            $result->withUsage( is_numeric( $used ) ? (float) $used : null, $usage );
-            return true;
+            $result->withUsage( $usage['cost'] ?? null, $usage );
+
+            return $this->addVideos( $result, $data['unsigned_urls'] ?? null );
         };
     }
 
@@ -172,7 +148,7 @@ class Openrouter extends Base implements Describe, Imagine, Resume
      */
     protected function references( array $media ) : array
     {
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $references = $this->refs( $media );
         $result = [];
 
         foreach( $references as $reference )

@@ -11,7 +11,6 @@ use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\NotFoundException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -27,11 +26,7 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'x-key', $config['api_key'] );
+        $this->header( 'x-key', $this->apiKey( $config ) );
         $this->header( 'Content-Type', 'application/json' );
         $this->baseUrl( $config['url'] ?? 'https://api.bfl.ai' );
     }
@@ -172,9 +167,7 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
         return function( FileResponse $fr ) use ( $uri, $mimeType ) : bool {
 
             $response = $this->client()->get( $uri, ['allow_redirects' => false] );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $fr->withMeta( $data );
             $status = $data['status'] ?? null;
 
@@ -219,18 +212,16 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
      */
     protected function toFileResponse( ResponseInterface $response, ?string $mimeType = null ) : FileResponse
     {
-        $this->validate( $response );
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         if( !is_string( $data['polling_url'] ?? null ) || $data['polling_url'] === '' ) {
             throw new FailedException( 'No polling URL in response' );
         }
 
         $url = $data['polling_url'];
-        $cost = $data['cost'] ?? 0;
 
         return $this->asyncResponse( $this->poll( $url, $mimeType ), 2, jobId: $url )
-            ->withUsage( is_numeric( $cost ) ? (float) $cost : 0 );
+            ->withUsage( $data['cost'] ?? 0 );
     }
 
 

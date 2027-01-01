@@ -6,7 +6,6 @@ use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\FileResponse;
 use Aimeos\Prisma\Responses\TextResponse;
@@ -57,13 +56,9 @@ abstract class Fal extends Base implements Cancel, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $this->restUrl = rtrim( $this->config( $config, 'rest_url', 'https://rest.fal.ai' ), '/' ) . '/';
 
-        $this->header( 'Authorization', 'Key ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Key ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://queue.fal.run' ) );
         $this->pollTimeout( $config );
     }
@@ -191,9 +186,7 @@ abstract class Fal extends Base implements Cancel, Resume
     {
         return function( FileResponse|TextResponse $response ) use ( $uri, $result ) : bool {
             $status = $this->client()->get( $uri->withPath( $uri->getPath() . '/status' ), ['allow_redirects' => false] );
-            $this->validate( $status );
-
-            $data = $this->fromJson( $status );
+            $data = $this->json( $status );
             $response->withMeta( $data );
 
             if( ( $data['status'] ?? null ) !== 'COMPLETED' ) {
@@ -205,9 +198,7 @@ abstract class Fal extends Base implements Cancel, Resume
             }
 
             $output = $this->client()->get( $uri, ['allow_redirects' => false] );
-            $this->validate( $output );
-
-            $result( $this->fromJson( $output ), $response );
+            $result( $this->json( $output ), $response );
             return true;
         };
     }
@@ -223,9 +214,7 @@ abstract class Fal extends Base implements Cancel, Resume
     protected function queue( string $endpoint, array $input ) : Uri
     {
         $response = $this->client()->post( $endpoint, ['json' => $input] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $url = $data['response_url'] ?? null;
 
         if( !is_string( $url ) || $url === '' ) {
@@ -290,10 +279,9 @@ abstract class Fal extends Base implements Cancel, Resume
             }
 
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-            $used = $usage['total_tokens'] ?? null;
 
             $response->add( $data['output'] )
-                ->withUsage( is_numeric( $used ) ? (float) $used : null, $usage )
+                ->withUsage( $usage['total_tokens'] ?? null, $usage )
                 ->withMeta( array_diff_key( $data, ['output' => 1, 'usage' => 1] ) );
         } );
     }
@@ -338,7 +326,7 @@ abstract class Fal extends Base implements Cancel, Resume
     {
         $this->uploads ??= new \WeakMap();
 
-        if( $url = $file->url() ?: $this->uploads[$file] ?? null ) {
+        if( $url = $file->publicUrl() ?: $this->uploads[$file] ?? null ) {
             return $url;
         }
 
@@ -427,8 +415,7 @@ abstract class Fal extends Base implements Cancel, Resume
             'file_name' => $file->filename() ?? 'upload',
         ]] );
 
-        $this->validate( $response );
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         if( !str_starts_with( (string) ( $data['upload_url'] ?? '' ), 'https://' ) || !is_string( $data['file_url'] ?? null ) ) {
             throw new FailedException( 'No upload URL in fal response' );

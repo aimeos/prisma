@@ -4,7 +4,7 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Schema\Schema;
 
 
 class Groq extends Base
@@ -15,14 +15,13 @@ class Groq extends Base
         toolParameters as openaiToolParameters;
     }
 
+
+    protected const TOOL_CHOICES = [self::AUTO, self::REQUIRED];
+
+
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.groq.com' ) );
+        $this->bearer( $config, 'https://api.groq.com' );
     }
 
 
@@ -82,29 +81,12 @@ class Groq extends Base
 
 
     /**
-     * Maps the tool choice to the values supported by Groq.
-     *
-     * Groq supports "auto" and "required" but not "none", which is omitted.
-     *
-     * @return string|null Mapped tool_choice value or null to omit
-     */
-    protected function toolChoiceParam() : ?string
-    {
-        return match( $this->toolChoice() ) {
-            self::AUTO => 'auto',
-            self::REQUIRED => 'required',
-            default => null,
-        };
-    }
-
-
-    /**
      * Returns a Groq-compatible tool parameter schema.
      *
      * @param \Aimeos\Prisma\Schema\Schema $schema Tool parameter schema
      * @return array<string, mixed> Tool parameter definition
      */
-    protected function toolParameters( \Aimeos\Prisma\Schema\Schema $schema ) : array
+    protected function toolParameters( Schema $schema ) : array
     {
         $params = $this->openaiToolParameters( $schema );
 

@@ -198,7 +198,6 @@ different from all existing responses.
 namespace Aimeos\Prisma\Providers\Embedding;
 
 use Aimeos\Prisma\Contracts\Embedding\Embed;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\VectorResponse;
 
@@ -206,11 +205,7 @@ class Openai extends Base implements Embed
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $config['api_key'] );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( 'https://api.openai.com' );
     }
 
@@ -224,8 +219,7 @@ class Openai extends Base implements Embed
             'dimensions' => $size,
         ]] );
 
-        $this->validate( $response );
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         $vectors = array_map( fn( $item ) => $item['embedding'], $data['data'] ?? [] );
 
@@ -265,7 +259,6 @@ namespace Aimeos\Prisma\Providers\Text;
 // for Video providers
 namespace Aimeos\Prisma\Providers\Video;
 
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Providers\Base;
 
 
@@ -273,12 +266,8 @@ class Myprovider extends Base implements ...
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( sprintf( 'No API key' ) );
-        }
-
         // if authentication is done via headers
-        $this->header( '<api key name>', $config['api_key'] );
+        $this->header( '<api key name>', $this->apiKey( $config ) );
         // base url for all requests (no paths)
         $this->baseUrl( '<provider URL>' );
     }
@@ -314,17 +303,24 @@ the default value if the key is missing or not a string:
 protected function config( array $config, string $key, string $default = '' ) : string
 ```
 
-Use it in constructors to support custom API URLs (for self-hosted or proxy setups):
+Use it in constructors to support custom API URLs (for self-hosted or proxy setups).
+The *apiKey()* method returns the `api_key` setting or throws an exception if it's missing:
 
 ```php
 public function __construct( array $config )
 {
-    if( !isset( $config['api_key'] ) ) {
-        throw new PrismaException( 'No API key' );
-    }
-
-    $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+    $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
     $this->baseUrl( $this->config( $config, 'url', 'https://api.default.com' ) );
+}
+```
+
+If the API uses a bearer token, *bearer()* does the same: it throws an exception if the API key
+is missing and sets the `Authorization` header and the base URL:
+
+```php
+public function __construct( array $config )
+{
+    $this->bearer( $config, 'https://api.default.com' );
 }
 ```
 
@@ -466,9 +462,7 @@ public function describe( Image $image, ?string $lang = null, array $options = [
     $data = ['multipart' => $this->payload( $params, ['file' => $image] )];
     $response = $this->client()->post( 'relative/api/path', $data );
 
-    $this->validate( $response );
-
-    $content = $this->fromJson( $response );
+    $content = $this->json( $response );
     return TextResponse::fromText( $content['text'] ?? '' );
 }
 ```
@@ -502,11 +496,12 @@ Video providers use *validate()* as well; the *validateVideoResponse()* method o
 Throw `FailedException` if the provider reports a failed or canceled job or if a
 finished job has no results, so callers know that retrying won't succeed.
 
-The *fromJson()* method decodes a JSON response body into an array, throwing
-`PrismaException` on invalid JSON.
+The *json()* method validates the response like *validate()* and decodes its JSON body
+into an array, throwing `PrismaException` on invalid JSON. Use *fromJson()* instead if the
+response has been validated already:
 
 ```php
-$data = $this->fromJson( $response );
+$data = $this->json( $response );
 ```
 
 #### Custom error handling
@@ -746,8 +741,7 @@ Attach it to any response with *withRateLimit()*:
 
 ```php
 $response = $this->client()->post( 'v1/chat', $data );
-$this->validate( $response );
-$data = $this->fromJson( $response );
+$data = $this->json( $response );
 
 return TextResponse::fromText( $data['text'] ?? '' )
     ->withRateLimit( $this->getRateLimit( $response ) );
@@ -853,8 +847,7 @@ public function structure( string $prompt, Schema $schema, array $files = [], ar
     ] + $allowed;
 
     $response = $this->client()->post( 'v1/chat/completions', ['json' => $payload] );
-    $this->validate( $response );
-    $data = $this->fromJson( $response );
+    $data = $this->json( $response );
 
     $text = $data['choices'][0]['message']['content'] ?? '';
     $structured = $this->parseJson( $text );
@@ -1081,8 +1074,7 @@ use Aimeos\Prisma\Responses\FileResponse;
 public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
 {
     $response = $this->client()->post( 'v1/generate', ['json' => ['prompt' => $prompt]] );
-    $this->validate( $response );
-    $data = $this->fromJson( $response );
+    $data = $this->json( $response );
 
     return $this->async( $this->download( $data['polling_url'] ?? '' ), 2 );
 }
@@ -1149,8 +1141,7 @@ use Aimeos\Prisma\Responses\FileResponse;
 public function imagine( string $prompt, array $media = [], array $options = [] ) : FileResponse
 {
     $response = $this->client()->post( 'v1/videos', ['json' => ['prompt' => $prompt]] );
-    $this->validate( $response );
-    $data = $this->fromJson( $response );
+    $data = $this->json( $response );
 
     return $this->resume( $data['id'] ?? '' );
 }
@@ -1222,6 +1213,13 @@ handling the full request/response cycle including tool loops:
 | `toolsParam()` | Format tools in OpenAI function calling format |
 | `toolCalls()` | Extract tool calls from completions response |
 
+If the API only supports some of the tool choices, list them in `TOOL_CHOICES` of the provider.
+Other choices passed to `withToolChoice()` are omitted from the request instead of causing an error:
+
+```php
+protected const TOOL_CHOICES = [self::AUTO, self::REQUIRED];
+```
+
 Use both `CallsTools` and `OpenaiApi` traits in the mid-level base:
 
 ```php
@@ -1231,7 +1229,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
 
 
 class Myprovider extends Base
@@ -1241,12 +1238,7 @@ class Myprovider extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.myprovider.com' ) );
+        $this->bearer( $config, 'https://api.myprovider.com' );
     }
 }
 ```
@@ -1309,19 +1301,12 @@ Mid-level base with shared authentication and helpers:
 
 namespace Aimeos\Prisma\Providers;
 
-use Aimeos\Prisma\Exceptions\PrismaException;
-
 
 class Myprovider extends Base
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.myprovider.com' ) );
+        $this->bearer( $config, 'https://api.myprovider.com' );
     }
 
 
@@ -1367,8 +1352,7 @@ class Myprovider extends Base implements Write
         }
 
         $response = $this->client()->post( 'v1/chat', ['json' => $payload] );
-        $this->validate( $response );
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return TextResponse::fromText( $data['choices'][0]['message']['content'] ?? '' )
             ->withUsage( $data['usage']['total_tokens'] ?? null, $data['usage'] ?? [] )
@@ -1390,7 +1374,6 @@ contract, file class and method signature differ:
 namespace Aimeos\Prisma\Providers\Image; // or Audio, Video
 
 use Aimeos\Prisma\Contracts\Image\Describe; // or Audio\Describe, Video\Describe
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image; // or Audio, Video
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\TextResponse;
@@ -1400,11 +1383,7 @@ class Myprovider extends Base implements Describe
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'x-api-key', $config['api_key'] );
+        $this->header( 'x-api-key', $this->apiKey( $config ) );
         $this->baseUrl( 'https://ai.com' );
     }
 
@@ -1418,9 +1397,7 @@ class Myprovider extends Base implements Describe
         $data = ['multipart' => $this->payload( $params, ['file' => $image] )];
         $response = $this->client()->post( 'relative/api/path', $data );
 
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return TextResponse::fromText( $data['text'] ?? '' )
             ->withStructured( $data['segments'] ?? [] )
@@ -1438,7 +1415,6 @@ class Myprovider extends Base implements Describe
 namespace Aimeos\Prisma\Providers\Text;
 
 use Aimeos\Prisma\Contracts\Text\Translate;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\TextResponse;
 
@@ -1447,11 +1423,7 @@ class Myprovider extends Base implements Translate
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $config['api_key'] );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( 'https://ai.com' );
     }
 
@@ -1465,9 +1437,7 @@ class Myprovider extends Base implements Translate
         ] + $this->allowed( $options, ['formality'] );
 
         $response = $this->client()->post( '/v1/translate', ['json' => $payload] );
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $translated = array_map( fn( $item ) => $item['text'] ?? '', $data ?? [] );
 
         return TextResponse::fromTexts( $translated )

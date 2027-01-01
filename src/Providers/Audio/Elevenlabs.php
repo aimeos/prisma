@@ -6,7 +6,6 @@ use Aimeos\Prisma\Contracts\Audio\Revoice;
 use Aimeos\Prisma\Contracts\Audio\Speak;
 use Aimeos\Prisma\Contracts\Audio\Transcribe;
 use Aimeos\Prisma\Exceptions\BadRequestException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -17,11 +16,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'xi-api-key', $this->config( $config, 'api_key' ) );
+        $this->header( 'xi-api-key', $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.elevenlabs.io' ) );
     }
 
@@ -37,10 +32,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         $request = $this->payload( ['model_id' => $model] + $allowed, ['audio' => $audio] );
         $response = $this->client()->post( '/v1/speech-to-speech/' . $this->voiceId( $voice ), ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 
 
@@ -58,10 +50,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         $request = ['model_id' => $model, 'text' => $text] + $allowed;
         $response = $this->client()->post( '/v1/text-to-speech/' . $this->voiceId( $selected ), ['json' => $request] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 
 
@@ -73,22 +62,18 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         ] );
 
         $request = [
-            'cloud_storage_url' => $audio->url(),
+            'cloud_storage_url' => $audio->publicUrl(),
             'language_code' => $lang ?: null,
             'model_id' => $this->modelName( 'scribe_v2' ),
         ] + $allowed;
 
-        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
+        $request = $this->payload( $request, ['file' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( 'v1/speech-to-text', ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
-        $totalTokens = $usage['total_tokens'] ?? 0;
 
         /** @var array<int, array<string, mixed>> */
         $words = $data['words'] ?? [];
@@ -96,7 +81,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         $text = $data['text'] ?? '';
 
         return TextResponse::fromText( is_string( $text ) ? $text : '' )
-            ->withUsage( is_numeric( $totalTokens ) ? (float) $totalTokens : 0, $usage )
+            ->withUsage( $usage['total_tokens'] ?? 0, $usage )
             ->withStructured( $words );
     }
 

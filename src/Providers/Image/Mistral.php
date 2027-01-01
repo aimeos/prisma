@@ -3,7 +3,6 @@
 namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Contracts\Image\Recognize;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Mistral as Base;
 use Aimeos\Prisma\Responses\TextResponse;
@@ -38,10 +37,7 @@ class Mistral extends Base implements Recognize
 
     protected function toTextResponse( ResponseInterface $response ) : TextResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> $pages */
         $pages = $data['pages'] ?? [];

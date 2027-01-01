@@ -66,11 +66,8 @@ class Pixeldojo extends Base implements Imagine
             }
         }
 
-        foreach( is_array( $media['references'] ?? null ) ? $media['references'] : [] as $file )
-        {
-            if( $file instanceof Audio ) {
-                return $fields + ['audio' => $this->httpsUrl( $file )];
-            }
+        if( $audio = $this->refs( $media, Audio::class ) ) {
+            $fields['audio'] = $this->httpsUrl( $audio[0] );
         }
 
         return $fields;

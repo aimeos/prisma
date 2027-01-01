@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Psr\Http\Message\ResponseInterface;
 
 
@@ -22,29 +21,12 @@ class Mistral extends Base
         'document_library' => ['type' => 'document_library', 'options' => ['library_ids']],
     ];
 
+    protected const TOOL_CHOICES = [self::AUTO, self::REQUIRED, self::NONE, 'any'];
+
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.mistral.ai' ) );
-    }
-
-
-    /**
-     * Maps the tool choice to the values supported by Mistral.
-     *
-     * Mistral accepts "auto", "none" and forces tool use with either "any" or
-     * "required"; unsupported choices are omitted.
-     *
-     * @return string|null Mapped tool_choice value or null to omit
-     */
-    protected function toolChoiceParam() : ?string
-    {
-        return in_array( $choice = $this->toolChoice(), ['auto', 'required', 'any', 'none'], true ) ? $choice : null;
+        $this->bearer( $config, 'https://api.mistral.ai' );
     }
 
 

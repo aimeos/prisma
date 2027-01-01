@@ -29,10 +29,7 @@ class Alibaba extends Base implements Speak
 
         $response = $this->client()->post( 'api/v1/services/aigc/multimodal-generation/generation', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> */
         $output = $data['output'] ?? [];
@@ -48,10 +45,8 @@ class Alibaba extends Base implements Speak
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
 
-        $used = $usage['input_tokens'] ?? $usage['characters'] ?? 0;
-
         return $this->fileResponse()->addUrl( $url, mimeType: 'audio/mpeg' )
-            ->withUsage( is_numeric( $used ) ? (float) $used : 0, $usage )
+            ->withUsage( $usage['input_tokens'] ?? $usage['characters'] ?? 0, $usage )
             ->withMeta( ['request_id' => $data['request_id'] ?? ''] );
     }
 }

@@ -23,32 +23,7 @@ class Alibaba extends Base implements Imagine, Vectorize
     public function imagine( string $prompt, array $images = [], array $options = [] ) : FileResponse
     {
         $model = $this->modelName( 'wan2.7-image-pro' );
-
-        $wan = str_starts_with( (string) $model, 'wan' );
-        $wan27 = str_starts_with( (string) $model, 'wan2.7-image' );
-        $zimg = str_starts_with( (string) $model, 'z-image' );
-        $qimg2 = str_starts_with( (string) $model, 'qwen-image-2.0' );
-
-        $names = ['seed', 'size'];
-
-        if( $wan27 ) {
-            $names = array_merge( $names, ['bbox_list', 'color_palette', 'enable_sequential', 'n', 'thinking_mode', 'watermark'] );
-        } else {
-            $names[] = 'prompt_extend';
-
-            if( !$zimg ) {
-                $names = array_merge( $names, ['negative_prompt', 'n', 'watermark'] );
-            }
-        }
-
-        $sizes = $qimg2 || $wan || $zimg ? null : self::SIZES;
-        $allowed = $this->resize( $this->allowed( $options, $names ), $sizes, fn( $size ) => ['size' => strtr( $size, 'x', '*' )] );
-        $sequential = $wan27 && ( $allowed['enable_sequential'] ?? false ) === true;
-        $allowed = $this->sanitize( $allowed, [
-            'n' => $qimg2 ? range( 1, 6 ) : ( $sequential ? range( 1, 12 ) : ( $wan ? range( 1, 4 ) : [1] ) ),
-            'size' => $sizes,
-        ] );
-
+        $allowed = $this->imagineOptions( (string) $model, $options );
         $content = [['text' => $prompt]];
 
         foreach( $images as $image ) {
@@ -102,34 +77,71 @@ class Alibaba extends Base implements Imagine, Vectorize
 
         $response = $this->client()->post( 'api/v1/services/embeddings/multimodal-embedding/multimodal-embedding', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> $output */
         $output = $data['output'] ?? [];
         /** @var array<int, array<string, mixed>> $embeddings */
         $embeddings = $output['embeddings'] ?? [];
         /** @var array<int, array<int, float>|null> $vectors */
-        $vectors = array_map( fn( $item ) => $item['embedding'], $embeddings );
+        $vectors = array_map( fn( $item ) => $item['embedding'] ?? null, $embeddings );
 
         /** @var array<string, mixed> $usage */
         $usage = $data['usage'] ?? [];
-        $used = $usage['image_tokens'] ?? 0;
 
         return VectorResponse::fromVectors( $vectors )
-            ->withUsage( is_numeric( $used ) ? (float) $used : 0, $usage )
+            ->withUsage( $usage['image_tokens'] ?? 0, $usage )
             ->withMeta( ['request_id' => $data['request_id'] ?? ''] );
+    }
+
+
+    /**
+     * Returns the image generation options supported by the model.
+     *
+     * @param string $model Model name
+     * @param array<string, mixed> $options Provider specific options
+     * @return array<string, mixed> Allowed options with valid values
+     */
+    protected function imagineOptions( string $model, array $options ) : array
+    {
+        $wan = str_starts_with( $model, 'wan' );
+        $wan27 = str_starts_with( $model, 'wan2.7-image' );
+        $zimg = str_starts_with( $model, 'z-image' );
+        $qimg2 = str_starts_with( $model, 'qwen-image-2.0' );
+
+        $names = ['seed', 'size'];
+
+        if( $wan27 ) {
+            $names = array_merge( $names, ['bbox_list', 'color_palette', 'enable_sequential', 'n', 'thinking_mode', 'watermark'] );
+        } else {
+            $names[] = 'prompt_extend';
+
+            if( !$zimg ) {
+                $names = array_merge( $names, ['negative_prompt', 'n', 'watermark'] );
+            }
+        }
+
+        $sizes = $qimg2 || $wan || $zimg ? null : self::SIZES;
+        $allowed = $this->resize( $this->allowed( $options, $names ), $sizes, fn( $size ) => ['size' => strtr( $size, 'x', '*' )] );
+        $sequential = $wan27 && ( $allowed['enable_sequential'] ?? false ) === true;
+
+        $limit = match( true ) {
+            $qimg2 => 6,
+            $sequential => 12,
+            $wan => 4,
+            default => 1,
+        };
+
+        return $this->sanitize( $allowed, [
+            'n' => range( 1, $limit ),
+            'size' => $sizes,
+        ] );
     }
 
 
     protected function toFileResponse( ResponseInterface $response ) : FileResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $files = $this->fileResponse();
 
         /** @var array<string, mixed> $output */

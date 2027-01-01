@@ -276,6 +276,20 @@ class AlibabaTest extends TestCase
     }
 
 
+    public function testVectorizeMissing() : void
+    {
+        $result = $this->prisma( 'image', 'alibaba', ['api_key' => 'test'] )
+            ->response( '{"output": {"embeddings": [{"index": 0}, {"index": 1, "embedding": [0.4, 0.5]}]}}' )
+            ->ensure( 'vectorize' )
+            ->vectorize( [
+                Image::fromUrl( 'https://example.com/photo.jpg' ),
+                Image::fromUrl( 'https://example.com/photo2.jpg' ),
+            ] );
+
+        $this->assertSame( [null, [0.4, 0.5]], $result->vectors() );
+    }
+
+
     public function testVectorize() : void
     {
         $result = $this->prisma( 'image', 'alibaba', ['api_key' => 'test'] )

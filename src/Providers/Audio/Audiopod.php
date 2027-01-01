@@ -34,11 +34,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'X-API-Key', $this->config( $config, 'api_key' ) );
+        $this->header( 'X-API-Key', $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.audiopod.ai' ) );
     }
 
@@ -58,13 +54,11 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
         $request = [
             'mode' => $mode,
             'stem' => $mode === 'single' ? 'vocals' : null,
-            'url' => $audio->url(),
+            'url' => $audio->publicUrl(),
         ];
 
-        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
+        $request = $this->payload( $request, ['file' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( "api/v1/stem-extraction/api/extract", ['multipart' => $request] );
-
-        $this->validate( $response );
 
         /** @var string */
         $id = $this->toData( $response, 'id' )['id'];
@@ -76,10 +70,8 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
     {
         $allowed = $this->allowed( $options, ['quality_mode'] ) + ['quality_mode' => 'balanced'];
 
-        $request = $this->payload( ['url' => $audio->url()] + $allowed, ['file' => $audio->url() ? null : $audio] );
+        $request = $this->payload( ['url' => $audio->publicUrl()] + $allowed, ['file' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( "api/v1/denoiser/denoise", ['multipart' => $request] );
-
-        $this->validate( $response );
 
         /** @var string */
         $id = $this->toData( $response, 'id' )['id'];
@@ -110,8 +102,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
         $request = $this->payload( ['voice_uuid' => $voice], ['file' => $audio] );
         $response = $this->client()->post( 'api/v1/voice/voice-convert', ['multipart' => $request] );
 
-        $this->validate( $response );
-
         /** @var string */
         $id = $this->toData( $response, 'id' )['id'];
         return $this->queued( 'api/v1/voice/convert/%s/status', $id );
@@ -125,8 +115,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
 
         $request = $this->payload( ['input_text' => $text] + $allowed );
         $response = $this->client()->post( "api/v1/voice/voices/{$selected}/generate", ['multipart' => $request] );
-
-        $this->validate( $response );
 
         /** @var string */
         $jobId = $this->toData( $response, 'job_id' )['job_id'];
@@ -144,14 +132,12 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
             'enable_word_timestamps' => 0,
             'language' => $lang ?: null,
             'model_type' => $this->modelName(), // without a model, Audiopod uses its default "Standard" accuracy tier
-            'source_urls' => $audio->url(),
+            'source_urls' => $audio->publicUrl(),
         ];
 
-        $url = $audio->url() ? 'api/v1/transcription/transcribe' : 'api/v1/transcription/transcribe-upload';
-        $request = $this->payload( $request, ['files' => $audio->url() ? null : $audio] );
+        $url = $audio->publicUrl() ? 'api/v1/transcription/transcribe' : 'api/v1/transcription/transcribe-upload';
+        $request = $this->payload( $request, ['files' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( $url, ['multipart' => $request] );
-
-        $this->validate( $response );
 
         /** @var string */
         $jobId = $this->toData( $response, 'job_id' )['job_id'];
@@ -178,15 +164,6 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
         }
 
         return $status === 'COMPLETED';
-    }
-
-
-    protected function getResponse( string $url ) : ResponseInterface
-    {
-        $response = $this->client()->get( $url );
-        $this->validate( $response );
-
-        return $response;
     }
 
 
@@ -243,7 +220,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
     {
         return function( FileResponse $fr ) use ( $path, $key, $prefix, $mimeType ) : bool {
 
-            $data = $this->toData( $this->getResponse( $path ) );
+            $data = $this->toData( $this->client()->get( $path ) );
             $fr->withMeta( $data );
 
             if( !$this->completed( $data ) ) {
@@ -291,7 +268,7 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
      */
     protected function toData( ResponseInterface $response, ?string $key = null ) : array
     {
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         if( $key && !isset( $data[$key] ) ) {
             throw new PrismaException( sprintf( 'Required key "%1$s" missing in response', $key ) );
@@ -318,27 +295,23 @@ class Audiopod extends Base implements Demix, Denoise, Resume, Revoice, Speak, T
     {
         return function( TextResponse $tr ) use ( $id ) : bool {
 
-            $data = $this->toData( $this->getResponse( sprintf( self::TRANSCRIPTION, $id ) ) );
+            $data = $this->toData( $this->client()->get( sprintf( self::TRANSCRIPTION, $id ) ) );
             $tr->withMeta( $data );
 
             if( !$this->completed( $data ) ) {
                 return false;
             }
 
-            $data = $this->toData( $this->getResponse( "api/v1/transcription/jobs/{$id}/transcript" ) );
+            $data = $this->toData( $this->client()->get( "api/v1/transcription/jobs/{$id}/transcript" ) );
 
             /** @var array<int, array<string, mixed>> */
             $segments = $data['segments'] ?? [];
-
-            $text = join( ' ', array_map( function( $segment ) {
-                return $segment['text'];
-            }, $segments ) );
 
             /** @var array<string, mixed> */
             $statistics = $data['statistics'] ?? [];
 
             // withMeta() replaces the meta data, so keep the fields of the job status too
-            $tr->add( $text )
+            $tr->add( join( ' ', array_column( $segments, 'text' ) ) )
                 ->withStructured( $segments )
                 ->withMeta( $statistics + $tr->meta()->all() );
 

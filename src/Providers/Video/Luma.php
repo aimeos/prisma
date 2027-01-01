@@ -7,7 +7,6 @@ use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
 use Aimeos\Prisma\Contracts\Video\Repaint;
 use Aimeos\Prisma\Contracts\Video\Uncrop;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Base;
@@ -21,11 +20,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( rtrim( $this->config( $config, 'url', 'https://agents.lumalabs.ai/v1' ), '/' ) . '/' );
     }
 
@@ -69,10 +64,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
         $response = $this->client()->post( 'generations', [
             'json' => $request,
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $id = $data['id'] ?? null;
 
         if( !is_string( $id ) || $id === '' ) {
@@ -142,11 +134,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
      */
     protected function editKeyframes( array $media, array $options ) : array
     {
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-        $images = array_slice( array_values( array_filter(
-            $references,
-            fn( mixed $item ) => $item instanceof Image
-        ) ), 0, 64 );
+        $images = array_slice( $this->refs( $media, Image::class ), 0, 64 );
 
         if( empty( $images ) ) {
             return [];
@@ -240,10 +228,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'generations/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $state = $data['state'] ?? null;
 
@@ -255,19 +240,9 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
                 return false;
             }
 
-            foreach( is_array( $data['output'] ?? null ) ? $data['output'] : [] as $output ) {
-                $url = is_array( $output ) && ( $output['type'] ?? null ) === 'video' ? ( $output['url'] ?? null ) : null;
+            $videos = array_filter( (array) ( $data['output'] ?? [] ), fn( $item ) => is_array( $item ) && ( $item['type'] ?? null ) === 'video' );
 
-                if( is_string( $url ) && $url !== '' ) {
-                    $result->addUrl( $url, Video::class, 'video/mp4' );
-                }
-            }
-
-            if( $result->empty() ) {
-                $this->videoFailed();
-            }
-
-            return true;
+            return $this->addVideos( $result, array_column( $videos, 'url' ) );
         };
     }
 
@@ -329,7 +304,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
      */
     protected function mediaReference( Image $image ) : array
     {
-        if( $url = $image->url() ) {
+        if( $url = $image->publicUrl() ) {
             return ['url' => $url];
         }
 
@@ -350,7 +325,7 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
     {
         $source = ['media_type' => $video->mimeType() ?? 'video/mp4'];
 
-        if( $url = $video->url() ) {
+        if( $url = $video->publicUrl() ) {
             return ['url' => $url] + $source;
         }
 

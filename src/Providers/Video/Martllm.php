@@ -70,16 +70,9 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             'headers' => ['Idempotency-Key' => bin2hex( random_bytes( 16 ) )],
             'json' => $request + $this->media( $media ),
         ] );
-        $this->validate( $response );
+        $data = $this->json( $response );
 
-        $data = $this->fromJson( $response );
-        $id = $data['id'] ?? null;
-
-        if( !is_string( $id ) || $id === '' ) {
-            throw new FailedException( $this->errorMessage( $data ) ?: 'No MartLLM job ID in response' );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'MartLLM' ) );
     }
 
 
@@ -144,7 +137,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
             }
         }
 
-        if( $refs = $this->uris( $media['references'] ?? null ) ) {
+        if( $refs = $this->uris( $this->refs( $media, Image::class ) ) ) {
             $fields['input_images'] = $refs;
         }
 
@@ -164,9 +157,7 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
         return function( FileResponse $result ) use ( $id, &$videos ) : bool {
             $response = $this->client()->get( 'video/generations/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $status = $data['status'] ?? null;
 
             $result->withMeta( array_diff_key( $data, ['results' => null] ) )->withRetry( $this->retryHeader( $response ) ?: self::RETRY );
@@ -181,10 +172,9 @@ class Martllm extends Base implements Cancel, Imagine, Resume
 
             /** @var array<string, mixed> $usage */
             $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
-            $cost = $usage['cost_usd'] ?? $data['estimated_cost_usd'] ?? null;
 
             // succeeded jobs are billed even if downloading the videos fails
-            $result->withUsage( is_numeric( $cost ) ? (float) $cost : null, $usage );
+            $result->withUsage( $usage['cost_usd'] ?? $data['estimated_cost_usd'] ?? null, $usage );
 
             // all videos are downloaded before any is added, so a failed download leaves no partial response
             // and only the missing ones are downloaded by the next poll

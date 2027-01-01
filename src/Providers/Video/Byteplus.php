@@ -11,7 +11,6 @@ use Aimeos\Prisma\Contracts\Video\Describe;
 use Aimeos\Prisma\Contracts\Video\Extend;
 use Aimeos\Prisma\Contracts\Video\Imagine;
 use Aimeos\Prisma\Contracts\Video\Repaint;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
@@ -29,12 +28,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://ark.ap-southeast.bytepluses.com' ) );
+        $this->bearer( $config, 'https://ark.ap-southeast.bytepluses.com' );
     }
 
 
@@ -89,17 +83,9 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
         $response = $this->client()->post( 'api/v3/contents/generations/tasks', [
             'json' => $this->request( $prompt, $media, $options ),
         ] );
-        $this->validate( $response );
+        $data = $this->json( $response );
 
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
-        $id = $data['id'] ?? null;
-
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $this->errorMessage( $data ) );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'BytePlus' ) );
     }
 
 
@@ -130,7 +116,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
     {
         $result = [$video];
         $counts = ['audio' => 0, 'image' => 0, 'video' => 1];
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $references = $this->refs( $media );
 
         foreach( $references as $reference ) {
             $type = match( true ) {
@@ -156,29 +142,6 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
 
 
     /**
-     * Builds a BytePlus content entry for a media file.
-     *
-     * @param Audio|Image|Video $file Media file
-     * @param string $role BytePlus media role
-     * @return array<string, mixed> Content entry
-     */
-    protected function mediaContent( Audio|Image|Video $file, string $role ) : array
-    {
-        $type = match( true ) {
-            $file instanceof Image => 'image_url',
-            $file instanceof Video => 'video_url',
-            default => 'audio_url',
-        };
-
-        return [
-            'type' => $type,
-            $type => ['url' => $file->uri()],
-            'role' => $role,
-        ];
-    }
-
-
-    /**
      * Builds the BytePlus prompt and media content list.
      *
      * @param string $prompt Video prompt
@@ -187,37 +150,14 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
      */
     protected function contents( string $prompt, array $media ) : array
     {
-        $content = [['type' => 'text', 'text' => $prompt]];
-        $start = $media['start'] ?? null;
-
-        if( $start instanceof Image )
-        {
-            $content[] = $this->mediaContent( $start, 'first_frame' );
-
-            if( ( $media['end'] ?? null ) instanceof Image ) {
-                $content[] = $this->mediaContent( $media['end'], 'last_frame' );
-            }
-
-            return $content;
-        }
-
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-        $visual = array_filter( $references, fn( mixed $item ) => $item instanceof Image || $item instanceof Video );
+        $entries = $this->mediaEntries( $media );
 
         // Seedance rejects audio-only reference mode.
-        if( !empty( $visual ) ) {
-            foreach( $references as $reference ) {
-                if( $reference instanceof Image ) {
-                    $content[] = $this->mediaContent( $reference, 'reference_image' );
-                } elseif( $reference instanceof Video ) {
-                    $content[] = $this->mediaContent( $reference, 'reference_video' );
-                } elseif( $reference instanceof Audio ) {
-                    $content[] = $this->mediaContent( $reference, 'reference_audio' );
-                }
-            }
+        if( !array_diff( array_column( $entries, 'type' ), ['audio_url'] ) ) {
+            $entries = [];
         }
 
-        return $content;
+        return [['type' => 'text', 'text' => $prompt], ...$entries];
     }
 
 
@@ -231,10 +171,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'api/v3/contents/generations/tasks/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 
@@ -246,16 +183,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
                 return false;
             }
 
-            /** @var array<string, mixed> $output */
-            $output = is_array( $data['content'] ?? null ) ? $data['content'] : [];
-            $url = $output['video_url'] ?? null;
-
-            if( !is_string( $url ) || $url === '' ) {
-                $this->videoFailed();
-            }
-
-            $result->addUrl( $url, Video::class, 'video/mp4' );
-            return true;
+            return $this->addVideos( $result, $data['content']['video_url'] ?? null );
         };
     }
 
@@ -273,21 +201,14 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
         $request = [
             'model' => $this->modelName( 'dreamina-seedance-2-5-260628' ),
             'content' => $this->contents( $prompt, $media ),
-        ];
-        $map = [
+        ] + $this->mapOptions( $options, [
             'duration' => 'duration',
             'resolution' => 'resolution',
             'aspectRatio' => 'ratio',
             'audio' => 'generate_audio',
             'seed' => 'seed',
             'watermark' => 'watermark',
-        ];
-
-        foreach( $map as $source => $target ) {
-            if( isset( $options[$source] ) ) {
-                $request[$target] = $options[$source];
-            }
-        }
+        ] );
 
         return $request;
     }

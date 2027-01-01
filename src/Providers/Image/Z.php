@@ -5,7 +5,6 @@ namespace Aimeos\Prisma\Providers\Image;
 use Aimeos\Prisma\Concerns\HasImageResponse;
 use Aimeos\Prisma\Concerns\HasImageSize;
 use Aimeos\Prisma\Contracts\Image\Imagine;
-use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Z as Base;
 use Aimeos\Prisma\Responses\FileResponse;
 

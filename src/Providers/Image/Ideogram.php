@@ -7,14 +7,15 @@ use Aimeos\Prisma\Contracts\Image\Background;
 use Aimeos\Prisma\Contracts\Image\Describe;
 use Aimeos\Prisma\Contracts\Image\Detext;
 use Aimeos\Prisma\Contracts\Image\Erase;
-use Aimeos\Prisma\Contracts\Image\Inpaint;
 use Aimeos\Prisma\Contracts\Image\Imagine;
+use Aimeos\Prisma\Contracts\Image\Inpaint;
 use Aimeos\Prisma\Contracts\Image\Isolate;
 use Aimeos\Prisma\Contracts\Image\Repaint;
 use Aimeos\Prisma\Contracts\Image\Upscale;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\ForbiddenException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
@@ -31,11 +32,7 @@ class Ideogram
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Api-Key', $this->config( $config, 'api_key' ) );
+        $this->header( 'Api-Key', $this->apiKey( $config ) );
         $this->baseUrl( 'https://api.ideogram.ai' );
 
         $this->pollTimeout( $config );
@@ -61,10 +58,7 @@ class Ideogram
         $request = $this->payload( [], ['image' => $image] );
         $response = $this->client()->post( 'v2/image/describe/ideogram-4', ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $result */
-        $result = $this->fromJson( $response );
+        $result = $this->json( $response );
         $jsonPrompt = $result['json_prompt'] ?? null;
 
         if( !is_array( $jsonPrompt ) || !is_string( $jsonPrompt['high_level_description'] ?? null ) ) {
@@ -85,10 +79,7 @@ class Ideogram
         $request = $this->payload( $allowed, ['image' => $image] );
         $response = $this->client()->post( 'v2/design/layerize/ideogram-3', ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $result */
-        $result = $this->fromJson( $response );
+        $result = $this->json( $response );
         $item = is_array( $result['data'] ?? null ) ? reset( $result['data'] ) : null;
         $url = is_array( $item ) ? $item['base_image_url'] ?? null : null;
 
@@ -356,8 +347,7 @@ class Ideogram
     {
         return function( FileResponse $file ) use ( $id ) : bool {
             $response = $this->client()->get( 'v2/generations/' . rawurlencode( $id ) );
-            $this->validate( $response );
-            $result = $this->fromJson( $response );
+            $result = $this->json( $response );
             $file->withMeta( ['generation_id' => $id] + $result );
 
             if( ( $result['status'] ?? null ) === 'pending' ) {
@@ -476,15 +466,9 @@ class Ideogram
      */
     protected function toAsyncResponse( ResponseInterface $response ) : FileResponse
     {
-        $this->validate( $response );
-        $result = $this->fromJson( $response );
-        $id = $result['generation_id'] ?? null;
+        $result = $this->json( $response );
 
-        if( !is_string( $id ) || $id === '' ) {
-            throw new FailedException( 'No generation ID found in response' );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $result['generation_id'] ?? null, $result, 'Ideogram' ) );
     }
 
 
@@ -496,9 +480,7 @@ class Ideogram
      */
     protected function toFileResponse( ResponseInterface $response ) : FileResponse
     {
-        $this->validate( $response );
-
-        return $this->fromResult( $this->fromJson( $response ) );
+        return $this->fromResult( $this->json( $response ) );
     }
 
 
@@ -527,7 +509,7 @@ class Ideogram
     {
         if( $response->getStatusCode() === 422 )
         {
-            throw new \Aimeos\Prisma\Exceptions\ForbiddenException( $this->errorMessage( $this->errorData( $response ) ) ?? $response->getReasonPhrase() );
+            throw new ForbiddenException( $this->errorMessage( $this->errorData( $response ) ) ?? $response->getReasonPhrase() );
         }
 
         parent::validate( $response );

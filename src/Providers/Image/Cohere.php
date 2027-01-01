@@ -3,7 +3,6 @@
 namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Contracts\Image\Vectorize;
-use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Cohere as CohereBase;
 use Aimeos\Prisma\Responses\VectorResponse;
 

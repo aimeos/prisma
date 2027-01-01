@@ -63,17 +63,9 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
     protected function submit( string $path, array $request ) : FileResponse
     {
         $response = $this->client()->post( $path, ['json' => $request] );
-        $this->validate( $response );
+        $data = $this->json( $response );
 
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
-        $id = $data['request_id'] ?? null;
-
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $data['message'] ?? null );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['request_id'] ?? null, $data, 'xAI' ) );
     }
 
 
@@ -111,10 +103,7 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'v1/videos/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 
@@ -126,16 +115,7 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
                 return false;
             }
 
-            /** @var array<string, mixed> $video */
-            $video = is_array( $data['video'] ?? null ) ? $data['video'] : [];
-            $url = $video['url'] ?? null;
-
-            if( !is_string( $url ) || $url === '' ) {
-                $this->videoFailed();
-            }
-
-            $result->addUrl( $url, Video::class, 'video/mp4' );
-            return true;
+            return $this->addVideos( $result, $data['video']['url'] ?? null );
         };
     }
 
@@ -153,18 +133,11 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
         $request = [
             'model' => $this->modelName( 'grok-imagine-video-1.5' ),
             'prompt' => $prompt,
-        ];
-        $map = [
+        ] + $this->mapOptions( $options, [
             'duration' => 'duration',
             'aspectRatio' => 'aspect_ratio',
             'resolution' => 'resolution',
-        ];
-
-        foreach( $map as $source => $target ) {
-            if( isset( $options[$source] ) ) {
-                $request[$target] = $options[$source];
-            }
-        }
+        ] );
 
         $start = $media['start'] ?? null;
 
@@ -173,12 +146,8 @@ class Xai extends Base implements Extend, Imagine, Repaint, Resume
             return $request;
         }
 
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-
-        foreach( $references as $reference ) {
-            if( $reference instanceof Image && count( $request['reference_images'] ?? [] ) < 7 ) {
-                $request['reference_images'][] = ['url' => $reference->uri()];
-            }
+        foreach( array_slice( $this->refs( $media, Image::class ), 0, 7 ) as $reference ) {
+            $request['reference_images'][] = ['url' => $reference->uri()];
         }
 
         return $request;

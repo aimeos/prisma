@@ -2,6 +2,17 @@
 
 namespace Aimeos\Prisma\Concerns;
 
+use Aimeos\Prisma\Exceptions\BadRequestException;
+use Aimeos\Prisma\Exceptions\ForbiddenException;
+use Aimeos\Prisma\Exceptions\NotFoundException;
+use Aimeos\Prisma\Exceptions\OverloadedException;
+use Aimeos\Prisma\Exceptions\PaymentRequiredException;
+use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Exceptions\RateLimitException;
+use Aimeos\Prisma\Exceptions\SizeException;
+use Aimeos\Prisma\Exceptions\UnauthorizedException;
+use Aimeos\Prisma\Responses\FileResponse;
+use Aimeos\Prisma\Values\RateLimit;
 use Psr\Http\Message\ResponseInterface;
 
 
@@ -37,6 +48,25 @@ trait HasHttpResponse
 
 
     /**
+     * Validates a binary response and returns its body as file.
+     *
+     * @param ResponseInterface $response HTTP response
+     * @param string|null $mimeType Mime type if the response has no content type, NULL to detect it from the content
+     * @return FileResponse File based response
+     * @throws PrismaException If the request failed
+     */
+    protected function binaryResponse( ResponseInterface $response, ?string $mimeType = null ) : FileResponse
+    {
+        $this->validate( $response );
+
+        return FileResponse::fromBinary(
+            $this->readBody( $response ),
+            $response->getHeaderLine( 'Content-Type' ) ?: $mimeType
+        );
+    }
+
+
+    /**
      * Decodes the body of a failed response into an array.
      *
      * Error bodies are not guaranteed to be JSON: gateways and proxies in front of the provider
@@ -52,7 +82,7 @@ trait HasHttpResponse
     {
         try {
             $data = json_decode( $this->readBody( $response ), true );
-        } catch( \Aimeos\Prisma\Exceptions\PrismaException | \RuntimeException $e ) {
+        } catch( PrismaException | \RuntimeException $e ) {
             // oversized bodies and read errors of the stream, e.g. if the connection was reset
             return [];
         }
@@ -102,13 +132,28 @@ trait HasHttpResponse
         $data = json_decode( $this->readBody( $response ), true );
 
         if( !is_array( $data ) ) {
-            throw new \Aimeos\Prisma\Exceptions\PrismaException( sprintf(
+            throw new PrismaException( sprintf(
                 'Invalid JSON response (HTTP %1$s, %2$s)', $response->getStatusCode(), $this->mediaType( $response )
             ) );
         }
 
         /** @var array<string, mixed> $data */
         return $data;
+    }
+
+
+    /**
+     * Validates a JSON response and decodes its body into an array.
+     *
+     * @param ResponseInterface $response HTTP response
+     * @return array<string, mixed> Decoded response data
+     * @throws PrismaException If the request failed or the body isn't valid JSON
+     */
+    protected function json( ResponseInterface $response ) : array
+    {
+        $this->validate( $response );
+
+        return $this->fromJson( $response );
     }
 
 
@@ -156,7 +201,7 @@ trait HasHttpResponse
      * @param ResponseInterface $response HTTP response
      * @return \Aimeos\Prisma\Values\RateLimit|null Rate limit info
      */
-    protected function getRateLimit( ResponseInterface $response ) : ?\Aimeos\Prisma\Values\RateLimit
+    protected function getRateLimit( ResponseInterface $response ) : ?RateLimit
     {
         $limit = $response->getHeaderLine( 'x-ratelimit-limit' );
         $remaining = $response->getHeaderLine( 'x-ratelimit-remaining' );
@@ -167,7 +212,7 @@ trait HasHttpResponse
             return null;
         }
 
-        return new \Aimeos\Prisma\Values\RateLimit(
+        return new RateLimit(
             $limit !== '' ? (int) $limit : null,
             $remaining !== '' ? (int) $remaining : null,
             $reset !== '' ? $reset : null,
@@ -210,7 +255,7 @@ trait HasHttpResponse
         if( ( $size = $stream->getSize() ) !== null )
         {
             if( $size > $this->maxResponseSize ) {
-                throw new \Aimeos\Prisma\Exceptions\PrismaException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
+                $this->tooLarge();
             }
 
             return $stream->getContents();
@@ -227,7 +272,7 @@ trait HasHttpResponse
         }
 
         if( $len > $this->maxResponseSize ) {
-            throw new \Aimeos\Prisma\Exceptions\PrismaException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
+            $this->tooLarge();
         }
 
         return $body;
@@ -268,21 +313,33 @@ trait HasHttpResponse
         {
             case 409:
             case 422:
-            case 400: throw new \Aimeos\Prisma\Exceptions\BadRequestException( $message, $status );
-            case 401: throw new \Aimeos\Prisma\Exceptions\UnauthorizedException( $message, $status );
-            case 402: throw new \Aimeos\Prisma\Exceptions\PaymentRequiredException( $message, $status );
-            case 403: throw new \Aimeos\Prisma\Exceptions\ForbiddenException( $message, $status );
+            case 400: throw new BadRequestException( $message, $status );
+            case 401: throw new UnauthorizedException( $message, $status );
+            case 402: throw new PaymentRequiredException( $message, $status );
+            case 403: throw new ForbiddenException( $message, $status );
             case 410:
-            case 404: throw new \Aimeos\Prisma\Exceptions\NotFoundException( $message, $status );
-            case 413: throw new \Aimeos\Prisma\Exceptions\SizeException( $message, $status );
-            case 429: throw ( new \Aimeos\Prisma\Exceptions\RateLimitException( $message, $status ) )
+            case 404: throw new NotFoundException( $message, $status );
+            case 413: throw new SizeException( $message, $status );
+            case 429: throw ( new RateLimitException( $message, $status ) )
                 ->withRetryAfter( $response ? $this->retryHeader( $response ) : null );
             case 502:
             case 504:
             case 529: // Anthropic and TypeSafe report overload with 529
-            case 503: throw new \Aimeos\Prisma\Exceptions\OverloadedException( $message, $status );
-            default: throw new \Aimeos\Prisma\Exceptions\PrismaException( $message, $status );
+            case 503: throw new OverloadedException( $message, $status );
+            default: throw new PrismaException( $message, $status );
         }
+    }
+
+
+    /**
+     * Rejects a response body exceeding the maximum size.
+     *
+     * @return never Always throws an exception
+     * @throws PrismaException
+     */
+    private function tooLarge() : never
+    {
+        throw new PrismaException( 'Response exceeds the maximum allowed size of ' . $this->maxResponseSize . ' bytes' );
     }
 
 

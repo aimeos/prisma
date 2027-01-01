@@ -89,7 +89,7 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
 
     public function vectorize( array $images, ?int $size = null, array $options = [] ) : VectorResponse
     {
-        $promises = $vectors = [];
+        $vectors = [];
         $model = (string) $this->modelName( 'amazon.nova-2-multimodal-embeddings-v1:0' );
         $nova = str_contains( $model, 'nova-2-multimodal-embeddings' );
         $allowed = $this->sanitize( $this->allowed( $options, ['embeddingPurpose', 'detailLevel'] ), [
@@ -98,57 +98,29 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
             'detailLevel' => ['STANDARD_IMAGE', 'DOCUMENT_IMAGE'],
         ] );
 
-        foreach( $images as $index => $image )
+        // Bedrock has no batch embedding API, so bound the requests in flight against its rate limits
+        foreach( array_chunk( $images, 16, true ) as $chunk )
         {
-            $request = [
-                'inputImage' => $image->base64(),
-                'embeddingConfig' => [
-                    'outputEmbeddingLength' => $size ?? 1024
-                ]
-            ];
+            $promises = [];
 
-            if( $nova )
+            foreach( $chunk as $index => $image )
             {
-                $format = match( $image->mimeType() ) {
-                    'image/jpeg', 'image/jpg' => 'jpeg',
-                    'image/gif' => 'gif',
-                    'image/webp' => 'webp',
-                    default => 'png',
-                };
-
-                $request = [
-                    'schemaVersion' => 'nova-multimodal-embed-v1',
-                    'taskType' => 'SINGLE_EMBEDDING',
-                    'singleEmbeddingParams' => [
-                        'embeddingPurpose' => $allowed['embeddingPurpose'] ?? 'GENERIC_INDEX',
-                        'embeddingDimension' => $size ?? 3072,
-                        'image' => [
-                            'detailLevel' => $allowed['detailLevel'] ?? 'STANDARD_IMAGE',
-                            'format' => $format,
-                            'source' => ['bytes' => $image->base64()],
-                        ],
-                    ],
-                ];
+                $promises[$index] = $this->client()->postAsync( $this->baseUrl . '/model/' . $model . '/invoke', [
+                    'json' => $this->vectorRequest( $image, $nova, $size, $allowed ),
+                ] );
             }
 
-            $promises[$index] = $this->client()->postAsync( $this->baseUrl . '/model/' . $model . '/invoke', [
-                'json' => $request,
-            ] );
-        }
-
-        foreach( $promises as $index => $promise )
-        {
-            /** @var \Psr\Http\Message\ResponseInterface $response */
-            $response = $promise->wait();
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
-            /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
-            $embeddings = $data['embeddings'] ?? [];
-            /** @var array<int, float> $embedding */
-            $embedding = $nova ? ( $embeddings[0]['embedding'] ?? [] ) : ( $data['embedding'] ?? [] );
-            $vectors[$index] = $embedding;
+            foreach( $promises as $index => $promise )
+            {
+                /** @var \Psr\Http\Message\ResponseInterface $response */
+                $response = $promise->wait();
+                $data = $this->json( $response );
+                /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
+                $embeddings = $data['embeddings'] ?? [];
+                /** @var array<int, float>|null $embedding */
+                $embedding = $nova ? ( $embeddings[0]['embedding'] ?? null ) : ( $data['embedding'] ?? null );
+                $vectors[$index] = $embedding;
+            }
         }
 
         /** @var array<int, array<int, float>|null> $vectors */
@@ -165,9 +137,7 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
      */
     protected function toFileResponse( ResponseInterface $response, array $options = [] ) : FileResponse
     {
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $mime = 'image/' . ( is_string( $options['output_format'] ?? null ) ? $options['output_format'] : 'png' );
         $files = [];
 
@@ -186,5 +156,49 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
         }
 
         return FileResponse::fromFiles( $files );
+    }
+
+
+    /**
+     * Builds the embedding request for an image.
+     *
+     * @param Image $image Input image
+     * @param bool $nova TRUE for Nova models, FALSE for Titan models
+     * @param int|null $size Size of the vector or NULL for the default of the model
+     * @param array<string, mixed> $options Sanitized options, only used by Nova models
+     * @return array<string, mixed> Request payload
+     */
+    protected function vectorRequest( Image $image, bool $nova, ?int $size, array $options ) : array
+    {
+        if( !$nova )
+        {
+            return [
+                'inputImage' => $image->base64(),
+                'embeddingConfig' => [
+                    'outputEmbeddingLength' => $size ?? 1024
+                ]
+            ];
+        }
+
+        $format = match( $image->mimeType() ) {
+            'image/jpeg', 'image/jpg' => 'jpeg',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+            default => 'png',
+        };
+
+        return [
+            'schemaVersion' => 'nova-multimodal-embed-v1',
+            'taskType' => 'SINGLE_EMBEDDING',
+            'singleEmbeddingParams' => [
+                'embeddingPurpose' => $options['embeddingPurpose'] ?? 'GENERIC_INDEX',
+                'embeddingDimension' => $size ?? 3072,
+                'image' => [
+                    'detailLevel' => $options['detailLevel'] ?? 'STANDARD_IMAGE',
+                    'format' => $format,
+                    'source' => ['bytes' => $image->base64()],
+                ],
+            ],
+        ];
     }
 }

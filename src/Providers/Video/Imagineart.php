@@ -77,10 +77,9 @@ class Imagineart extends Base implements Imagine
             return $fields;
         }
 
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
         return array_filter( [
-            'reference_image_urls' => $this->urls( array_filter( $references, fn( $file ) => $file instanceof Image ) ),
-            'reference_audio_urls' => $this->urls( array_filter( $references, fn( $file ) => $file instanceof Audio ) ),
+            'reference_image_urls' => $this->urls( $this->refs( $media, Image::class ) ),
+            'reference_audio_urls' => $this->urls( $this->refs( $media, Audio::class ) ),
         ] );
     }
 }

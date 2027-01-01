@@ -6,7 +6,10 @@ use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Tools;
 use Aimeos\Prisma\Schema\Schema;
 use Aimeos\Prisma\Exceptions\BadRequestException;
+use Aimeos\Prisma\Exceptions\FailedException;
 use Aimeos\Prisma\Exceptions\NotImplementedException;
+use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Files\Image;
 use GuzzleHttp\Handler\MockHandler;
@@ -66,6 +69,93 @@ class BaseTest extends TestCase
                 $this->assertSame( 'Input files must be public HTTPS URLs', $e->getMessage() );
             }
         }
+    }
+
+
+    public function testBinaryResponse() : void
+    {
+        $binary = fn( Response $response, ?string $mimeType = null ) => $this->binaryResponse( $response, $mimeType );
+
+        $response = $binary->call( $this->provider(), new Response( 200, ['Content-Type' => 'audio/wav'], 'data' ), 'audio/mpeg' );
+        $this->assertSame( 'data', $response->binary() );
+        $this->assertSame( 'audio/wav', $response->mimeType() );
+        $this->assertSame( 'audio/mpeg', $binary->call( $this->provider(), new Response( 200, [], 'data' ), 'audio/mpeg' )->mimeType() );
+        $this->assertSame( 'text/plain', $binary->call( $this->provider(), new Response( 200, [], 'data' ) )->mimeType() );
+
+        $this->expectException( BadRequestException::class );
+        $binary->call( $this->provider(), new Response( 400, [], 'data' ) );
+    }
+
+
+    public function testBinaryResponseLimit() : void
+    {
+        $binary = fn( Response $response ) => $this->binaryResponse( $response );
+        $provider = $this->provider()->withMaxResponseSize( 4 );
+        $this->assertSame( 'data', $binary->call( $provider, new Response( 200, [], 'data' ) )->binary() );
+
+        $this->expectException( PrismaException::class );
+        $this->expectExceptionMessage( 'maximum allowed size of 4 bytes' );
+        $binary->call( $provider, new Response( 200, [], 'data!' ) );
+    }
+
+
+    public function testJson() : void
+    {
+        $json = fn( Response $response ) => $this->json( $response );
+        $this->assertSame( ['id' => 1], $json->call( $this->provider(), new Response( 200, [], '{"id":1}' ) ) );
+
+        // the status decides about the exception even if the body is valid JSON
+        $this->expectException( BadRequestException::class );
+        $this->expectExceptionMessage( 'refused' );
+        $json->call( $this->provider(), new Response( 400, [], '{"message":"refused"}' ) );
+    }
+
+
+    public function testApiKey() : void
+    {
+        $apiKey = fn( array $config ) => $this->apiKey( $config );
+        $this->assertSame( 'test', $apiKey->call( $this->provider(), ['api_key' => 'test'] ) );
+
+        $this->expectException( PrismaException::class );
+        $this->expectExceptionMessage( 'No API key' );
+        $apiKey->call( $this->provider(), [] );
+    }
+
+
+    #[TestWith( [null, [], 'No Test job ID in response'] )]
+    #[TestWith( ['', ['error' => ['message' => 'refused']], 'refused'] )]
+    #[TestWith( [42, ['message' => 'invalid'], 'invalid'] )]
+    public function testNewJobIdMissing( mixed $id, array $data, string $message ) : void
+    {
+        $newJobId = fn( mixed $id, array $data ) => $this->newJobId( $id, $data, 'Test' );
+        $this->assertSame( 'job-1', $newJobId->call( $this->provider(), 'job-1', $data ) );
+
+        $this->expectException( FailedException::class );
+        $this->expectExceptionMessage( $message );
+        $newJobId->call( $this->provider(), $id, $data );
+    }
+
+
+    public function testRefs() : void
+    {
+        $refs = fn( array $media, string $class = File::class ) => $this->refs( $media, $class );
+        $image = Image::fromBinary( 'PNG' );
+        $audio = Audio::fromBinary( 'MP3' );
+        $media = ['references' => ['a' => 'invalid', 'b' => $audio, 'c' => $image]];
+
+        $this->assertSame( [$audio, $image], $refs->call( $this->provider(), $media ) );
+        $this->assertSame( [$image], $refs->call( $this->provider(), $media, Image::class ) );
+        $this->assertSame( [], $refs->call( $this->provider(), [] ) );
+        $this->assertSame( [], $refs->call( $this->provider(), ['references' => $image] ) );
+    }
+
+
+    public function testUris() : void
+    {
+        $uris = fn( array $files ) => $this->uris( $files );
+        $files = ['a' => Image::fromUrl( 'https://example.com/a.png' ), 'b' => Image::fromBinary( 'PNG', 'image/png' )];
+
+        $this->assertSame( ['https://example.com/a.png', 'data:image/png;base64,' . base64_encode( 'PNG' )], $uris->call( $this->provider(), $files ) );
     }
 
 

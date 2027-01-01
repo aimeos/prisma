@@ -9,7 +9,7 @@ use Aimeos\Prisma\Contracts\Image\Imagine;
 use Aimeos\Prisma\Contracts\Image\Isolate;
 use Aimeos\Prisma\Contracts\Image\Uncrop;
 use Aimeos\Prisma\Contracts\Image\Upscale;
-use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -21,11 +21,7 @@ class Clipdrop extends Base
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'x-api-key', $this->config( $config, 'api_key' ) );
+        $this->header( 'x-api-key', $this->apiKey( $config ) );
         $this->baseUrl( 'https://clipdrop-api.co' );
     }
 
@@ -113,7 +109,7 @@ class Clipdrop extends Base
     protected function toFileResponse( ResponseInterface $response ) : FileResponse
     {
         if( $response->getStatusCode() === 406 ) {
-            throw new \Aimeos\Prisma\Exceptions\BadRequestException( $response->getReasonPhrase() );
+            throw new BadRequestException( $response->getReasonPhrase() );
         }
 
         $this->validate( $response );

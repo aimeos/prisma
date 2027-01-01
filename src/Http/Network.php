@@ -29,6 +29,7 @@ class Network
     private Resolver $resolver;
     private HandlerStack $default;
     private ?HandlerStack $stack = null;
+    private bool $custom = false;
     private bool $strict = true;
 
 
@@ -45,25 +46,26 @@ class Network
 
 
     /**
-     * Keeps the host restriction only because handler stacks contain closures and resolved
-     * addresses expire.
+     * Keeps the host restriction and if there was an own handler stack only, because handler
+     * stacks contain closures and resolved addresses expire.
      *
      * @return array<string, mixed> Properties to serialize
      */
     public function __serialize() : array
     {
-        return ['strict' => $this->strict];
+        return ['custom' => $this->custom, 'strict' => $this->strict];
     }
 
 
     /**
-     * Restores the host restriction.
+     * Restores the host restriction and if there was an own handler stack.
      *
      * @param array<string, mixed> $data Serialized properties
      */
     public function __unserialize( array $data ) : void
     {
         $this->__construct();
+        $this->custom = (bool) ( $data['custom'] ?? false );
         $this->strict = (bool) ( $data['strict'] ?? true );
     }
 
@@ -97,6 +99,17 @@ class Network
 
 
     /**
+     * Tests if others can send the same requests.
+     *
+     * @return bool TRUE for requests to public hosts without own handler stack, FALSE otherwise
+     */
+    public function public() : bool
+    {
+        return $this->strict && !$this->custom;
+    }
+
+
+    /**
      * Returns a copy using the given Guzzle handler stack.
      *
      * @param HandlerStack $stack Guzzle handler stack
@@ -107,6 +120,7 @@ class Network
         // copied, so later changes of the caller's stack don't affect this instance
         $network = clone $this;
         $network->stack = clone $stack;
+        $network->custom = true;
 
         return $network;
     }

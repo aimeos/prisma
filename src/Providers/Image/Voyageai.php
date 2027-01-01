@@ -3,8 +3,6 @@
 namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Contracts\Image\Vectorize;
-use Aimeos\Prisma\Exceptions\PrismaException;
-use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\VectorResponse;
 
@@ -13,13 +11,8 @@ class Voyageai extends Base implements Vectorize
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $this->header( 'Content-Type', 'application/json' );
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseurl( 'https://api.voyageai.com' );
+        $this->bearer( $config, 'https://api.voyageai.com' );
     }
 
 
@@ -47,10 +40,7 @@ class Voyageai extends Base implements Vectorize
 
         $response = $this->client()->post( 'v1/multimodalembeddings', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> $dataItems */
         $dataItems = $data['data'] ?? [];
@@ -59,9 +49,8 @@ class Voyageai extends Base implements Vectorize
 
         /** @var array<string, mixed> $usage */
         $usage = $data['usage'] ?? [];
-        $used = $usage['total_tokens'] ?? 0;
 
         return VectorResponse::fromVectors( $vectors )
-            ->withUsage( is_numeric( $used ) ? (float) $used : 0, $usage );
+            ->withUsage( $usage['total_tokens'] ?? 0, $usage );
     }
 }

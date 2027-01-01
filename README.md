@@ -613,8 +613,9 @@ Prisma::text()
 
 Set the maximum number of bytes read for a single provider response.
 
-Applies to JSON and SSE responses (default 64 MiB) per HTTP request, so each tool-loop turn
-has its own limit. File downloads are limited by `$file->maxSize( $bytes )` instead (`-1` for no limit).
+Applies to JSON and SSE responses and to files returned directly, e.g. generated speech (default
+64 MiB) per HTTP request, so each tool-loop turn has its own limit. Raise it for long audio or several
+large images because rejected responses may be billed already. File downloads are limited by `$file->maxSize( $bytes )` instead (`-1` for no limit).
 
 ```php
 public function withMaxResponseSize( int $bytes ) : self
@@ -1813,7 +1814,8 @@ public function transcribe( Audio $audio, ?string $lang = null, array $options =
 
 **Provider notes:**
 
-* AudioPod (also demix and denoise), ElevenLabs, Groq, Mistral: `fromUrl()` audio is fetched by the provider, so it sees the URL including signed tokens and can't reach internal hosts
+* AudioPod (also demix and denoise), Deepgram, ElevenLabs, Groq, Mistral: `fromUrl()` audio is fetched by the provider, so it sees the URL including signed tokens and can't reach internal hosts
+* Deepgram: only HTTPS URLs are passed on, files using `withInternalHosts()` or `withClientHandler()` are uploaded
 * Azure: see [Provider settings](#provider-settings) for endpoints
 * Meta: mono 16-bit PCM WAV at 16 or 24 kHz, up to 10 minutes; `$lang` is mapped to the `languageBias` name
 * OpenAI: `gpt-transcribe` returns no timestamped segments; use Groq or OpenRouter (segments), Deepgram (sentences) or ElevenLabs (words) for timestamps
@@ -1848,6 +1850,11 @@ internal hosts, call `withInternalHosts()` like for providers:
 ```php
 $image = Image::fromUrl( 'http://10.0.0.5/image.png' )->withInternalHosts();
 ```
+
+Providers can't fetch files using `withInternalHosts()` or `withClientHandler()` themselves, so their
+content is sent instead of the URL if the provider supports inline files. Result files keep their URL
+even if these methods have been called on the provider. If a result file is on an internal host, call
+`withInternalHosts()` on that file before passing it to another provider.
 
 The optional third argument of `fromUrl()`, `bool $strict = true`, does the same if `false`.
 
@@ -2102,6 +2109,8 @@ Prisma::image()
 * [Replicate FLUX.2 klein](https://replicate.com/black-forest-labs/flux-2-klein-4b/api) (any Replicate model via `model()`)
 * [xAI Grok Image](https://docs.x.ai/docs/guides/image-generations) ([Multi-image editing](https://docs.x.ai/developers/model-capabilities/images/multi-image-editing))
 * [Z.AI](https://docs.z.ai/api-reference/image/generate-image)
+
+*Note: Clipdrop, ModelsLab and Replicate only use the prompt and ignore reference images.*
 
 *Note: For the Azure MAI endpoint and deployment, see [Provider settings](#provider-settings) (default model: `MAI-Image-2.7`). Prisma maps `size` to `width` and `height` of at least 768 pixels each and accepts up to five JPEG or PNG reference images.*
 

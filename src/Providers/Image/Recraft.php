@@ -40,12 +40,7 @@ class Recraft extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://external.api.recraft.ai' ) );
+        $this->bearer( $config, 'https://external.api.recraft.ai' );
     }
 
 
@@ -203,8 +198,7 @@ class Recraft extends Base
     protected function request( string $endpoint, array $data ) : FileResponse
     {
         $response = $this->client()->post( 'v1/images/' . $endpoint, ['json' => $data] );
-        $this->validate( $response );
-        $result = $this->fromJson( $response );
+        $result = $this->json( $response );
         $entries = $result['data'] ?? ( isset( $result['image'] ) ? [$result['image']] : [] );
 
         if( !is_array( $entries ) || !$entries ) {
@@ -238,6 +232,6 @@ class Recraft extends Base
         }
 
         return $files->withMeta( $result )
-            ->withUsage( is_numeric( $result['credits'] ?? null ) ? (float) $result['credits'] : null );
+            ->withUsage( $result['credits'] ?? null );
     }
 }

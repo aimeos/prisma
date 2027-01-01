@@ -7,6 +7,12 @@ use Aimeos\Prisma\Responses\TextResponse;
 use Psr\Http\Message\ResponseInterface;
 
 
+/**
+ * Shared handling of audio transcriptions and their summaries.
+ *
+ * @phpstan-require-extends \Aimeos\Prisma\Providers\Base
+ * @phpstan-require-implements \Aimeos\Prisma\Contracts\Audio\Transcribe
+ */
 trait HandlesAudioTranscription
 {
     /**
@@ -35,9 +41,7 @@ trait HandlesAudioTranscription
             ]
         ];
         $response = $this->client()->post( $endpoint, ['json' => $request] );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> */
         $choices = $data['choices'] ?? [];
@@ -55,13 +59,8 @@ trait HandlesAudioTranscription
             $texts[] = is_string( $content ) ? $content : '';
         }
 
-        $totalTokens = $usage['total_tokens'] ?? null;
-
         return TextResponse::fromTexts( $texts )
-            ->withUsage(
-                is_numeric( $totalTokens ) ? (float) $totalTokens : null,
-                $usage,
-            );
+            ->withUsage( $usage['total_tokens'] ?? null, $usage );
     }
 
 
@@ -102,10 +101,9 @@ trait HandlesAudioTranscription
         $format = $options['response_format'] ?? 'json';
 
         if( !str_contains( $format, 'json' ) ) {
-            return TextResponse::fromText( $response->getBody()->getContents() );
+            return TextResponse::fromText( $this->readBody( $response ) );
         }
 
-        /** @var array<string, mixed> */
         $data = $this->fromJson( $response );
 
         $text = $data['text'] ?? null;
@@ -115,13 +113,9 @@ trait HandlesAudioTranscription
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
-        $totalTokens = $usage['total_tokens'] ?? null;
 
         return TextResponse::fromText( is_string( $text ) ? $text : null )
             ->withStructured( $segments )
-            ->withUsage(
-                is_numeric( $totalTokens ) ? (float) $totalTokens : null,
-                $usage,
-            );
+            ->withUsage( $usage['total_tokens'] ?? null, $usage );
     }
 }
