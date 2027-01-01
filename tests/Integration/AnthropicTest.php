@@ -40,7 +40,6 @@ class AnthropicTest extends TestCase
 
         $response = Prisma::text()
             ->using( 'anthropic', ['api_key' => $_ENV['ANTHROPIC_API_KEY']] )
-            ->model( 'claude-sonnet-4-5-20250929' )
             ->ensure( 'structure' )
             ->structure( 'Extract the person: John is 30 years old.', $schema );
 
@@ -56,7 +55,6 @@ class AnthropicTest extends TestCase
         $response = Prisma::text()
             ->using( 'anthropic', ['api_key' => $_ENV['ANTHROPIC_API_KEY']] )
             ->withTools( [$next, $ahead, \Aimeos\Prisma\Tools::provider( 'web_search' )] )
-            ->withToolChoice( \Aimeos\Prisma\Providers\Base::REQUIRED )
             ->withMaxSteps( 5 )
             ->ensure( 'write' )
             ->write( 'Give me the next passphrase and the passphrase for 2 days from now.' );

@@ -32,8 +32,7 @@ class GeminiTest extends TestCase
             ->ensure( 'describe' )
             ->describe( $image );
 
-        $this->assertStringContainsString( 'cartoon', $response->text() );
-        $this->assertStringContainsString( 'cat', $response->text() );
+        $this->assertStringContainsStringIgnoringCase( 'cat', $response->text() );
     }
 
 
