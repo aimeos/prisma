@@ -64,9 +64,26 @@ class FileRequestsTest extends TestCase
     }
 
 
+    public function testAdobeDownloadsFileOnce() : void
+    {
+        $mock = $this->files( $this->png() );
+        $file = Image::fromUrl( 'https://8.8.8.8/a' )->withClientHandler( HandlerStack::create( $mock ) );
+
+        $this->prisma( 'image', 'adobe', ['api_key' => 'test', 'client_id' => 'client'] )
+            ->response( ['images' => [['id' => 'upload-1']]] );
+        $this->response( ['statusUrl' => 'https://firefly-api.adobe.io/v3/status/job'], [], 202 );
+
+        $this->provider()->repaint( $file, 'Edit' );
+
+        $this->assertSame( 1, $mock->count() );
+        $this->assertCount( 2, $this->requests() );
+        $this->assertSame( 'image/png', $this->requests()[0]->getHeaderLine( 'Content-Type' ) );
+    }
+
+
     public function testBedrockDownloadsVideoOnce() : void
     {
-        $mock = $this->files( pack( 'N', 24 ) . 'ftypmp42' . pack( 'N', 0 ) . 'mp42isom' . str_repeat( "\0", 70000 ) );
+        $mock = $this->files( $this->mp4( 70000 ) );
         $file = Video::fromUrl( 'https://8.8.8.8/a' )->withClientHandler( HandlerStack::create( $mock ) );
 
         $this->prisma( 'video', 'bedrock', ['api_key' => 'test'] )
@@ -119,6 +136,38 @@ class FileRequestsTest extends TestCase
     }
 
 
+    public function testGeminiDownloadsLargeFileOnce() : void
+    {
+        // videos larger than 14 MiB are uploaded
+        $mock = $this->files( $this->mp4( 15 * 1024 * 1024 ) );
+        $file = Video::fromUrl( 'https://8.8.8.8/a' )->withClientHandler( HandlerStack::create( $mock ) );
+        $url = 'https://generativelanguage.googleapis.com/';
+
+        $this->prisma( 'video', 'gemini', ['api_key' => 'test'] )
+            ->response( '', ['X-Goog-Upload-URL' => $url . 'upload/v1beta/files?upload_id=1'] );
+        $this->response( ['file' => ['name' => 'files/abc', 'uri' => $url . 'v1beta/files/abc', 'state' => 'ACTIVE']] );
+        $this->response( ['candidates' => [['content' => ['parts' => [['text' => 'a cat']]]]]] );
+
+        $this->assertSame( 'a cat', $this->provider()->describe( $file )->text() );
+        $this->assertSame( 1, $mock->count() );
+        $this->assertSame( 'video/mp4', $this->requests()[0]->getHeaderLine( 'X-Goog-Upload-Header-Content-Type' ) );
+    }
+
+
+    public function testLumaDownloadsVideoOnce() : void
+    {
+        $mock = $this->files( $this->mp4( 70000 ) );
+        $file = Video::fromUrl( 'https://8.8.8.8/a' )->withClientHandler( HandlerStack::create( $mock ) );
+
+        $this->prisma( 'video', 'luma', ['api_key' => 'test'] )
+            ->response( ['id' => 'generation-1'], [], 201 )
+            ->repaint( $file, 'Add snow' );
+
+        $this->assertSame( 1, $mock->count() );
+        $this->assertPrismaRequest( fn( $request ) => $this->assertMatchesRegularExpression( '#"media_type":"video\\\\?/mp4"#', (string) $request->getBody() ) );
+    }
+
+
     public function testStreamDetectsMimeType() : void
     {
         $mock = $this->files( $png = $this->png() );
@@ -156,6 +205,12 @@ class FileRequestsTest extends TestCase
     private function files( string $content ) : MockHandler
     {
         return new MockHandler( [new Response( 200, [], $content ), new Response( 200, [], $content )] );
+    }
+
+
+    private function mp4( int $bytes ) : string
+    {
+        return pack( 'N', 24 ) . 'ftypmp42' . pack( 'N', 0 ) . 'mp42isom' . str_repeat( "\0", $bytes );
     }
 
 
