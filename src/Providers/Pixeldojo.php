@@ -59,9 +59,7 @@ abstract class Pixeldojo extends Base implements Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'jobs/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $status = $data['status'] ?? null;
 
             $result->withMeta( array_diff_key( $data, ['output' => null] ) );
@@ -103,15 +101,8 @@ abstract class Pixeldojo extends Base implements Resume
             'headers' => ['Idempotency-Key' => bin2hex( random_bytes( 16 ) )],
             'json' => $input,
         ] );
-        $this->validate( $response );
+        $data = $this->json( $response );
 
-        $data = $this->fromJson( $response );
-        $id = $data['jobId'] ?? null;
-
-        if( !is_string( $id ) || $id === '' ) {
-            throw new FailedException( $this->errorMessage( $data ) ?: 'No PixelDojo job ID in response' );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['jobId'] ?? null, $data, 'PixelDojo' ) );
     }
 }

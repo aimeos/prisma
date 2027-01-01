@@ -5,7 +5,6 @@ namespace Aimeos\Prisma\Providers\Audio;
 use Aimeos\Prisma\Contracts\Audio\Revoice;
 use Aimeos\Prisma\Contracts\Audio\Speak;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -18,11 +17,7 @@ class Murf extends Base implements Revoice, Speak
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'api-key', $this->config( $config, 'api_key' ) );
+        $this->header( 'api-key', $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.murf.ai' ) );
         $this->streamUrl = $this->config( $config, 'stream_url', 'https://api.murf.ai/v1/speech/stream' );
     }
@@ -35,9 +30,7 @@ class Murf extends Base implements Revoice, Speak
         $request = $this->payload( ['voice_id' => $voice] + $allowed, ['file' => $audio] );
         $response = $this->client()->post( '/v1/voice-changer/convert', ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        if( !is_string( $url = $this->fromJson( $response )['audio_file'] ?? null ) || $url === '' ) {
+        if( !is_string( $url = $this->json( $response )['audio_file'] ?? null ) || $url === '' ) {
             throw new FailedException( 'No audio in Murf response' );
         }
 
@@ -57,9 +50,6 @@ class Murf extends Base implements Revoice, Speak
         $request = ['voiceId' => $selected, 'text' => $text, 'model' => $model] + $allowed + ['format' => 'MP3'];
         $response = $this->client()->post( $this->streamUrl, ['json' => $request] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 }

@@ -84,7 +84,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
     {
         [$media, $options] = $this->repaintArguments( $media, $options );
 
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+        $references = $this->refs( $media );
         $media = array_merge( [['type' => 'reference_video', 'url' => $video->uri()]], $this->references( $references ) );
 
         return $this->submit( $this->request( $prompt, $media, $options ) );
@@ -117,19 +117,11 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
             'headers' => ['X-DashScope-Async' => 'enable'],
             'json' => $request,
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<string, mixed> $output */
         $output = is_array( $data['output'] ?? null ) ? $data['output'] : [];
-        $id = $output['task_id'] ?? null;
 
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $data['message'] ?? null );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $output['task_id'] ?? null, $data, 'Alibaba' ) );
     }
 
 
@@ -190,7 +182,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
             return $mapped;
         }
 
-        return $this->references( is_array( $media['references'] ?? null ) ? $media['references'] : [] );
+        return $this->references( $this->refs( $media ) );
     }
 
 
@@ -204,10 +196,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'api/v1/tasks/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             /** @var array<string, mixed> $output */
             $output = is_array( $data['output'] ?? null ) ? $data['output'] : [];
@@ -226,14 +215,7 @@ class Alibaba extends Base implements Cancel, Describe, Extend, Imagine, Repaint
                 return false;
             }
 
-            $url = $output['video_url'] ?? null;
-
-            if( !is_string( $url ) || $url === '' ) {
-                $this->videoFailed();
-            }
-
-            $result->addUrl( $url, Video::class, 'video/mp4' );
-            return true;
+            return $this->addVideos( $result, $output['video_url'] ?? null );
         };
     }
 

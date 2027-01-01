@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers\Audio;
 
 use Aimeos\Prisma\Contracts\Audio\Speak;
 use Aimeos\Prisma\Contracts\Audio\Transcribe;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -16,12 +15,8 @@ class Deepgram extends Base implements Speak, Transcribe
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $this->header( 'Content-Type', 'application/json' );
-        $this->header( 'Authorization', 'Token ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Token ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.deepgram.com' ) );
     }
 
@@ -35,10 +30,7 @@ class Deepgram extends Base implements Speak, Transcribe
 
         $response = $this->client()->post( '/v1/speak?' . http_build_query( $params ), ['json' => ['text' => $text]] );
 
-        $this->validate( $response );
-
-        $mimetype = $response->getHeaderLine( 'Content-Type' ) ?: 'audio/mpeg';
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimetype );
+        return $this->binaryResponse( $response, 'audio/mpeg' );
     }
 
 
@@ -59,17 +51,28 @@ class Deepgram extends Base implements Speak, Transcribe
             'utterances', 'utt_split', 'version', 'mip_opt_out'
         ] );
 
-        $response = $this->client()->post( '/v1/listen?' . http_build_query( $params ), [
+        // Deepgram can only fetch public files, others are uploaded
+        $url = $audio->urlOnly() && str_starts_with( (string) $audio->publicUrl(), 'https://' ) ? $audio->url() : null;
+        $response = $this->client()->post( '/v1/listen?' . http_build_query( $params ), $url ? ['json' => ['url' => $url]] : [
             'headers' => [
-                'Content-Type' => $audio->mimetype() ?: 'audio/mpeg'
+                'Content-Type' => $audio->mimeType() ?: 'audio/mpeg'
             ],
             'body' => $audio->binary()
         ] );
 
-        $this->validate( $response );
+        return $this->toTextResponse( $response );
+    }
 
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+
+    /**
+     * Converts the Deepgram transcription into a text response.
+     *
+     * @param ResponseInterface $response HTTP response
+     * @return TextResponse Transcript with its sentences as structured data
+     */
+    protected function toTextResponse( ResponseInterface $response ) : TextResponse
+    {
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> */
         $results = $data['results'] ?? [];

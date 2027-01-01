@@ -60,10 +60,7 @@ class Meta extends Base implements Describe, Transcribe
             'multipart' => $payload,
         ] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<int, array<string, mixed>> */
         $turns = $data['turns'] ?? [];

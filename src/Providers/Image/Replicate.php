@@ -63,10 +63,7 @@ class Replicate extends Base implements Cancel, Imagine, Resume
             'json' => ['input' => $input],
         ] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         return $this->toFileResponse( $data, $this->formatMime( $input['output_format'] ?? null ) );
     }
@@ -145,10 +142,7 @@ class Replicate extends Base implements Cancel, Imagine, Resume
 
             $response = $this->client()->get( $uri, ['allow_redirects' => false] );
 
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $fr->withMeta( array_diff_key( $data, ['output' => null] ) );
 
             if( !$this->completed( $data ) ) {

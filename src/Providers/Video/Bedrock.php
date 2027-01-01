@@ -167,7 +167,6 @@ class Bedrock extends Base implements Describe, Imagine, Resume
      */
     protected function textResponse( ResponseInterface $response ) : TextResponse
     {
-        /** @var array<string, mixed> $data */
         $data = $this->fromJson( $response );
         /** @var array<string, mixed> $output */
         $output = is_array( $data['output'] ?? null ) ? $data['output'] : [];

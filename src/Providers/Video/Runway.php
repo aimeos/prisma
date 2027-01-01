@@ -84,17 +84,9 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
         $response = $this->client()->post( $path, [
             'json' => $request,
         ] );
-        $this->validate( $response );
+        $data = $this->json( $response );
 
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
-        $id = $data['id'] ?? null;
-
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $data['error'] ?? null );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['id'] ?? null, $data, 'Runway' ) );
     }
 
 
@@ -143,11 +135,7 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
      */
     protected function repaintKeyframes( array $media, array $options ) : array
     {
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-        $images = array_slice( array_values( array_filter(
-            $references,
-            fn( mixed $item ) => $item instanceof Image
-        ) ), 0, 5 );
+        $images = array_slice( $this->refs( $media, Image::class ), 0, 5 );
 
         if( empty( $images ) ) {
             return [];
@@ -255,10 +243,7 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'v1/tasks/' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $result->withMeta( $data );
             $status = $data['status'] ?? null;
 
@@ -270,17 +255,7 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
                 return false;
             }
 
-            foreach( is_array( $data['output'] ?? null ) ? $data['output'] : [] as $url ) {
-                if( is_string( $url ) && $url !== '' ) {
-                    $result->addUrl( $url, Video::class, 'video/mp4' );
-                }
-            }
-
-            if( $result->empty() ) {
-                $this->videoFailed();
-            }
-
-            return true;
+            return $this->addVideos( $result, $data['output'] ?? null );
         };
     }
 

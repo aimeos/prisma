@@ -198,8 +198,7 @@ class Recraft extends Base
     protected function request( string $endpoint, array $data ) : FileResponse
     {
         $response = $this->client()->post( 'v1/images/' . $endpoint, ['json' => $data] );
-        $this->validate( $response );
-        $result = $this->fromJson( $response );
+        $result = $this->json( $response );
         $entries = $result['data'] ?? ( isset( $result['image'] ) ? [$result['image']] : [] );
 
         if( !is_array( $entries ) || !$entries ) {
@@ -233,6 +232,6 @@ class Recraft extends Base
         }
 
         return $files->withMeta( $result )
-            ->withUsage( is_numeric( $result['credits'] ?? null ) ? (float) $result['credits'] : null );
+            ->withUsage( $result['credits'] ?? null );
     }
 }

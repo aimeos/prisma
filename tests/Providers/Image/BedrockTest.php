@@ -2,6 +2,7 @@
 
 namespace Tests\Providers\Image;
 
+use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Files\Image;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
@@ -170,6 +171,64 @@ class BedrockTest extends TestCase
         } );
 
         $this->assertEquals( [[0.1, 0.2, 0.3]], $response->vectors() );
+    }
+
+
+    public function testVectorizeChunks() : void
+    {
+        $prisma = $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] );
+
+        for( $i = 0; $i < 17; $i++ ) {
+            $this->response( ['embedding' => [(float) $i]] );
+        }
+
+        $response = $prisma->provider()->model( 'amazon.titan-embed-image-v1' )
+            ->vectorize( array_fill( 0, 17, Image::fromBinary( 'PNG', 'image/png' ) ) );
+
+        $this->assertCount( 17, $this->requests() );
+        $this->assertEquals( array_map( fn( $i ) => [(float) $i], range( 0, 16 ) ), $response->vectors() );
+    }
+
+
+    public function testVectorizeChunksLimit() : void
+    {
+        $prisma = $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] );
+        $this->response( ['message' => 'Invalid image'], [], 400 );
+
+        for( $i = 0; $i < 16; $i++ ) {
+            $this->response( ['embedding' => [(float) $i]] );
+        }
+
+        try {
+            $prisma->provider()->vectorize( array_fill( 0, 17, Image::fromBinary( 'PNG', 'image/png' ) ) );
+            $this->fail( 'No exception for a rejected image' );
+        } catch( BadRequestException ) {
+            // the second chunk isn't sent before the first one is done
+            $this->assertCount( 16, $this->requests() );
+        }
+    }
+
+
+    public function testVectorizeMissing() : void
+    {
+        $response = $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] )
+            ->response( json_encode( ['embeddings' => []] ) )
+            ->ensure( 'vectorize' )
+            ->vectorize( [Image::fromBinary( 'PNG', 'image/png' )] );
+
+        $this->assertSame( [null], $response->vectors() );
+    }
+
+
+    public function testVectorizeMissingTitan() : void
+    {
+        $response = $this->prisma( 'image', 'bedrock', ['api_key' => 'test'] )
+            ->response( json_encode( ['embedding' => null] ) )
+            ->ensure( 'vectorize' )
+            ->model( 'amazon.titan-embed-image-v1' )
+            ->vectorize( [Image::fromBinary( 'PNG', 'image/png' )] );
+
+        $this->assertSame( [null], $response->vectors() );
     }
 
 

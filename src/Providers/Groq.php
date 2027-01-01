@@ -4,6 +4,7 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
+use Aimeos\Prisma\Schema\Schema;
 
 
 class Groq extends Base
@@ -85,7 +86,7 @@ class Groq extends Base
      * @param \Aimeos\Prisma\Schema\Schema $schema Tool parameter schema
      * @return array<string, mixed> Tool parameter definition
      */
-    protected function toolParameters( \Aimeos\Prisma\Schema\Schema $schema ) : array
+    protected function toolParameters( Schema $schema ) : array
     {
         $params = $this->openaiToolParameters( $schema );
 

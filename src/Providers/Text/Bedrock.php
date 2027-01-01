@@ -75,8 +75,8 @@ class Bedrock extends BedrockBase implements Stream, Structure, Vectorize, Write
 
                 /** @var array<int, array{embedding?: array<int, float>}> $embeddings */
                 $embeddings = $data['embeddings'] ?? [];
-                /** @var array<int, float> $embedding */
-                $embedding = $nova ? ( $embeddings[0]['embedding'] ?? [] ) : ( $data['embedding'] ?? [] );
+                /** @var array<int, float>|null $embedding */
+                $embedding = $nova ? ( $embeddings[0]['embedding'] ?? null ) : ( $data['embedding'] ?? null );
                 $vectors[$index] = $embedding;
                 $used += $this->tokens( $data, ['inputTextTokenCount'] ) ?? 0;
             }

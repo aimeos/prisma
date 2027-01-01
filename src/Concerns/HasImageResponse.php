@@ -8,6 +8,11 @@ use Aimeos\Prisma\Responses\FileResponse;
 use Psr\Http\Message\ResponseInterface;
 
 
+/**
+ * Shared handling of responses with generated images.
+ *
+ * @phpstan-require-extends \Aimeos\Prisma\Providers\Base
+ */
 trait HasImageResponse
 {
     /**
@@ -19,10 +24,7 @@ trait HasImageResponse
      */
     protected function toFileResponse( ResponseInterface $response, string $used = 'total_tokens' ) : FileResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $result */
-        $result = $this->fromJson( $response );
+        $result = $this->json( $response );
         $files = $this->fileResponse();
 
         /** @var array<int, array<string, mixed>> $dataItems */
@@ -46,8 +48,7 @@ trait HasImageResponse
 
         /** @var array<string, mixed> $usage */
         $usage = $result['usage'] ?? [];
-        $units = $usage[$used] ?? null;
 
-        return $files->withUsage( is_numeric( $units ) ? (float) $units : null, $usage )->withMeta( $meta );
+        return $files->withUsage( $usage[$used] ?? null, $usage )->withMeta( $meta );
     }
 }

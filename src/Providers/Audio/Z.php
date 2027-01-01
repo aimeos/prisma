@@ -17,18 +17,14 @@ class Z extends Base implements Transcribe
 
         $response = $this->client()->post( 'api/paas/v4/audio/transcriptions', ['multipart' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
-        $used = $usage['total_tokens'] ?? null;
 
         $text = $data['text'] ?? '';
 
         return TextResponse::fromText( is_string( $text ) ? $text : '' )
-            ->withUsage( is_numeric( $used ) ? (float) $used : null, $usage );
+            ->withUsage( $usage['total_tokens'] ?? null, $usage );
     }
 }

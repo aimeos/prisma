@@ -263,13 +263,12 @@ trait OpenaiApi
 
         /** @var array<string, mixed> $usage */
         $usage = $data['usage'] ?? [];
-        $used = $usage['total_tokens'] ?? 0;
 
         $meta = $data;
         unset( $meta['data'], $meta['usage'] );
 
         return \Aimeos\Prisma\Responses\VectorResponse::fromVectors( $vectors )
-            ->withUsage( is_numeric( $used ) ? (float) $used : 0, $usage )
+            ->withUsage( $usage['total_tokens'] ?? 0, $usage )
             ->withMeta( $meta );
     }
 

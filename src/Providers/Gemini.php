@@ -4,7 +4,7 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Exceptions\RateLimitException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\TextResponse;
 use GuzzleHttp\Psr7\Request;
@@ -31,11 +31,7 @@ class Gemini extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'x-goog-api-key', $this->config( $config, 'api_key' ) );
+        $this->header( 'x-goog-api-key', $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://generativelanguage.googleapis.com' ) );
         $this->pollTimeout( $config );
     }
@@ -50,7 +46,7 @@ class Gemini extends Base
      */
     protected function content( string $prompt, array $files ) : array
     {
-        $parts = array_map( fn( \Aimeos\Prisma\Files\File $file ) => [
+        $parts = array_map( fn( File $file ) => [
             'inlineData' => [
                 'data' => $file->base64(),
                 'mimeType' => $file->mimeType()
@@ -384,7 +380,7 @@ class Gemini extends Base
             {
                 /** @var array<int, array<string, mixed>> $details */
                 $details = is_array( $json['error']['details'] ?? null ) ? $json['error']['details'] : [];
-                throw ( new \Aimeos\Prisma\Exceptions\RateLimitException( $error ) )
+                throw ( new RateLimitException( $error ) )
                     ->withRetryAfter( $this->retryDelay( $details ) ?? $this->retryHeader( $response ) );
             }
 
@@ -433,16 +429,13 @@ class Gemini extends Base
             'generationConfig' => ['responseModalities' => ['TEXT']] + $config,
         ]] );
 
-        $this->validate( $result );
-
-        $data = $this->fromJson( $result );
+        $data = $this->json( $result );
         $candidate = is_array( $data['candidates'][0] ?? null ) ? $data['candidates'][0] : [];
         $texts = $this->candidateTexts( [$candidate] );
         $usage = is_array( $data['usageMetadata'] ?? null ) ? $data['usageMetadata'] : [];
-        $used = $usage['totalTokenCount'] ?? null;
 
         return $response->add( $texts ? implode( '', $texts ) : null )
-            ->withUsage( is_numeric( $used ) ? (float) $used : null, $usage )
+            ->withUsage( $usage['totalTokenCount'] ?? null, $usage )
             ->withMeta( is_array( $candidate['metadata'] ?? null ) ? $candidate['metadata'] : [] );
     }
 
@@ -519,9 +512,7 @@ class Gemini extends Base
     private function state( string $name ) : ?string
     {
         $response = $this->client()->get( 'v1beta/' . $name );
-        $this->validate( $response );
-
-        $state = $this->fromJson( $response )['state'] ?? null;
+        $state = $this->json( $response )['state'] ?? null;
 
         if( $state === 'FAILED' ) {
             throw new FailedException( 'Gemini failed to process the uploaded file' );

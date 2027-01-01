@@ -27,12 +27,12 @@ class Mistral extends Base implements Describe, Transcribe
         $allowed = $this->allowed( $options, ['temperature', 'timestamp_granularities', 'diarize'] );
 
         $request = [
-            'file_url' => $audio->url(),
+            'file_url' => $audio->publicUrl(),
             'language' => $lang ?: null,
             'model' => $this->modelName( 'voxtral-mini-transcribe-3-0' ),
         ] + $allowed + ['timestamp_granularities' => 'segment'];
 
-        $request = $this->payload( $request, ['file' => $audio->url() ? null : $audio] );
+        $request = $this->payload( $request, ['file' => $audio->publicUrl() ? null : $audio] );
         $response = $this->client()->post( 'v1/audio/transcriptions', ['multipart' => $request] );
 
         return $this->toTextResponse( $response );
@@ -41,22 +41,18 @@ class Mistral extends Base implements Describe, Transcribe
 
     protected function toTextResponse( ResponseInterface $response ) : TextResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
 
         $text = $data['text'] ?? '';
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
-        $totalTokens = $usage['total_tokens'] ?? 0;
 
         /** @var array<int, array<string, mixed>> */
         $segments = $data['segments'] ?? [];
 
         return TextResponse::fromText( is_string( $text ) ? $text : '' )
-            ->withUsage( is_numeric( $totalTokens ) ? (float) $totalTokens : 0, $usage )
+            ->withUsage( $usage['total_tokens'] ?? 0, $usage )
             ->withStructured( $segments );
     }
 }

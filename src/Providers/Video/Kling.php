@@ -113,9 +113,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
     {
         return function( FileResponse $result ) use ( $id ) : bool {
             $response = $this->client()->get( 'tasks?task_ids=' . rawurlencode( $id ) );
-            $this->validate( $response );
-
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             /** @var array<string, mixed> $task */
             $task = is_array( $data['data'][0] ?? null ) ? $data['data'][0] : [];
             $result->withMeta( $task );
@@ -129,17 +127,9 @@ class Kling extends Base implements Imagine, Repaint, Resume
                 return false;
             }
 
-            foreach( is_array( $task['outputs'] ?? null ) ? $task['outputs'] : [] as $output ) {
-                if( ( $output['type'] ?? null ) === 'video' && is_string( $output['url'] ?? null ) && $output['url'] !== '' ) {
-                    $result->addUrl( $output['url'], Video::class, 'video/mp4' );
-                }
-            }
+            $videos = array_filter( (array) ( $task['outputs'] ?? [] ), fn( $item ) => is_array( $item ) && ( $item['type'] ?? null ) === 'video' );
 
-            if( $result->empty() ) {
-                $this->videoFailed();
-            }
-
-            return true;
+            return $this->addVideos( $result, array_column( $videos, 'url' ) );
         };
     }
 
@@ -154,7 +144,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
     {
         $images = $videos = [];
 
-        foreach( is_array( $media['references'] ?? null ) ? $media['references'] : [] as $reference )
+        foreach( $this->refs( $media ) as $reference )
         {
             // IDs are required for multiple references of the same type, e.g. @image_1 in the prompt
             if( $reference instanceof Image && count( $images ) < 10 ) {
@@ -211,16 +201,9 @@ class Kling extends Base implements Imagine, Repaint, Resume
         $response = $this->client()->post( $path, [
             'json' => array_filter( $request ),
         ] );
-        $this->validate( $response );
+        $data = $this->json( $response );
 
-        $data = $this->fromJson( $response );
-        $id = $data['data']['id'] ?? null;
-
-        if( !is_string( $id ) || $id === '' ) {
-            $this->videoFailed( $data['message'] ?? null );
-        }
-
-        return $this->resume( $id );
+        return $this->resume( $this->newJobId( $data['data']['id'] ?? null, $data, 'Kling' ) );
     }
 
 

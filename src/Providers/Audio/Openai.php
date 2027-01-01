@@ -42,10 +42,7 @@ class Openai extends Base implements Describe, Speak, Transcribe
         $response = $this->client()->post( 'v1/chat/completions', [
             'json' => $this->speechRequest( $text, $voice ?: 'alloy', $format, $options ),
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $audio = $data['choices'][0]['message']['audio']['data'] ?? null;
 
         if( !is_string( $audio ) || $audio === '' ) {
@@ -54,10 +51,9 @@ class Openai extends Base implements Describe, Speak, Transcribe
 
         /** @var array<string, mixed> $usage */
         $usage = $data['usage'] ?? [];
-        $used = $usage['total_tokens'] ?? 0;
 
         return FileResponse::fromBase64( $audio, self::FORMATS[$format][1] )
-            ->withUsage( is_numeric( $used ) ? (float) $used : 0, $usage )
+            ->withUsage( $usage['total_tokens'] ?? 0, $usage )
             ->withMeta( ['id' => $data['id'] ?? ''] );
     }
 

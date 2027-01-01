@@ -9,9 +9,10 @@ use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Http\Network;
 use Aimeos\Prisma\Http\Resolver;
+use Aimeos\Prisma\Responses\FileResponse;
 use GuzzleHttp\Exception\RequestException;
-use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\FnStream;
@@ -19,8 +20,8 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Tests\Http\CurlMock;
 use Psr\Http\Message\RequestInterface;
+use Tests\Http\CurlMock;
 
 
 class FileTest extends TestCase
@@ -116,6 +117,49 @@ class FileTest extends TestCase
     {
         $this->assertSame( 'https://example.com/a.txt', File::fromUrl( 'https://example.com/a.txt' )->uri() );
         $this->assertSame( 'data:text/plain;base64,aGVsbG8=', File::fromBinary( 'hello', 'text/plain' )->uri() );
+    }
+
+
+    public function testUriNotPublic() : void
+    {
+        $handler = $this->handler( new Response( 200, [], 'hello' ), new Response( 200, [], 'hello' ) );
+        $internal = File::fromUrl( 'https://10.0.0.5/a.txt', 'text/plain' )->withClientHandler( $handler )->withInternalHosts();
+        $handled = File::fromUrl( 'https://8.8.8.8/a.txt', 'text/plain' )->withClientHandler( $handler );
+
+        // providers can't fetch these files
+        $this->assertSame( 'data:text/plain;base64,aGVsbG8=', $internal->uri() );
+        $this->assertSame( 'data:text/plain;base64,aGVsbG8=', $handled->uri() );
+        $this->assertSame( 'aGVsbG8=', $internal->source() );
+        $this->assertSame( 'aGVsbG8=', $handled->source() );
+    }
+
+
+    public function testPublicUrl() : void
+    {
+        $url = 'https://example.com/a.txt';
+
+        $this->assertSame( $url, File::fromUrl( $url )->publicUrl() );
+        $this->assertNull( File::fromUrl( $url )->withInternalHosts()->publicUrl() );
+        $this->assertNull( File::fromUrl( $url )->withClientHandler( new HandlerStack() )->publicUrl() );
+        $this->assertSame( $url, File::fromUrl( $url )->withInternalHosts()->withInternalHosts( false )->publicUrl() );
+        $this->assertNull( File::fromBinary( 'hello', 'text/plain' )->publicUrl() );
+    }
+
+
+    public function testPublicUrlOfResult() : void
+    {
+        $url = 'https://example.com/a.txt';
+        $network = ( new Network() )->withInternalHosts()->withHandler( new HandlerStack() );
+        $file = fn() => FileResponse::fromFiles( [] )->withNetwork( $network )->addUrl( $url )->first();
+
+        // the network of the provider doesn't say anything about the URL
+        $this->assertSame( $url, $file()->publicUrl() );
+        $this->assertSame( $url, $file()->uri() );
+        $this->assertSame( $url, unserialize( serialize( $file() ) )->publicUrl() );
+
+        // explicitly configured for the file
+        $this->assertNull( $file()->withInternalHosts()->publicUrl() );
+        $this->assertNull( $file()->withClientHandler( new HandlerStack() )->publicUrl() );
     }
 
 
@@ -438,6 +482,20 @@ class FileTest extends TestCase
         $this->assertInstanceOf( File::class, $copy );
         $copy->withClientHandler( $this->handler( new Response( 200, [], 'hello' ) ) );
         $this->assertSame( 'hello', $copy->binary() );
+    }
+
+
+    public function testSerializeKeepsPrivateUrl() : void
+    {
+        $file = File::fromUrl( 'https://8.8.8.8/a.txt', 'text/plain' )
+            ->withClientHandler( $this->handler( new Response( 200, [], 'hello' ) ) );
+        $file->binary();
+
+        // queued more than once, e.g. for a retry
+        $copy = unserialize( serialize( unserialize( serialize( $file ) ) ) );
+
+        $this->assertNull( $copy->publicUrl() );
+        $this->assertSame( 'data:text/plain;base64,aGVsbG8=', $copy->uri() );
     }
 
 

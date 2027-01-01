@@ -3,7 +3,6 @@
 namespace Aimeos\Prisma\Providers\Text;
 
 use Aimeos\Prisma\Contracts\Text\Translate;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\TextResponse;
 
@@ -12,12 +11,8 @@ class Deepl extends Base implements Translate
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $this->header( 'Content-Type', 'application/json' );
-        $this->header( 'Authorization', 'DeepL-Auth-Key ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'DeepL-Auth-Key ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api-free.deepl.com' ) );
     }
 
@@ -43,9 +38,7 @@ class Deepl extends Base implements Translate
 
         $response = $this->client()->post( '/v2/translate', ['json' => $payload] );
 
-        $this->validate( $response );
-
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<int, array<string, mixed>> $translations */
         $translations = $data['translations'] ?? [];
         $translated = array_map( fn( $item ) => $item['text'] ?? '', $translations );

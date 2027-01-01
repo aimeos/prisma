@@ -25,10 +25,7 @@ class Hydracept extends Base implements Imagine
 
         $input += is_numeric( $options['duration'] ?? null ) ? ['durationSeconds' => (int) round( (float) $options['duration'] )] : [];
 
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-        $images = array_filter( $references, fn( mixed $file ) : bool => $file instanceof Image );
-
-        if( $encoded = $this->referenceImages( $images ) ) {
+        if( $encoded = $this->referenceImages( $this->refs( $media, Image::class ) ) ) {
             $input['referenceImages'] = $encoded;
         }
 

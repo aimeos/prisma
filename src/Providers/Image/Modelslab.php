@@ -36,11 +36,7 @@ class Modelslab extends Base implements Imagine, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->apiKey = $this->config( $config, 'api_key' );
+        $this->apiKey = $this->apiKey( $config );
         $this->baseUrl( $this->config( $config, 'url', 'https://modelslab.com' ) );
     }
 
@@ -59,10 +55,7 @@ class Modelslab extends Base implements Imagine, Resume
 
         $response = $this->client()->post( 'api/v6/images/text2img', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $this->status( $data, $response );
         $status = $data['status'] ?? '';
 
@@ -133,10 +126,7 @@ class Modelslab extends Base implements Imagine, Resume
 
             $response = $this->client()->post( $uri, ['json' => ['key' => $this->apiKey], 'allow_redirects' => false] );
 
-            $this->validate( $response );
-
-            /** @var array<string, mixed> $data */
-            $data = $this->fromJson( $response );
+            $data = $this->json( $response );
             $this->status( $data, $response );
 
             // withMeta() replaces the meta data, so keep the fields of the submit response too

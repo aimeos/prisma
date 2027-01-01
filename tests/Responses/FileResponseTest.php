@@ -124,4 +124,16 @@ class FileResponseTest extends TestCase
 
         return ( new Network( new FakeResolver() ) )->withHandler( $stack );
     }
+
+
+    public function testWithUsage() : void
+    {
+        $response = FileResponse::fromBinary( 'data' );
+
+        foreach( [[5, 5.0], ['1.5', 1.5], [null, null], ['invalid', null], [[], null]] as [$used, $expected] ) {
+            $this->assertSame( $expected, $response->withUsage( $used, ['key' => 1] )->usage()['used'] );
+        }
+
+        $this->assertSame( 1, $response->usage()['key'] );
+    }
 }

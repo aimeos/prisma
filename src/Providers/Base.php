@@ -146,6 +146,23 @@ abstract class Base implements Provider
 
 
     /**
+     * Returns the API key from the provider configuration.
+     *
+     * @param array<string, mixed> $config Provider configuration
+     * @return string API key
+     * @throws PrismaException If no API key is configured
+     */
+    protected function apiKey( array $config ) : string
+    {
+        if( !isset( $config['api_key'] ) ) {
+            throw new PrismaException( 'No API key' );
+        }
+
+        return $this->config( $config, 'api_key' );
+    }
+
+
+    /**
      * Sets the API key as bearer token and the base URL from the configuration.
      *
      * @param array<string, mixed> $config Provider configuration with "api_key" and optional "url"
@@ -154,11 +171,7 @@ abstract class Base implements Provider
      */
     protected function bearer( array $config, string $url ) : void
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->config( $config, 'url', $url ) );
     }
 
@@ -395,6 +408,25 @@ abstract class Base implements Provider
 
 
     /**
+     * Returns the ID of a job the provider accepted.
+     *
+     * @param mixed $id Job ID from the response
+     * @param array<string, mixed> $data Decoded response data for the error message
+     * @param string $name Provider name for the error message
+     * @return string Job ID
+     * @throws FailedException If the response contains no job ID
+     */
+    protected function newJobId( mixed $id, array $data, string $name ) : string
+    {
+        if( !is_string( $id ) || $id === '' ) {
+            throw new FailedException( $this->errorMessage( $data ) ?: sprintf( 'No %s job ID in response', $name ) );
+        }
+
+        return $id;
+    }
+
+
+    /**
      * Decodes the JSON object from a model response, ignoring surrounding code fences.
      *
      * @param string|null $text Model response text
@@ -536,6 +568,22 @@ abstract class Base implements Provider
 
 
     /**
+     * Returns the reference files of the input media.
+     *
+     * @template T of File
+     * @param array<string, mixed> $media Input media by semantic role
+     * @param class-string<T> $class File class to return, others are skipped
+     * @return array<int, T> Reference files in the order passed
+     */
+    protected function refs( array $media, string $class = File::class ) : array
+    {
+        $refs = is_array( $media['references'] ?? null ) ? $media['references'] : [];
+
+        return array_values( array_filter( $refs, fn( mixed $file ) : bool => $file instanceof $class ) );
+    }
+
+
+    /**
      * Removes options with invalid values.
      *
      * @param array<string, mixed> $options Options to sanitize
@@ -581,6 +629,18 @@ abstract class Base implements Provider
         $counts = array_filter( array_intersect_key( $usage, array_flip( $keys ) ), 'is_numeric' );
 
         return $counts ? (float) array_sum( $counts ) : null;
+    }
+
+
+    /**
+     * Returns the URLs of input files or their content as data URIs.
+     *
+     * @param array<mixed, File> $files Input files
+     * @return array<int, string> URLs or data URIs
+     */
+    protected function uris( array $files ) : array
+    {
+        return array_values( array_map( fn( File $file ) : string => $file->uri(), $files ) );
     }
 
 

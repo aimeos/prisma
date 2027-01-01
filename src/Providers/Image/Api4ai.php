@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers\Image;
 
 use Aimeos\Prisma\Contracts\Image\Isolate;
 use Aimeos\Prisma\Contracts\Image\Relocate;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -15,11 +14,7 @@ class Api4ai extends Base implements Isolate, Relocate
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'X-API-Key', $this->config( $config, 'api_key' ) );
+        $this->header( 'X-API-Key', $this->apiKey( $config ) );
         $this->baseUrl( 'https://api4ai.cloud' );
     }
 

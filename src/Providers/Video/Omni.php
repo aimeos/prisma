@@ -41,10 +41,7 @@ class Omni extends Base implements Imagine, Repaint
         $response = $this->client()->post( 'v1beta/interactions', [
             'json' => $request,
         ] );
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $files = $this->files( $data );
 
         if( $files->empty() ) {
@@ -138,20 +135,7 @@ class Omni extends Base implements Imagine, Repaint
     {
         $start = $media['start'] ?? null;
 
-        if( $start instanceof Image ) {
-            return [$start];
-        }
-
-        $images = [];
-        $references = is_array( $media['references'] ?? null ) ? $media['references'] : [];
-
-        foreach( $references as $reference ) {
-            if( $reference instanceof Image ) {
-                $images[] = $reference;
-            }
-        }
-
-        return $images;
+        return $start instanceof Image ? [$start] : $this->refs( $media, Image::class );
     }
 
 

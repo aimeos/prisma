@@ -37,7 +37,7 @@ class Openrouter extends Base implements Describe, Speak, Transcribe
             default => 'audio/mpeg',
         };
 
-        return FileResponse::fromBinary( $response->getBody()->getContents(), $mimeType )
+        return FileResponse::fromBinary( $this->readBody( $response ), $mimeType )
             ->withMeta( ['generation_id' => $response->getHeaderLine( 'X-Generation-Id' )] );
     }
 
@@ -61,15 +61,11 @@ class Openrouter extends Base implements Describe, Speak, Transcribe
         ] + $options;
         $response = $this->client()->post( 'api/v1/audio/transcriptions', ['json' => $request] );
 
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         /** @var array<string, mixed> $usage */
         $usage = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
         /** @var array<int, array<string, mixed>> $segments */
         $segments = is_array( $data['segments'] ?? null ) ? $data['segments'] : [];
-        $used = $usage['total_tokens'] ?? $usage['seconds'] ?? null;
         $text = $data['text'] ?? null;
 
         $meta = $data;
@@ -77,7 +73,7 @@ class Openrouter extends Base implements Describe, Speak, Transcribe
 
         return TextResponse::fromText( is_string( $text ) ? $text : null )
             ->withStructured( $segments )
-            ->withUsage( is_numeric( $used ) ? (float) $used : null, $usage )
+            ->withUsage( $usage['total_tokens'] ?? $usage['seconds'] ?? null, $usage )
             ->withMeta( $meta );
     }
 }

@@ -76,10 +76,7 @@ class Gemini extends Base implements Describe, Imagine, Repaint
 
     protected function toFileResponse( ResponseInterface $response ) : FileResponse
     {
-        $this->validate( $response );
-
-        /** @var array<string, mixed> $data */
-        $data = $this->fromJson( $response );
+        $data = $this->json( $response );
         $files = [];
         /** @var string|null $description */
         $description = null;
@@ -113,12 +110,10 @@ class Gemini extends Base implements Describe, Imagine, Repaint
         }
 
         if( empty( $files ) ) {
-            throw new \Aimeos\Prisma\Exceptions\PrismaException( 'No image data found in response' );
+            throw new PrismaException( 'No image data found in response' );
         }
 
-        /** @var array<int, array<string, mixed>> $candidatesArr */
-        $candidatesArr = $data['candidates'] ?? [];
-        $first = current( $candidatesArr ) ?: [];
+        $first = current( $candidates ) ?: [];
 
         /** @var array<string, mixed> $metadata */
         $metadata = $first['metadata'] ?? [];

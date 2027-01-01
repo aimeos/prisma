@@ -4,6 +4,7 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Exceptions\PrismaException;
+use Psr\Http\Message\StreamInterface;
 
 
 class Bedrock extends Base
@@ -16,14 +17,10 @@ class Bedrock extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $this->baseUrl = $this->config( $config, 'url', 'https://bedrock-runtime.us-east-1.amazonaws.com' );
 
         $this->header( 'Content-Type', 'application/json' );
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->baseUrl( $this->baseUrl );
     }
 
@@ -38,7 +35,7 @@ class Bedrock extends Base
      * @return \Generator<string, array<string, mixed>> Event payloads keyed by event type
      * @throws PrismaException On a corrupt or truncated message or a streamed exception
      */
-    protected function streamEvents( \Psr\Http\Message\StreamInterface $body ) : \Generator
+    protected function streamEvents( StreamInterface $body ) : \Generator
     {
         try
         {
