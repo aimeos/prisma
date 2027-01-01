@@ -269,15 +269,13 @@ class Bedrock extends BedrockBase implements Stream, Structure, Vectorize, Write
 
         foreach( $files as $file )
         {
-            // content first, so the mime type of URL files is detected from it without another request
-            $bytes = $file->base64();
-
             $content[] = [
                 'image' => [
-                    'format' => explode( '/', (string) $file->mimeType() )[1] ?? 'png',
+                    // content first, so the mime type of URL files is detected from it without another request
                     'source' => [
-                        'bytes' => $bytes
-                    ]
+                        'bytes' => $file->base64()
+                    ],
+                    'format' => explode( '/', (string) $file->mimeType() )[1] ?? 'png',
                 ]
             ];
         }

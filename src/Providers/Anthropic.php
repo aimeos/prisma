@@ -49,14 +49,12 @@ class Anthropic extends Base
 
         foreach( $files as $file )
         {
-            $mime = $data = null;
+            $mime = null;
             $url = $file->publicUrl();
             $pdf = $url !== null && str_ends_with( strtolower( (string) parse_url( $url, PHP_URL_PATH ) ), '.pdf' );
 
             // content first, so the mime type of URL files is detected from it without another request
-            if( !$url ) {
-                $data = $file->base64();
-            }
+            $data = $url ? null : $file->base64();
 
             // A URL source doesn't need the mime, so an undeterminable type just defaults
             // to an image block (the long-standing default) instead of failing; a base64
