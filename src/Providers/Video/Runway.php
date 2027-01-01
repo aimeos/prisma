@@ -8,7 +8,6 @@ use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
 use Aimeos\Prisma\Contracts\Video\Repaint;
 use Aimeos\Prisma\Contracts\Video\Upscale;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
 use Aimeos\Prisma\Providers\Base;
@@ -22,13 +21,8 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
         $this->header( 'X-Runway-Version', '2024-11-06' );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.dev.runwayml.com' ) );
+        $this->bearer( $config, 'https://api.dev.runwayml.com' );
     }
 
 

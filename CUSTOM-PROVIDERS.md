@@ -328,6 +328,16 @@ public function __construct( array $config )
 }
 ```
 
+If the API uses a bearer token, *bearer()* does the same: it throws an exception if the API key
+is missing and sets the `Authorization` header and the base URL:
+
+```php
+public function __construct( array $config )
+{
+    $this->bearer( $config, 'https://api.default.com' );
+}
+```
+
 ### System prompt
 
 The *systemPrompt()* method returns the system prompt set by the user via
@@ -1231,7 +1241,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
 
 
 class Myprovider extends Base
@@ -1241,12 +1250,7 @@ class Myprovider extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.myprovider.com' ) );
+        $this->bearer( $config, 'https://api.myprovider.com' );
     }
 }
 ```
@@ -1309,19 +1313,12 @@ Mid-level base with shared authentication and helpers:
 
 namespace Aimeos\Prisma\Providers;
 
-use Aimeos\Prisma\Exceptions\PrismaException;
-
 
 class Myprovider extends Base
 {
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.myprovider.com' ) );
+        $this->bearer( $config, 'https://api.myprovider.com' );
     }
 
 

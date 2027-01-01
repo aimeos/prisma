@@ -21,12 +21,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api-singapore.klingai.com' ) );
+        $this->bearer( $config, 'https://api-singapore.klingai.com' );
     }
 
 

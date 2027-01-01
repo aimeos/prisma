@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Aimeos\Prisma\Exceptions\PrismaException;
 
 
 class Openai extends Base
@@ -22,14 +21,9 @@ class Openai extends Base
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
         $this->header( 'OpenAI-Organization', $config['organization'] ?? null );
         $this->header( 'OpenAI-Project', $config['project'] ?? null );
-        $this->header( 'authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.openai.com' ) );
+        $this->bearer( $config, 'https://api.openai.com' );
     }
 
 
