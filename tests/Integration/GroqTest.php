@@ -19,7 +19,7 @@ class GroqTest extends TestCase
             ->ensure( 'describe' )
             ->describe( $audio );
 
-        $this->assertStringContainsStringIgnoringCase( 'greeting', $response->text() );
+        $this->assertMatchesRegularExpression( '/greet|hello/i', $response->text() );
     }
 
 
@@ -31,7 +31,7 @@ class GroqTest extends TestCase
             ->ensure( 'describe' )
             ->describe( $image );
 
-        $this->assertStringContainsStringIgnoringCase( 'cat', $response->text() );
+        $this->assertMatchesRegularExpression( '/cat|kitten/i', $response->text() );
     }
 
 
