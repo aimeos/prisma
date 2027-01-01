@@ -492,15 +492,8 @@ class File
         {
             $stream = $this->fetchStream( (string) $this->url, $this->maxBytes );
 
-            if( !$this->mimeType )
-            {
-                $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer( (string) stream_get_contents( $stream, self::HEAD_BYTES ) ) ?: null;
-                rewind( $stream );
-
-                // types not accepted are reported by mimeType(), the content is still usable
-                if( $mimeType && $this->acceptsMimeType( $mimeType ) ) {
-                    $this->setMimeType( $mimeType );
-                }
+            if( !$this->mimeType ) {
+                $this->detect( $stream );
             }
 
             return $stream;
@@ -595,6 +588,24 @@ class File
         fseek( $stream, $pos );
 
         return $head;
+    }
+
+
+    /**
+     * Sets the mime type detected from the beginning of a downloaded stream.
+     *
+     * Types not accepted are ignored because mimeType() reports them and the content is still usable.
+     *
+     * @param resource $stream Seekable stream positioned at the start of the content
+     */
+    private function detect( mixed $stream ) : void
+    {
+        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer( (string) stream_get_contents( $stream, self::HEAD_BYTES ) ) ?: null;
+        rewind( $stream );
+
+        if( $mimeType && $this->acceptsMimeType( $mimeType ) ) {
+            $this->setMimeType( $mimeType );
+        }
     }
 
 
