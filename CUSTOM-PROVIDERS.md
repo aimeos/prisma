@@ -1251,54 +1251,42 @@ class Myprovider extends Base
 }
 ```
 
-The text provider becomes minimal:
+The `ChatCompletions` trait implements `stream()`, `structure()` and `write()`, so the text
+provider only defines the endpoint, the default model and the allowed options:
 
 ```php
 <?php
 
 namespace Aimeos\Prisma\Providers\Text;
 
+use Aimeos\Prisma\Concerns\ChatCompletions;
 use Aimeos\Prisma\Contracts\Text\Stream;
 use Aimeos\Prisma\Contracts\Text\Structure;
 use Aimeos\Prisma\Contracts\Text\Write;
 use Aimeos\Prisma\Providers\Myprovider as Base;
-use Aimeos\Prisma\Responses\TextResponse;
-use Aimeos\Prisma\Schema\Schema;
 
 
 class Myprovider extends Base implements Stream, Structure, Write
 {
-    public function stream( string $prompt, array $files = [], array $options = [] ) : TextResponse
-    {
-        $options = $this->allowed( $options, ['temperature', 'top_p'] );
-        $messages = $this->messages( $this->content( $prompt, $files ) );
-
-        return $this->streamCompletions( 'v1/chat/completions', 'default-model', $messages, $options );
-    }
+    use ChatCompletions;
 
 
-    public function structure( string $prompt, Schema $schema, array $files = [], array $options = [] ) : TextResponse
-    {
-        $mode = $options['mode'] ?? null;
-        $options = $this->allowed( $options, ['temperature', 'top_p'] );
+    protected const ENDPOINT = 'v1/chat/completions';
+    protected const MODEL = 'default-model';
+    protected const OPTIONS = ['temperature', 'top_p'];
+}
+```
 
-        return $this->structuredCompletions(
-            'v1/chat/completions', 'default-model',
-            $prompt, $files, $schema, $options, $mode
-        );
-    }
+If a method needs provider-specific logic, implement it in the class using the methods of the
+`OpenaiApi` trait instead:
 
+```php
+public function write( string $prompt, array $files = [], array $options = [] ) : TextResponse
+{
+    $options = $this->allowed( $options, ['temperature', 'top_p'] );
+    $messages = $this->messages( $this->content( $prompt, $files ) );
 
-    public function write( string $prompt, array $files = [], array $options = [] ) : TextResponse
-    {
-        $options = $this->allowed( $options, ['temperature', 'top_p'] );
-
-        return $this->completions(
-            'v1/chat/completions', 'default-model',
-            $this->messages( $this->content( $prompt, $files ) ),
-            $options
-        );
-    }
+    return $this->completions( 'v1/chat/completions', 'default-model', $messages, $options );
 }
 ```
 
