@@ -326,8 +326,9 @@ class Adobe extends Base implements Background, Cancel, Imagine, Inpaint, Reloca
             return ['source' => ['url' => $url]];
         }
 
+        // content first, so the mime type of URL files is detected from it without another request
         $response = $this->client()->post( 'v2/storage/image', [
-            'headers' => ['Content-Type' => $image->mimeType()], 'body' => $image->binary(), 'allow_redirects' => false
+            'body' => $image->binary(), 'headers' => ['Content-Type' => $image->mimeType()], 'allow_redirects' => false
         ] );
         $id = $this->json( $response )['images'][0]['id'] ?? null;
 

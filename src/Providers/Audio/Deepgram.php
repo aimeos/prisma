@@ -54,10 +54,11 @@ class Deepgram extends Base implements Speak, Transcribe
         // Deepgram can only fetch public files, others are uploaded
         $url = $audio->urlOnly() && str_starts_with( (string) $audio->publicUrl(), 'https://' ) ? $audio->url() : null;
         $response = $this->client()->post( '/v1/listen?' . http_build_query( $params ), $url ? ['json' => ['url' => $url]] : [
+            // content first, so the mime type of URL files is detected from it without another request
+            'body' => $audio->binary(),
             'headers' => [
                 'Content-Type' => $audio->mimeType() ?: 'audio/mpeg'
             ],
-            'body' => $audio->binary()
         ] );
 
         return $this->toTextResponse( $response );

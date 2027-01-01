@@ -180,6 +180,9 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
             ];
         }
 
+        // content first, so the mime type of URL files is detected from it without another request
+        $bytes = $image->base64();
+
         $format = match( $image->mimeType() ) {
             'image/jpeg', 'image/jpg' => 'jpeg',
             'image/gif' => 'gif',
@@ -196,7 +199,7 @@ class Bedrock extends BedrockBase implements Imagine, Inpaint, Isolate, Vectoriz
                 'image' => [
                     'detailLevel' => $options['detailLevel'] ?? 'STANDARD_IMAGE',
                     'format' => $format,
-                    'source' => ['bytes' => $image->base64()],
+                    'source' => ['bytes' => $bytes],
                 ],
             ],
         ];

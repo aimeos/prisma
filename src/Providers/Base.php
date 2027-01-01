@@ -478,12 +478,15 @@ abstract class Base implements Provider
                     throw new BadRequestException( sprintf( 'Invalid file object for "%s"', $name ) );
                 }
 
+                // URL files not loaded yet are streamed instead of kept in memory, before the mime type
+                // is used because it's detected from the content without another request then
+                $contents = $file->urlOnly() ? $file->stream() : $file->binary();
+
                 $data[] = [
                     'name' => $name,
                     'filename' => $this->payloadFilename( $file, 'file' ),
                     'headers' => ['Content-Type' => $file->mimeType()],
-                    // after probing the mime type, URL files not loaded yet are streamed instead of kept in memory
-                    'contents' => $file->urlOnly() ? $file->stream() : $file->binary(),
+                    'contents' => $contents,
                 ];
             }
         }

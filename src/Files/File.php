@@ -218,7 +218,10 @@ class File
      */
     public function dataUri() : string
     {
-        return 'data:' . ( $this->mimeType() ?? 'application/octet-stream' ) . ';base64,' . $this->base64();
+        // content first, so the mime type of URL files is detected from it without another request
+        $base64 = $this->base64();
+
+        return 'data:' . ( $this->mimeType() ?? 'application/octet-stream' ) . ';base64,' . $base64;
     }
 
 
@@ -475,6 +478,7 @@ class File
      *
      * URL files not fetched yet are downloaded into a temporary stream on each call instead
      * of being kept in memory, so large files like videos can be stored at constant memory.
+     * An unknown mime type is detected from the download, so mimeType() needs no extra request.
      *
      * @return resource Retained input stream or a new readable stream
      */
@@ -484,8 +488,22 @@ class File
             return self::resource( $this->stream );
         }
 
-        if( $this->urlOnly() ) {
-            return $this->fetchStream( (string) $this->url, $this->maxBytes );
+        if( $this->urlOnly() )
+        {
+            $stream = $this->fetchStream( (string) $this->url, $this->maxBytes );
+
+            if( !$this->mimeType )
+            {
+                $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer( (string) stream_get_contents( $stream, self::HEAD_BYTES ) ) ?: null;
+                rewind( $stream );
+
+                // types not accepted are reported by mimeType(), the content is still usable
+                if( $mimeType && $this->acceptsMimeType( $mimeType ) ) {
+                    $this->setMimeType( $mimeType );
+                }
+            }
+
+            return $stream;
         }
 
         return self::resource( Utils::streamFor( (string) $this->binary() )->detach() );
