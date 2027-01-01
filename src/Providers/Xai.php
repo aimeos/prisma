@@ -19,6 +19,8 @@ class Xai extends Base
         'code_execution' => ['type' => 'code_interpreter', 'options' => []],
     ];
 
+    protected const TOOL_CHOICES = [self::AUTO, self::REQUIRED];
+
 
     public function __construct( array $config )
     {
@@ -29,23 +31,4 @@ class Xai extends Base
         $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.x.ai' ) );
     }
-
-
-    /**
-     * Maps the tool choice to the values supported by xAI.
-     *
-     * xAI supports "auto" and "required" but not "none", which is omitted.
-     *
-     * @return string|null Mapped tool_choice value or null to omit
-     */
-    protected function toolChoiceParam() : ?string
-    {
-        return match( $this->toolChoice() ) {
-            self::AUTO => 'auto',
-            self::REQUIRED => 'required',
-            default => null,
-        };
-    }
-
-
 }

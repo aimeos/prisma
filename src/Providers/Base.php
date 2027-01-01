@@ -57,6 +57,9 @@ abstract class Base implements Provider
     /** @var array<string, array<string, mixed>> */
     protected const PROVIDER_TOOL_MAP = [];
 
+    /** @var array<int, string> Tool choices supported by the provider, all are sent if empty */
+    protected const TOOL_CHOICES = [];
+
     /** Mime types of the output formats requested from providers */
     private const FORMATS = [
         'flac' => 'audio/flac', 'jpeg' => 'image/jpeg', 'jpg' => 'image/jpeg', 'mp3' => 'audio/mpeg',

@@ -1222,6 +1222,13 @@ handling the full request/response cycle including tool loops:
 | `toolsParam()` | Format tools in OpenAI function calling format |
 | `toolCalls()` | Extract tool calls from completions response |
 
+If the API only supports some of the tool choices, list them in `TOOL_CHOICES` of the provider.
+Other choices passed to `withToolChoice()` are omitted from the request instead of causing an error:
+
+```php
+protected const TOOL_CHOICES = [self::AUTO, self::REQUIRED];
+```
+
 Use both `CallsTools` and `OpenaiApi` traits in the mid-level base:
 
 ```php
