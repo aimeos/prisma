@@ -47,13 +47,12 @@ class Mistral extends Base implements Describe, Transcribe
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
-        $totalTokens = $usage['total_tokens'] ?? 0;
 
         /** @var array<int, array<string, mixed>> */
         $segments = $data['segments'] ?? [];
 
         return TextResponse::fromText( is_string( $text ) ? $text : '' )
-            ->withUsage( is_numeric( $totalTokens ) ? (float) $totalTokens : 0, $usage )
+            ->withUsage( $usage['total_tokens'] ?? 0, $usage )
             ->withStructured( $segments );
     }
 }

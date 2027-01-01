@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Concerns\OpenaiApi;
-use Psr\Http\Message\ResponseInterface;
 
 
 class Xai extends Base

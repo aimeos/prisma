@@ -51,10 +51,9 @@ class Openai extends Base implements Describe, Speak, Transcribe
 
         /** @var array<string, mixed> $usage */
         $usage = $data['usage'] ?? [];
-        $used = $usage['total_tokens'] ?? 0;
 
         return FileResponse::fromBase64( $audio, self::FORMATS[$format][1] )
-            ->withUsage( is_numeric( $used ) ? (float) $used : 0, $usage )
+            ->withUsage( $usage['total_tokens'] ?? 0, $usage )
             ->withMeta( ['id' => $data['id'] ?? ''] );
     }
 

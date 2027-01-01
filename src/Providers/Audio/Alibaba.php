@@ -45,10 +45,8 @@ class Alibaba extends Base implements Speak
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
 
-        $used = $usage['input_tokens'] ?? $usage['characters'] ?? 0;
-
         return $this->fileResponse()->addUrl( $url, mimeType: 'audio/mpeg' )
-            ->withUsage( is_numeric( $used ) ? (float) $used : 0, $usage )
+            ->withUsage( $usage['input_tokens'] ?? $usage['characters'] ?? 0, $usage )
             ->withMeta( ['request_id' => $data['request_id'] ?? ''] );
     }
 }

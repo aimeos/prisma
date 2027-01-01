@@ -88,10 +88,9 @@ class Alibaba extends Base implements Imagine, Vectorize
 
         /** @var array<string, mixed> $usage */
         $usage = $data['usage'] ?? [];
-        $used = $usage['image_tokens'] ?? 0;
 
         return VectorResponse::fromVectors( $vectors )
-            ->withUsage( is_numeric( $used ) ? (float) $used : 0, $usage )
+            ->withUsage( $usage['image_tokens'] ?? 0, $usage )
             ->withMeta( ['request_id' => $data['request_id'] ?? ''] );
     }
 

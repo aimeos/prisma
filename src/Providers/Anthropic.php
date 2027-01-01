@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Exceptions\PrismaException;
-use Psr\Http\Message\ResponseInterface;
 
 
 class Anthropic extends Base

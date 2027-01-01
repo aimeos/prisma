@@ -74,7 +74,6 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
 
         /** @var array<string, mixed> */
         $usage = $data['usage'] ?? [];
-        $totalTokens = $usage['total_tokens'] ?? 0;
 
         /** @var array<int, array<string, mixed>> */
         $words = $data['words'] ?? [];
@@ -82,7 +81,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         $text = $data['text'] ?? '';
 
         return TextResponse::fromText( is_string( $text ) ? $text : '' )
-            ->withUsage( is_numeric( $totalTokens ) ? (float) $totalTokens : 0, $usage )
+            ->withUsage( $usage['total_tokens'] ?? 0, $usage )
             ->withStructured( $words );
     }
 

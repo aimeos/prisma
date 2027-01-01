@@ -219,10 +219,9 @@ class Blackforestlabs extends Base implements Imagine, Inpaint, Repaint, Resume,
         }
 
         $url = $data['polling_url'];
-        $cost = $data['cost'] ?? 0;
 
         return $this->asyncResponse( $this->poll( $url, $mimeType ), 2, jobId: $url )
-            ->withUsage( is_numeric( $cost ) ? (float) $cost : 0 );
+            ->withUsage( $data['cost'] ?? 0 );
     }
 
 
