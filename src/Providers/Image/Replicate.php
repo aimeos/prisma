@@ -27,8 +27,7 @@ class Replicate extends Base implements Cancel, Imagine, Resume
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.replicate.com' ) );
+        $this->bearer( $config, 'https://api.replicate.com' );
     }
 
 

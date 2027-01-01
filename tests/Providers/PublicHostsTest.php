@@ -27,6 +27,16 @@ class PublicHostsTest extends TestCase
     private array $responses = [];
 
 
+    public function testIgnoresRedirects() : void
+    {
+        $this->responses = [new Response( 307, ['Location' => 'https://multi.example.com/v1'] )];
+
+        // Guzzle only removes the standard authorization header if the host changes
+        $this->assertSame( 307, $this->provider()->send( 'https://api.example.com/v1' ) );
+        $this->assertCount( 1, $this->sent );
+    }
+
+
     public function testPinsCurlRequests() : void
     {
         $this->provider()->send( 'https://api.example.com/v1/models' );
@@ -130,7 +140,7 @@ class PublicHostsTest extends TestCase
         $this->responses = [new Response( 302, ['Location' => 'http://169.254.169.254/latest/meta-data/'] )];
 
         try {
-            $this->provider()->send( 'https://api.example.com/v1' );
+            $this->provider()->withClientOptions( ['allow_redirects' => true] )->send( 'https://api.example.com/v1' );
             $this->fail( 'Redirects to internal hosts must be rejected' );
         } catch( PrismaException $e ) {
             $this->assertStringContainsString( '169.254.169.254', $e->getMessage() );

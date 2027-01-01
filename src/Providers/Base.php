@@ -57,6 +57,9 @@ abstract class Base implements Provider
     /** @var array<string, array<string, mixed>> */
     protected const PROVIDER_TOOL_MAP = [];
 
+    /** @var array<int, string> Tool choices supported by the provider, all are sent if empty */
+    protected const TOOL_CHOICES = [];
+
     /** Mime types of the output formats requested from providers */
     private const FORMATS = [
         'flac' => 'audio/flac', 'jpeg' => 'image/jpeg', 'jpg' => 'image/jpeg', 'mp3' => 'audio/mpeg',
@@ -156,6 +159,20 @@ abstract class Base implements Provider
         }
 
         return $this->config( $config, 'api_key' );
+    }
+
+
+    /**
+     * Sets the API key as bearer token and the base URL from the configuration.
+     *
+     * @param array<string, mixed> $config Provider configuration with "api_key" and optional "url"
+     * @param string $url Default base URL
+     * @throws PrismaException If the API key is missing
+     */
+    protected function bearer( array $config, string $url ) : void
+    {
+        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
+        $this->baseUrl( $this->config( $config, 'url', $url ) );
     }
 
 

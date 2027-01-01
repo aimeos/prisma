@@ -9,12 +9,10 @@ use Aimeos\Prisma\Responses\TextResponse;
 
 class Google extends Base implements Translate
 {
-    private string $apiKey;
-
-
     public function __construct( array $config )
     {
-        $this->apiKey = $this->apiKey( $config );
+        // not sent as URL parameter because error messages contain the URL
+        $this->header( 'x-goog-api-key', $this->apiKey( $config ) );
         $this->header( 'Content-Type', 'application/json' );
         $this->baseUrl( $this->config( $config, 'url', 'https://translation.googleapis.com' ) );
     }
@@ -34,7 +32,7 @@ class Google extends Base implements Translate
             $payload['source'] = $from;
         }
 
-        $response = $this->client()->post( '/language/translate/v2?key=' . $this->apiKey, ['json' => $payload] );
+        $response = $this->client()->post( '/language/translate/v2', ['json' => $payload] );
 
         $data = $this->json( $response );
         /** @var array<string, mixed> $dataObj */

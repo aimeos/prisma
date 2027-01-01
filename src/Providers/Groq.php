@@ -15,10 +15,13 @@ class Groq extends Base
         toolParameters as openaiToolParameters;
     }
 
+
+    protected const TOOL_CHOICES = [self::AUTO, self::REQUIRED];
+
+
     public function __construct( array $config )
     {
-        $this->header( 'authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.groq.com' ) );
+        $this->bearer( $config, 'https://api.groq.com' );
     }
 
 
@@ -74,23 +77,6 @@ class Groq extends Base
 
             return $prop;
         }, $properties );
-    }
-
-
-    /**
-     * Maps the tool choice to the values supported by Groq.
-     *
-     * Groq supports "auto" and "required" but not "none", which is omitted.
-     *
-     * @return string|null Mapped tool_choice value or null to omit
-     */
-    protected function toolChoiceParam() : ?string
-    {
-        return match( $this->toolChoice() ) {
-            self::AUTO => 'auto',
-            self::REQUIRED => 'required',
-            default => null,
-        };
     }
 
 

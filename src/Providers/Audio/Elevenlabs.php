@@ -5,6 +5,7 @@ namespace Aimeos\Prisma\Providers\Audio;
 use Aimeos\Prisma\Contracts\Audio\Revoice;
 use Aimeos\Prisma\Contracts\Audio\Speak;
 use Aimeos\Prisma\Contracts\Audio\Transcribe;
+use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Providers\Base;
 use Aimeos\Prisma\Responses\FileResponse;
@@ -29,7 +30,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         ] );
 
         $request = $this->payload( ['model_id' => $model] + $allowed, ['audio' => $audio] );
-        $response = $this->client()->post( '/v1/speech-to-speech/' . $voice, ['multipart' => $request] );
+        $response = $this->client()->post( '/v1/speech-to-speech/' . $this->voiceId( $voice ), ['multipart' => $request] );
 
         return $this->binaryResponse( $response, 'audio/mpeg' );
     }
@@ -47,7 +48,7 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         ] );
 
         $request = ['model_id' => $model, 'text' => $text] + $allowed;
-        $response = $this->client()->post( '/v1/text-to-speech/' . $selected, ['json' => $request] );
+        $response = $this->client()->post( '/v1/text-to-speech/' . $this->voiceId( $selected ), ['json' => $request] );
 
         return $this->binaryResponse( $response, 'audio/mpeg' );
     }
@@ -83,5 +84,22 @@ class Elevenlabs extends Base implements Revoice, Speak, Transcribe
         return TextResponse::fromText( is_string( $text ) ? $text : '' )
             ->withUsage( is_numeric( $totalTokens ) ? (float) $totalTokens : 0, $usage )
             ->withStructured( $words );
+    }
+
+
+    /**
+     * Returns the voice ID as a single path segment, so it can't change the endpoint.
+     *
+     * @param string $voice Voice ID passed by the application
+     * @return string URL encoded voice ID
+     * @throws BadRequestException If the voice ID is empty or consists of dots only
+     */
+    protected function voiceId( string $voice ) : string
+    {
+        if( trim( $voice, '.' ) === '' ) {
+            throw new BadRequestException( 'Invalid voice ID' );
+        }
+
+        return rawurlencode( $voice );
     }
 }

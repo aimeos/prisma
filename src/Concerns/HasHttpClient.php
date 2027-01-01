@@ -26,8 +26,8 @@ trait HasHttpClient
     /** @var callable|null */
     private $retryMiddleware = null;
 
-    /** @var array<string, mixed> */
-    private array $clientOptions = ['connect_timeout' => 10, 'timeout' => 60];
+    /** @var array<string, mixed> Redirects are disabled because Guzzle would send API keys in custom headers to other hosts */
+    private array $clientOptions = ['allow_redirects' => false, 'connect_timeout' => 10, 'timeout' => 60];
 
 
     /**

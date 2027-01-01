@@ -23,8 +23,7 @@ class Openai extends Base
     {
         $this->header( 'OpenAI-Organization', $config['organization'] ?? null );
         $this->header( 'OpenAI-Project', $config['project'] ?? null );
-        $this->header( 'authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.openai.com' ) );
+        $this->bearer( $config, 'https://api.openai.com' );
     }
 
 

@@ -14,8 +14,7 @@ class Alibaba extends Base
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->header( 'Content-Type', 'application/json' );
-        $this->baseUrl( $this->config( $config, 'url', 'https://dashscope-intl.aliyuncs.com' ) );
+        $this->bearer( $config, 'https://dashscope-intl.aliyuncs.com' );
     }
 }

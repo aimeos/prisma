@@ -28,8 +28,7 @@ abstract class Hydracept extends Base implements Cancel, Resume
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.hydracept.com' ) );
+        $this->bearer( $config, 'https://api.hydracept.com' );
         $this->projectId = $this->config( $config, 'project_id' );
 
         $this->pollTimeout( $config );

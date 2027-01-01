@@ -28,8 +28,7 @@ class Byteplus extends Base implements Cancel, Describe, Extend, Imagine, Repain
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://ark.ap-southeast.bytepluses.com' ) );
+        $this->bearer( $config, 'https://ark.ap-southeast.bytepluses.com' );
     }
 
 

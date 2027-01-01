@@ -16,8 +16,7 @@ class Cohere extends Base
     public function __construct( array $config )
     {
         $this->header( 'Content-Type', 'application/json' );
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.cohere.com' ) );
+        $this->bearer( $config, 'https://api.cohere.com' );
     }
 
 

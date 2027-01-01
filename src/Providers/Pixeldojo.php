@@ -35,8 +35,7 @@ abstract class Pixeldojo extends Base implements Resume
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://pixeldojo.ai/api/v1/' ) );
+        $this->bearer( $config, 'https://pixeldojo.ai/api/v1/' );
 
         $this->pollTimeout( $config );
     }

@@ -39,8 +39,7 @@ abstract class Pixelrouter extends Base implements Resume
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://pixelrouter.ai/v1/' ) );
+        $this->bearer( $config, 'https://pixelrouter.ai/v1/' );
 
         $this->pollTimeout( $config );
     }

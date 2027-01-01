@@ -2,6 +2,7 @@
 
 namespace Aimeos\Prisma\Providers\Text;
 
+use Aimeos\Prisma\Concerns\ChatCompletions;
 use Aimeos\Prisma\Contracts\Text\Stream;
 use Aimeos\Prisma\Contracts\Text\Structure;
 use Aimeos\Prisma\Contracts\Text\Write;
@@ -12,41 +13,21 @@ use Aimeos\Prisma\Schema\Schema;
 
 class Deepseek extends Base implements Stream, Structure, Write
 {
-    public function stream( string $prompt, array $files = [], array $options = [] ) : TextResponse
-    {
-        $options = $this->allowed( $options, [
-            'temperature', 'top_p', 'frequency_penalty', 'presence_penalty',
-            'thinking', 'reasoning_effort', 'stop'
-        ] );
-        $messages = $this->messages( $this->content( $prompt, $files ) );
+    use ChatCompletions;
 
-        return $this->streamCompletions( 'v1/chat/completions', 'deepseek-flash', $messages, $options );
-    }
 
+    protected const ENDPOINT = 'v1/chat/completions';
+    protected const MODEL = 'deepseek-flash';
+    protected const OPTIONS = [
+        'temperature', 'top_p', 'frequency_penalty', 'presence_penalty',
+        'thinking', 'reasoning_effort', 'stop'
+    ];
 
 
     public function structure( string $prompt, Schema $schema, array $files = [], array $options = [] ) : TextResponse
     {
-        $options = $this->allowed( $options, [
-            'temperature', 'top_p', 'frequency_penalty', 'presence_penalty',
-            'thinking', 'reasoning_effort', 'stop'
-        ] );
+        $options = $this->allowed( $options, self::OPTIONS );
 
-        return $this->structuredCompletions( 'v1/chat/completions', 'deepseek-flash', $prompt, $files, $schema, $options, 'json' );
-    }
-
-
-    public function write( string $prompt, array $files = [], array $options = [] ) : TextResponse
-    {
-        $options = $this->allowed( $options, [
-            'temperature', 'top_p', 'frequency_penalty', 'presence_penalty',
-            'thinking', 'reasoning_effort', 'stop'
-        ] );
-
-        return $this->completions(
-            'v1/chat/completions', 'deepseek-flash',
-            $this->messages( $this->content( $prompt, $files ) ),
-            $options
-        );
+        return $this->structuredCompletions( self::ENDPOINT, self::MODEL, $prompt, $files, $schema, $options, 'json' );
     }
 }

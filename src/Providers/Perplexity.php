@@ -19,8 +19,7 @@ class Perplexity extends Base
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.perplexity.ai' ) );
+        $this->bearer( $config, 'https://api.perplexity.ai' );
     }
 
 

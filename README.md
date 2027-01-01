@@ -529,6 +529,9 @@ Prisma::image()
     ->withClientOptions( ['timeout' => 120] );
 ```
 
+Redirects of API requests aren't followed, so API keys are never sent to other hosts. If your gateway
+redirects requests, set its final URL as `url` or allow redirects with `['allow_redirects' => true]`.
+
 ### withClientRetry
 
 Configure automatic retry for failed HTTP requests.
@@ -2836,15 +2839,16 @@ $texts = $textResponse->texts(); // ['Hallo', 'Welt']
 ```
 
 Azure uses the global Translator endpoint `https://api.cognitive.microsofttranslator.com`
-by default. Pass the `region` of your resource if required or use the endpoint of your
-resource as `translate_url` option instead:
+by default. Set the `region` of your resource if required or use the endpoint of your
+resource as `translate_url` in the provider configuration instead:
 
 ```php
 Prisma::text()
-    ->using( 'azure', ['api_key' => 'xxx', 'region' => 'westeurope'] )
-    ->translate( ['Hello'], 'de', null, null, [
+    ->using( 'azure', [
+        'api_key' => 'xxx',
         'translate_url' => 'https://myres.cognitiveservices.azure.com/translator/text/v3.0',
-    ] );
+    ] )
+    ->translate( ['Hello'], 'de' );
 ```
 
 fal translates the texts with the LLM selected by `model()` using structured output and

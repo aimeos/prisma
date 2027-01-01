@@ -40,8 +40,7 @@ class Recraft extends Base
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://external.api.recraft.ai' ) );
+        $this->bearer( $config, 'https://external.api.recraft.ai' );
     }
 
 

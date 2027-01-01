@@ -21,8 +21,7 @@ class Kling extends Base implements Imagine, Repaint, Resume
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api-singapore.klingai.com' ) );
+        $this->bearer( $config, 'https://api-singapore.klingai.com' );
     }
 
 

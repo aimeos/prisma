@@ -21,9 +21,8 @@ class Runway extends Base implements Cancel, Imagine, Repaint, Resume, Upscale
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
         $this->header( 'X-Runway-Version', '2024-11-06' );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.dev.runwayml.com' ) );
+        $this->bearer( $config, 'https://api.dev.runwayml.com' );
     }
 
 

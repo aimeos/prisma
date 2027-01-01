@@ -3,7 +3,6 @@
 namespace Aimeos\Prisma\Providers;
 
 
-
 /**
  * Shared MartLLM handling.
  *

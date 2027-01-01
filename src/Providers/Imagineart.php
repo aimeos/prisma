@@ -38,8 +38,7 @@ abstract class Imagineart extends Base implements Resume
 
     public function __construct( array $config )
     {
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.imagine.art' ) );
+        $this->bearer( $config, 'https://api.imagine.art' );
 
         $this->pollTimeout( $config );
     }

@@ -12,6 +12,9 @@ class Requesty extends Base
     use OpenaiApi;
 
 
+    protected const TOOL_CHOICES = [self::AUTO];
+
+
     public function __construct( array $config )
     {
         $site = is_array( $config['site'] ?? null ) ? $config['site'] : [];
@@ -21,14 +24,5 @@ class Requesty extends Base
         $this->header( 'HTTP-Referer', $site['http_referer'] ?? null );
         $this->header( 'X-Title', $site['x_title'] ?? null );
         $this->baseUrl( rtrim( $url, '/' ) . '/' );
-    }
-
-
-    /**
-     * Requesty supports automatic tool selection; unsupported forced choices are omitted.
-     */
-    protected function toolChoiceParam() : ?string
-    {
-        return $this->toolChoice() === self::AUTO ? 'auto' : null;
     }
 }

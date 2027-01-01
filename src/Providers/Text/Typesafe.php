@@ -12,8 +12,7 @@ class Typesafe extends Base implements Decide
     public function __construct( array $config )
     {
         $this->header( 'Content-Type', 'application/json' );
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.typesafe.ai' ) );
+        $this->bearer( $config, 'https://api.typesafe.ai' );
     }
 
 
