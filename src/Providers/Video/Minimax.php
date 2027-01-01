@@ -5,7 +5,6 @@ namespace Aimeos\Prisma\Providers\Video;
 use Aimeos\Prisma\Concerns\GeneratesVideo;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Contracts\Video\Imagine;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
@@ -20,12 +19,7 @@ class Minimax extends Base implements Imagine, Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://api.minimax.io' ) );
+        $this->bearer( $config, 'https://api.minimax.io' );
     }
 
 

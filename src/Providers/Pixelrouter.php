@@ -4,7 +4,6 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\FailedException;
-use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
 use Aimeos\Prisma\Responses\FileResponse;
 
@@ -40,12 +39,7 @@ abstract class Pixelrouter extends Base implements Resume
 
     public function __construct( array $config )
     {
-        if( !isset( $config['api_key'] ) ) {
-            throw new PrismaException( 'No API key' );
-        }
-
-        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://pixelrouter.ai/v1/' ) );
+        $this->bearer( $config, 'https://pixelrouter.ai/v1/' );
 
         $this->pollTimeout( $config );
     }

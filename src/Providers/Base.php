@@ -146,6 +146,24 @@ abstract class Base implements Provider
 
 
     /**
+     * Sets the API key as bearer token and the base URL from the configuration.
+     *
+     * @param array<string, mixed> $config Provider configuration with "api_key" and optional "url"
+     * @param string $url Default base URL
+     * @throws PrismaException If the API key is missing
+     */
+    protected function bearer( array $config, string $url ) : void
+    {
+        if( !isset( $config['api_key'] ) ) {
+            throw new PrismaException( 'No API key' );
+        }
+
+        $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
+        $this->baseUrl( $this->config( $config, 'url', $url ) );
+    }
+
+
+    /**
      * Extracts a string value from a config array.
      *
      * @param array<string, mixed> $config Configuration array
