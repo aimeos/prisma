@@ -13,6 +13,10 @@ class Deepseek extends Base
     use CallsTools;
     use OpenaiApi;
 
+
+    protected const TOOL_CHOICES = [self::AUTO];
+
+
     public function __construct( array $config )
     {
         if( !isset( $config['api_key'] ) ) {
@@ -21,19 +25,6 @@ class Deepseek extends Base
 
         $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://api.deepseek.com' ) );
-    }
-
-
-    /**
-     * Maps the tool choice to the values supported by DeepSeek.
-     *
-     * DeepSeek only supports "auto"; forcing or disabling tools is omitted.
-     *
-     * @return string|null Mapped tool_choice value or null to omit
-     */
-    protected function toolChoiceParam() : ?string
-    {
-        return $this->toolChoice() === self::AUTO ? 'auto' : null;
     }
 
 

@@ -25,6 +25,8 @@ class Openrouter extends Base
         ]],
     ];
 
+    protected const TOOL_CHOICES = [self::AUTO];
+
 
     public function __construct( array $config )
     {
@@ -34,19 +36,6 @@ class Openrouter extends Base
 
         $this->header( 'Authorization', 'Bearer ' . $this->config( $config, 'api_key' ) );
         $this->baseUrl( $this->config( $config, 'url', 'https://openrouter.ai' ) );
-    }
-
-
-    /**
-     * Maps the tool choice to the values supported by OpenRouter.
-     *
-     * OpenRouter only supports "auto"; forcing or disabling tools is omitted.
-     *
-     * @return string|null Mapped tool_choice value or null to omit
-     */
-    protected function toolChoiceParam() : ?string
-    {
-        return $this->toolChoice() === self::AUTO ? 'auto' : null;
     }
 
 

@@ -613,14 +613,16 @@ trait OpenaiApi
      * Returns the provider-specific tool_choice value, or null to omit it.
      *
      * The default mapping matches the OpenAI API ("auto"/"required"/"none").
-     * Providers supporting only a subset override this and return null for
-     * unsupported choices so the field is omitted instead of causing an error.
+     * Providers supporting only a subset define it in TOOL_CHOICES so the field
+     * is omitted for unsupported choices instead of causing an error.
      *
      * @return string|null Mapped tool_choice value or null to omit
      */
     protected function toolChoiceParam() : ?string
     {
-        return $this->toolChoice();
+        $choice = $this->toolChoice();
+
+        return !static::TOOL_CHOICES || in_array( $choice, static::TOOL_CHOICES, true ) ? $choice : null;
     }
 
 
