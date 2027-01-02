@@ -172,7 +172,10 @@ abstract class Base implements Provider
     protected function bearer( array $config, string $url ) : void
     {
         $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', $url ) );
+        $base = $this->config( $config, 'url', $url );
+
+        // paths are relative to default URLs ending with a slash, so custom URLs need one too
+        $this->baseUrl( str_ends_with( $url, '/' ) ? rtrim( $base, '/' ) . '/' : $base );
     }
 
 
@@ -408,6 +411,25 @@ abstract class Base implements Provider
 
 
     /**
+     * Returns the file with known size if possible.
+     *
+     * URLs are downloaded to a temporary stream once, so their size is known without keeping them in memory.
+     *
+     * @param File $file Input file
+     * @return File Input file or file using the downloaded stream
+     */
+    protected function local( File $file ) : File
+    {
+        if( $file->bytes() !== null || !$file->url() ) {
+            return $file;
+        }
+
+        $media = $file::fromStream( $file->stream(), $file->mimeType() );
+        return ( $name = $file->filename() ) !== null ? $media->as( $name ) : $media;
+    }
+
+
+    /**
      * Returns the ID of a job the provider accepted.
      *
      * @param mixed $id Job ID from the response
@@ -480,10 +502,11 @@ abstract class Base implements Provider
 
                 $data[] = [
                     'name' => $name,
+                    // content first, so the mime type of URL files is detected from it without another request,
+                    // URL files not loaded yet are streamed instead of kept in memory
+                    'contents' => $file->urlOnly() ? $file->stream() : $file->binary(),
                     'filename' => $this->payloadFilename( $file, 'file' ),
                     'headers' => ['Content-Type' => $file->mimeType()],
-                    // after probing the mime type, URL files not loaded yet are streamed instead of kept in memory
-                    'contents' => $file->urlOnly() ? $file->stream() : $file->binary(),
                 ];
             }
         }

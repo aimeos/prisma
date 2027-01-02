@@ -92,6 +92,7 @@ class Clipdrop extends Base
 
     public function upscale( Image $image, int $factor, array $options = [] ) : FileResponse
     {
+        $image->binary(); // load the content first, so the size of URL files needs no extra request
         [$width, $height] = $image->size();
 
         $data = [

@@ -1322,7 +1322,8 @@ $provider->withToolChoice( Provider::REQUIRED );
 The choice applies to the first tool-loop step. Supported choices vary: Deepseek,
 fal, Meta, OpenRouter, Requesty and Z.AI only send `AUTO`; Groq and xAI omit `NONE`. Cohere's
 reasoning models (e.g. the default `command-a-plus-05-2026`) reject `REQUIRED` and `NONE`, so use
-a non-reasoning model like `command-a-03-2025` for them.
+a non-reasoning model like `command-a-03-2025` for them. Newer Anthropic models (e.g. the default
+`claude-opus-5-5`) reject `REQUIRED` too, so tell them to use the tool in the prompt instead.
 
 **Limiting tool calls:**
 

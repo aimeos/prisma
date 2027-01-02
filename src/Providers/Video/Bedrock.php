@@ -90,8 +90,9 @@ class Bedrock extends Base implements Describe, Imagine, Resume
                 'role' => 'user',
                 'content' => [[
                     'video' => [
-                        'format' => $this->videoFormat( $video ),
+                        // content first, so the mime type of URL files is detected from it without another request
                         'source' => $this->videoSource( $video, $options ),
+                        'format' => $this->videoFormat( $video ),
                     ],
                 ], [
                     'text' => $this->summary( $lang ),
@@ -210,8 +211,9 @@ class Bedrock extends Base implements Describe, Imagine, Resume
             'type' => 'image',
             'source' => [
                 'type' => 'base64',
-                'media_type' => in_array( $image->mimeType(), ['image/jpeg', 'image/jpg'], true ) ? 'image/jpeg' : 'image/png',
+                // content first, so the mime type of URL files is detected from it without another request
                 'data' => $image->base64(),
+                'media_type' => in_array( $image->mimeType(), ['image/jpeg', 'image/jpg'], true ) ? 'image/jpeg' : 'image/png',
             ],
         ];
     }

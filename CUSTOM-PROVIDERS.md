@@ -324,6 +324,9 @@ public function __construct( array $config )
 }
 ```
 
+If the paths of the API are relative to a base path, pass a default URL ending with a slash, e.g.
+`https://api.default.com/v1/`. *bearer()* adds the slash to custom URLs too then.
+
 ### System prompt
 
 The *systemPrompt()* method returns the system prompt set by the user via

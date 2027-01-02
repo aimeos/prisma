@@ -271,10 +271,11 @@ class Bedrock extends BedrockBase implements Stream, Structure, Vectorize, Write
         {
             $content[] = [
                 'image' => [
-                    'format' => explode( '/', (string) $file->mimeType() )[1] ?? 'png',
+                    // content first, so the mime type of URL files is detected from it without another request
                     'source' => [
                         'bytes' => $file->base64()
-                    ]
+                    ],
+                    'format' => explode( '/', (string) $file->mimeType() )[1] ?? 'png',
                 ]
             ];
         }
