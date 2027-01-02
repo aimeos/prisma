@@ -127,7 +127,7 @@ trait FetchesUrls
         $body = $this->fetchBody( $url, $limit );
 
         if( !$body->getSize() || !( $stream = $body->detach() ) ) {
-            throw new PrismaException( "Unable to fetch URL from {$url} or it is empty" );
+            throw new PrismaException( sprintf( 'Unable to fetch URL from %s or it is empty', $this->fetchRedact( $url ) ) );
         }
 
         rewind( $stream );
@@ -147,7 +147,7 @@ trait FetchesUrls
     protected function safeHttp( string $url ) : array
     {
         if( strlen( $url ) > 2048 || preg_match( '/[\x00-\x20\x7F]/', $url ) ) {
-            throw new PrismaException( sprintf( 'Invalid or unsafe URL: %s', $url ) );
+            throw new PrismaException( sprintf( 'Invalid or unsafe URL: %s', $this->fetchRedact( $url ) ) );
         }
 
         return [
@@ -193,7 +193,7 @@ trait FetchesUrls
             $location = trim( $response->getHeaderLine( 'Location' ) );
 
             if( $location === '' || $redirects >= self::FETCH_REDIRECTS ) {
-                throw new PrismaException( sprintf( 'Too many or invalid redirects for URL: %s', $url ) );
+                throw new PrismaException( sprintf( 'Too many or invalid redirects for URL: %s', $this->fetchRedact( $url ) ) );
             }
 
             $url = (string) UriResolver::resolve( new Uri( $url ), new Uri( $location ) );
@@ -214,7 +214,7 @@ trait FetchesUrls
      */
     private function fetchError( string $url, int $status, string $reason ) : PrismaException
     {
-        $message = sprintf( 'Unable to fetch URL from %s: %s', $url, $reason );
+        $message = sprintf( 'Unable to fetch URL from %s: %s', $this->fetchRedact( $url ), $this->fetchRedact( $reason ) );
 
         return match( $status ) {
             403 => new ForbiddenException( $message ),
@@ -241,6 +241,18 @@ trait FetchesUrls
         }
 
         $this->fetchSize( $url, $limit, (int) $response->getHeaderLine( 'Content-Length' ) );
+    }
+
+
+    /**
+     * Removes credentials, query and fragment of a URL, e.g. signatures that would end up in logs.
+     *
+     * @param string $text URL or error message ending with a URL
+     * @return string Text without the secret parts
+     */
+    private function fetchRedact( string $text ) : string
+    {
+        return (string) preg_replace( '~(?<=://)[^/?#\s]*@|[?#].*$~s', '', $text );
     }
 
 
@@ -308,7 +320,7 @@ trait FetchesUrls
     private function fetchSize( string $url, int $limit, int $size ) : void
     {
         if( $limit >= 0 && $size > $limit ) {
-            throw new PrismaException( sprintf( 'File from %s exceeds the maximum size of %d bytes', $url, $limit ) );
+            throw new PrismaException( sprintf( 'File from %s exceeds the maximum size of %d bytes', $this->fetchRedact( $url ), $limit ) );
         }
     }
 }
