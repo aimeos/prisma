@@ -18,11 +18,9 @@ class Requesty extends Base
     public function __construct( array $config )
     {
         $site = is_array( $config['site'] ?? null ) ? $config['site'] : [];
-        $url = $this->config( $config, 'url', 'https://router.requesty.ai/v1' );
 
-        $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
+        $this->bearer( $config, 'https://router.requesty.ai/v1/' );
         $this->header( 'HTTP-Referer', $site['http_referer'] ?? null );
         $this->header( 'X-Title', $site['x_title'] ?? null );
-        $this->baseUrl( rtrim( $url, '/' ) . '/' );
     }
 }

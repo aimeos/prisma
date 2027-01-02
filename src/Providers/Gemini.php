@@ -295,7 +295,7 @@ class Gemini extends Base
 
         if( !isset( $this->uploads[$file] ) )
         {
-            $media = $this->media( $file );
+            $media = $this->local( $file );
 
             if( ( $size = $media->bytes() ) !== null && $size <= self::INLINE_BYTES ) {
                 return $this->answer( $model, $this->content( $prompt, [$media] ), $config, TextResponse::fromTexts( [] ) );
@@ -437,25 +437,6 @@ class Gemini extends Base
         return $response->add( $texts ? implode( '', $texts ) : null )
             ->withUsage( $usage['totalTokenCount'] ?? null, $usage )
             ->withMeta( is_array( $candidate['metadata'] ?? null ) ? $candidate['metadata'] : [] );
-    }
-
-
-    /**
-     * Returns the file with known size if possible.
-     *
-     * URLs are downloaded to a temporary stream once, so their size is known without keeping them in memory.
-     *
-     * @param File $file Input file
-     * @return File Input file or file using the downloaded stream
-     */
-    private function media( File $file ) : File
-    {
-        if( $file->bytes() !== null || !$file->url() ) {
-            return $file;
-        }
-
-        $media = $file::fromStream( $file->stream(), $file->mimeType() );
-        return ( $name = $file->filename() ) !== null ? $media->as( $name ) : $media;
     }
 
 

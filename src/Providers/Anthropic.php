@@ -4,6 +4,8 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Exceptions\PrismaException;
+use Aimeos\Prisma\Files\File;
+use Aimeos\Prisma\Files\Image;
 
 
 class Anthropic extends Base
@@ -31,6 +33,51 @@ class Anthropic extends Base
 
 
     /**
+     * Builds the content block of a file in Anthropic format.
+     *
+     * @param File $file Image or document file
+     * @return array<string, mixed> Image or document block using the URL or the content of the file
+     */
+    protected function block( File $file ) : array
+    {
+        $mime = null;
+        $url = $file->publicUrl();
+        $pdf = $url !== null && str_ends_with( strtolower( (string) parse_url( $url, PHP_URL_PATH ) ), '.pdf' );
+
+        // content first, so the mime type of URL files is detected from it without another request
+        $data = $url ? null : $file->base64();
+
+        // A URL source doesn't need the mime, so an undeterminable type just defaults
+        // to an image block (the long-standing default) instead of failing; a base64
+        // source needs the mime for media_type, where a genuine mismatch must surface.
+        // Public image URLs are image blocks anyway, so they aren't requested at all.
+        if( !$url || $pdf || !( $file instanceof Image ) )
+        {
+            try {
+                $mime = $file->mimeType();
+            } catch( PrismaException $e ) {
+                if( !$url ) {
+                    throw $e;
+                }
+            }
+        }
+
+        // An explicit image mime is authoritative; otherwise a PDF mime, or a ".pdf" URL
+        // path when the type can't be probed, maps to a document block without fetching
+        // the whole file.
+        $image = $mime !== null && str_starts_with( $mime, 'image/' );
+        $document = !$image && ( $mime === 'application/pdf' || $pdf );
+
+        return [
+            'type' => $document ? 'document' : 'image',
+            'source' => $url
+                ? ['type' => 'url', 'url' => $url]
+                : ['type' => 'base64', 'media_type' => $mime, 'data' => $data],
+        ];
+    }
+
+
+    /**
      * Builds content blocks with images and text in Anthropic format.
      *
      * The prompt follows the files unless $first is set; an empty prompt adds no text block
@@ -43,39 +90,8 @@ class Anthropic extends Base
      */
     protected function content( string $prompt, array $files, bool $first = false ) : array
     {
-        $content = [];
+        $content = array_map( fn( File $file ) => $this->block( $file ), array_values( $files ) );
         $text = $prompt !== '' ? [['type' => 'text', 'text' => $prompt]] : [];
-
-        foreach( $files as $file )
-        {
-            $url = $file->publicUrl();
-
-            // A URL source doesn't need the mime, so an undeterminable type just defaults
-            // to an image block (the long-standing default) instead of failing; a base64
-            // source needs the mime for media_type, where a genuine mismatch must surface.
-            try {
-                $mime = $file->mimeType();
-            } catch( PrismaException $e ) {
-                if( !$url ) {
-                    throw $e;
-                }
-                $mime = null;
-            }
-
-            // An explicit image mime is authoritative; otherwise a PDF mime, or a ".pdf" URL
-            // path when the type can't be probed, maps to a document block without fetching
-            // the whole file.
-            $image = $mime !== null && str_starts_with( $mime, 'image/' );
-            $document = !$image && ( $mime === 'application/pdf'
-                || ( $url !== null && str_ends_with( strtolower( (string) parse_url( $url, PHP_URL_PATH ) ), '.pdf' ) ) );
-
-            $content[] = [
-                'type' => $document ? 'document' : 'image',
-                'source' => $url
-                    ? ['type' => 'url', 'url' => $url]
-                    : ['type' => 'base64', 'media_type' => $mime, 'data' => $file->base64()],
-            ];
-        }
 
         return $first ? array_merge( $text, $content ) : array_merge( $content, $text );
     }

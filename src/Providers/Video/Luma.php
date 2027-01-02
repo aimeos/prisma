@@ -323,13 +323,10 @@ class Luma extends Base implements Imagine, Repaint, Resume, Uncrop
      */
     protected function videoReference( Video $video ) : array
     {
-        $source = ['media_type' => $video->mimeType() ?? 'video/mp4'];
+        $source = ( $url = $video->publicUrl() ) ? ['url' => $url] : ['data' => $video->base64()];
 
-        if( $url = $video->publicUrl() ) {
-            return ['url' => $url] + $source;
-        }
-
-        return ['data' => $video->base64()] + $source;
+        // content first, so the mime type of URL files is detected from it without another request
+        return $source + ['media_type' => $video->mimeType() ?? 'video/mp4'];
     }
 
 

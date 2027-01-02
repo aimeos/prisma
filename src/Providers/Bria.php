@@ -33,7 +33,7 @@ abstract class Bria extends Base implements Resume
     public function __construct( array $config )
     {
         $this->header( 'api_token', $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', 'https://engine.prod.bria-api.com/v2/' ) );
+        $this->baseUrl( rtrim( $this->config( $config, 'url', 'https://engine.prod.bria-api.com/v2' ), '/' ) . '/' );
 
         $this->pollTimeout( $config );
     }
