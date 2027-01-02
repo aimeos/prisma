@@ -279,7 +279,7 @@ class File
         // reject stream wrappers (php://, http://, ftp://, phar://, ...) so a local-path
         // argument cannot be turned into a remote fetch or a filter-based file disclosure
         if( preg_match( '#^[a-zA-Z][a-zA-Z0-9+.\-]*://#', $path ) ) {
-            throw new PrismaException( "Not a local file path: $path" );
+            throw new PrismaException( 'Not a local file path: ' . Network::redact( $path ) );
         }
 
         if( !( $content = file_get_contents( $path ) ) ) {
