@@ -30,12 +30,13 @@ class BaseUrlTest extends TestCase
     }
 
 
+    #[TestWith( ['bria', 'https://proxy.example.com/v1/status/1'] )]
     #[TestWith( ['pixeldojo', 'https://proxy.example.com/v1/jobs/1'] )]
     #[TestWith( ['pixelrouter', 'https://proxy.example.com/v1/generations/1'] )]
     public function testPathWithoutSlash( string $name, string $expected ) : void
     {
         $this->prisma( 'image', $name, ['api_key' => 'test', 'url' => 'https://proxy.example.com/v1'] )
-            ->response( ['status' => 'processing'] );
+            ->response( ['status' => $name === 'bria' ? 'IN_PROGRESS' : 'processing'] );
 
         $this->provider()->resume( '1' )->ready();
 
