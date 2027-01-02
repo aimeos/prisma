@@ -4,9 +4,12 @@ namespace Aimeos\Prisma\Providers;
 
 use Aimeos\Prisma\Concerns\CallsTools;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Exceptions\RateLimitException;
 use Aimeos\Prisma\Files\File;
+use Aimeos\Prisma\Http\Network;
 use Aimeos\Prisma\Responses\TextResponse;
+use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Psr7\Request;
 use Psr\Http\Message\ResponseInterface;
 
@@ -448,16 +451,25 @@ class Gemini extends Base
      * @param int $offset Position of the part in the file content
      * @param string $command Upload command, "upload" or "upload, finalize" for the last part
      * @return ResponseInterface Validated upload response
+     * @throws PrismaException If the upload failed
      */
     private function part( string $url, string $chunk, int $offset, string $command ) : ResponseInterface
     {
-        $request = new Request( 'POST', $url, [
-            'X-Goog-Upload-Command' => $command,
-            'X-Goog-Upload-Offset' => (string) $offset,
-        ], $chunk );
+        try
+        {
+            $request = new Request( 'POST', $url, [
+                'X-Goog-Upload-Command' => $command,
+                'X-Goog-Upload-Offset' => (string) $offset,
+            ], $chunk );
 
-        // the upload URL authorizes the request, so the API key isn't sent to the URL returned by the response
-        $response = $this->client()->send( $request, ['headers' => null] );
+            // the upload URL authorizes the request, so the API key isn't sent to the URL returned by the response
+            $response = $this->client()->send( $request, ['headers' => null] );
+        }
+        catch( GuzzleException | \InvalidArgumentException $e )
+        {
+            // without previous exception because it contains the upload URL
+            throw new PrismaException( 'Gemini upload failed: ' . Network::redact( $e->getMessage() ) );
+        }
 
         $this->validate( $response );
         return $response;

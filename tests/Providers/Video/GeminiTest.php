@@ -3,7 +3,12 @@
 namespace Tests\Providers\Video;
 
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Video;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
 
@@ -72,6 +77,25 @@ class GeminiTest extends TestCase
 
         $body = json_decode( (string) $generate->getBody(), true );
         $this->assertSame( ['fileUri' => 'https://generativelanguage.googleapis.com/v1beta/files/abc', 'mimeType' => 'video/mp4'], $body['contents'][0]['parts'][0]['fileData'] );
+    }
+
+
+    public function testDescribeUploadErrorDoesNotContainUploadId() : void
+    {
+        $url = 'https://generativelanguage.googleapis.com/upload/v1beta/files';
+        $stack = HandlerStack::create( fn( $request ) => $request->getUri()->getQuery()
+            ? Create::rejectionFor( new ConnectException( 'cURL error 28: Timeout for ' . $request->getUri(), $request ) )
+            : Create::promiseFor( new Response( 200, ['X-Goog-Upload-URL' => $url . '?upload_id=secret'] ) )
+        );
+        $provider = $this->prisma( 'video', 'gemini', ['api_key' => 'test'] )->provider()->withClientHandler( $stack );
+
+        try {
+            $provider->describe( Video::fromBinary( str_repeat( 'v', 15 * 1024 * 1024 ), 'video/mp4' ) )->text();
+            $this->fail( 'No exception thrown' );
+        } catch( PrismaException $e ) {
+            $this->assertSame( 'Gemini upload failed: cURL error 28: Timeout for ' . $url, $e->getMessage() );
+            $this->assertNull( $e->getPrevious() );
+        }
     }
 
 

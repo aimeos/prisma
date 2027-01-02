@@ -276,9 +276,9 @@ class File
      */
     public static function fromLocalPath( string $path, ?string $mimeType = null ) : static
     {
-        // reject stream wrappers (php://, http://, ftp://, phar://, ...) so a local-path
+        // reject stream wrappers (php://, http://, ftp://, phar://, data:, ...) so a local-path
         // argument cannot be turned into a remote fetch or a filter-based file disclosure
-        if( preg_match( '#^[a-zA-Z][a-zA-Z0-9+.\-]*://#', $path ) ) {
+        if( preg_match( '#^([a-z][a-z0-9+.\-]*://|data:)#i', $path ) ) {
             // without path because the secret parts of URLs can't be identified reliably
             throw new PrismaException( 'Not a local file path' );
         }

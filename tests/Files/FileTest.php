@@ -491,11 +491,14 @@ class FileTest extends TestCase
     }
 
 
-    public function testFromLocalPathRejectsWrapper() : void
+    #[TestWith( ['php://filter/read=convert.base64-encode/resource=/etc/passwd'] )]
+    #[TestWith( ['data:text/plain,hello'] )]
+    public function testFromLocalPathRejectsWrapper( string $path ) : void
     {
         $this->expectException( PrismaException::class );
+        $this->expectExceptionMessage( 'Not a local file path' );
 
-        File::fromLocalPath( 'php://filter/read=convert.base64-encode/resource=/etc/passwd' );
+        File::fromLocalPath( $path );
     }
 
 
