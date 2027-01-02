@@ -403,6 +403,26 @@ class MartllmTest extends TestCase
     }
 
 
+    public function testFileErrorDoesNotContainUrlSecrets() : void
+    {
+        // redirected to a signed URL whose download fails
+        $url = 'https://8.8.8.8/video.mp4?sig=secret';
+        $stack = HandlerStack::create( fn( $request ) => $request->getUri()->getHost() === '8.8.8.8'
+            ? Create::rejectionFor( new ConnectException( 'cURL error 28: Timeout for ' . $request->getUri(), $request ) )
+            : Create::promiseFor( new Response( 302, ['Location' => $url] ) )
+        );
+        $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider()->withClientHandler( $stack )->withClientRetry( 0 );
+
+        try {
+            ( fn() => $this->fetchFile( 'media/artifacts/job/0', 600 ) )->bindTo( $provider, $provider )();
+            $this->fail( 'No exception thrown' );
+        } catch( PrismaException $e ) {
+            $this->assertSame( 'File download failed: cURL error 28: Timeout for https://8.8.8.8/video.mp4', $e->getMessage() );
+            $this->assertNull( $e->getPrevious() );
+        }
+    }
+
+
     public function testResumeMaxSize() : void
     {
         $provider = $this->prisma( 'video', 'martllm', ['api_key' => 'test'] )->provider();

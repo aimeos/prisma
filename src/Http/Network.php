@@ -110,6 +110,18 @@ class Network
 
 
     /**
+     * Removes credentials, query and fragment of a URL, e.g. signatures that would end up in logs.
+     *
+     * @param string $text URL or error message ending with a URL
+     * @return string Text without the secret parts
+     */
+    public static function redact( string $text ) : string
+    {
+        return (string) preg_replace( '~(?:^|(?<=//))[^/?#]*@|[?#].*$~s', '', $text );
+    }
+
+
+    /**
      * Returns a copy using the given Guzzle handler stack.
      *
      * @param HandlerStack $stack Guzzle handler stack

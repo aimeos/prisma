@@ -128,7 +128,7 @@ class File
         }
 
         if( $this->url && !( $this->binary = (string) $this->fetchBody( $this->url, $this->maxBytes ) ?: null ) ) {
-            throw new PrismaException( sprintf( 'Unable to fetch URL from %s or it is empty', $this->fetchRedact( $this->url ) ) );
+            throw new PrismaException( sprintf( 'Unable to fetch URL from %s or it is empty', Network::redact( $this->url ) ) );
         }
 
         $this->prefix = null;
@@ -279,7 +279,7 @@ class File
         // reject stream wrappers (php://, http://, ftp://, phar://, ...) so a local-path
         // argument cannot be turned into a remote fetch or a filter-based file disclosure
         if( preg_match( '#^[a-zA-Z][a-zA-Z0-9+.\-]*://#', $path ) ) {
-            throw new PrismaException( "Not a local file path: $path" );
+            throw new PrismaException( 'Not a local file path: ' . Network::redact( $path ) );
         }
 
         if( !( $content = file_get_contents( $path ) ) ) {

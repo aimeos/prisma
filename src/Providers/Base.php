@@ -18,6 +18,7 @@ use Aimeos\Prisma\Exceptions\NotImplementedException;
 use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\File;
+use Aimeos\Prisma\Http\Network;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Uri;
@@ -248,7 +249,8 @@ abstract class Base implements Provider
         }
         catch( GuzzleException | \InvalidArgumentException | \RuntimeException $e )
         {
-            throw $size > $limit ? $failed() : new PrismaException( 'File download failed: ' . $e->getMessage(), 0, $e );
+            // without previous exception because it contains the URL, which can be a signed one after redirects
+            throw $size > $limit ? $failed() : new PrismaException( 'File download failed: ' . Network::redact( $e->getMessage() ) );
         }
 
         if( $size > $limit ) {

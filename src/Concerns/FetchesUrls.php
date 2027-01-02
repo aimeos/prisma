@@ -10,6 +10,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\DroppingStream;
+use GuzzleHttp\Psr7\Exception\MalformedUriException;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\Psr7\Utils;
@@ -127,7 +128,7 @@ trait FetchesUrls
         $body = $this->fetchBody( $url, $limit );
 
         if( !$body->getSize() || !( $stream = $body->detach() ) ) {
-            throw new PrismaException( sprintf( 'Unable to fetch URL from %s or it is empty', $this->fetchRedact( $url ) ) );
+            throw new PrismaException( sprintf( 'Unable to fetch URL from %s or it is empty', Network::redact( $url ) ) );
         }
 
         rewind( $stream );
@@ -147,7 +148,7 @@ trait FetchesUrls
     protected function safeHttp( string $url ) : array
     {
         if( strlen( $url ) > 2048 || preg_match( '/[\x00-\x20\x7F]/', $url ) ) {
-            throw new PrismaException( sprintf( 'Invalid or unsafe URL: %s', $this->fetchRedact( $url ) ) );
+            throw new PrismaException( sprintf( 'Invalid or unsafe URL: %s', Network::redact( $url ) ) );
         }
 
         return [
@@ -193,10 +194,14 @@ trait FetchesUrls
             $location = trim( $response->getHeaderLine( 'Location' ) );
 
             if( $location === '' || $redirects >= self::FETCH_REDIRECTS ) {
-                throw new PrismaException( sprintf( 'Too many or invalid redirects for URL: %s', $this->fetchRedact( $url ) ) );
+                throw new PrismaException( sprintf( 'Too many or invalid redirects for URL: %s', Network::redact( $url ) ) );
             }
 
-            $url = (string) UriResolver::resolve( new Uri( $url ), new Uri( $location ) );
+            try {
+                $url = (string) UriResolver::resolve( new Uri( $url ), new Uri( $location ) );
+            } catch( MalformedUriException ) {
+                throw new PrismaException( sprintf( 'Too many or invalid redirects for URL: %s', Network::redact( $url ) ) );
+            }
         }
     }
 
@@ -214,7 +219,7 @@ trait FetchesUrls
      */
     private function fetchError( string $url, int $status, string $reason ) : PrismaException
     {
-        $message = sprintf( 'Unable to fetch URL from %s: %s', $this->fetchRedact( $url ), $this->fetchRedact( $reason ) );
+        $message = sprintf( 'Unable to fetch URL from %s: %s', Network::redact( $url ), Network::redact( $reason ) );
 
         return match( $status ) {
             403 => new ForbiddenException( $message ),
@@ -241,18 +246,6 @@ trait FetchesUrls
         }
 
         $this->fetchSize( $url, $limit, (int) $response->getHeaderLine( 'Content-Length' ) );
-    }
-
-
-    /**
-     * Removes credentials, query and fragment of a URL, e.g. signatures that would end up in logs.
-     *
-     * @param string $text URL or error message ending with a URL
-     * @return string Text without the secret parts
-     */
-    private function fetchRedact( string $text ) : string
-    {
-        return (string) preg_replace( '~(?<=://)[^/?#\s]*@|[?#].*$~s', '', $text );
     }
 
 
@@ -293,6 +286,11 @@ trait FetchesUrls
         {
             return $client->request( 'GET', $url, $options );
         }
+        catch( MalformedUriException )
+        {
+            // without URL because its secret parts can't be identified reliably
+            throw new PrismaException( 'Invalid or unsafe URL' );
+        }
         catch( GuzzleException $e )
         {
             if( $e->getPrevious() instanceof PrismaException ) {
@@ -320,7 +318,7 @@ trait FetchesUrls
     private function fetchSize( string $url, int $limit, int $size ) : void
     {
         if( $limit >= 0 && $size > $limit ) {
-            throw new PrismaException( sprintf( 'File from %s exceeds the maximum size of %d bytes', $this->fetchRedact( $url ), $limit ) );
+            throw new PrismaException( sprintf( 'File from %s exceeds the maximum size of %d bytes', Network::redact( $url ), $limit ) );
         }
     }
 }
