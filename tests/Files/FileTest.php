@@ -144,13 +144,10 @@ class FileTest extends TestCase
         return [
             'empty' => [[new Response( 200 )]],
             'forbidden' => [[new Response( 403 )]],
-            'invalid' => [[], 'https://user:pass@8.8.8.8/a.pdf?a b=secret'],
             'no scheme' => [[new Response( 403 )], '//user:pass@8.8.8.8/a.pdf?sig=secret'],
-            'no slashes' => [[], 'user:my pass@8.8.8.8/a.pdf?sig=secret'],
             'redirect' => [[new Response( 302, ['Location' => 'https://user:pass@8.8.8.8:99999/b?sig=secret'] )]],
             'redirects' => [array_fill( 0, 4, new Response( 302, ['Location' => '/b?sig=secret'] ) )],
             'size' => [[new Response( 200, [], 'more than ten bytes' )]],
-            'space' => [[], 'https://user:my pass@8.8.8.8/a.pdf?sig=secret'],
         ];
     }
 
@@ -164,9 +161,13 @@ class FileTest extends TestCase
     }
 
 
-    public function testMalformedUrl() : void
+    #[TestWith( ['https://user:pass@8.8.8.8:99999/a.pdf?sig=secret'] )]
+    #[TestWith( ['https://user:pass@8.8.8.8/a.pdf?a b=secret'] )]
+    #[TestWith( ['https://user:my pa/ss@8.8.8.8/a.pdf'] )]
+    #[TestWith( ['https:/user:my pass@8.8.8.8/a.pdf'] )]
+    public function testMalformedUrl( string $url ) : void
     {
-        $file = File::fromUrl( 'https://user:pass@8.8.8.8:99999/a.pdf?sig=secret' );
+        $file = File::fromUrl( $url );
 
         $this->assertNull( $file->mimeType() );
 

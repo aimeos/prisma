@@ -6,9 +6,12 @@ use Aimeos\Prisma\Contracts\Cancel;
 use Aimeos\Prisma\Contracts\Resume;
 use Aimeos\Prisma\Exceptions\BadRequestException;
 use Aimeos\Prisma\Exceptions\FailedException;
+use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\File;
+use Aimeos\Prisma\Http\Network;
 use Aimeos\Prisma\Responses\FileResponse;
 use Aimeos\Prisma\Responses\TextResponse;
+use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Pool;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Uri;
@@ -409,6 +412,7 @@ abstract class Fal extends Base implements Cancel, Resume
      *
      * @param File $file Input file
      * @return string URL of the uploaded file
+     * @throws PrismaException If the upload failed
      */
     private function upload( File $file ) : string
     {
@@ -424,7 +428,13 @@ abstract class Fal extends Base implements Cancel, Resume
             throw new FailedException( 'No upload URL in fal response' );
         }
 
-        $this->parts( new Uri( $data['upload_url'] ), $file );
+        try {
+            $this->parts( new Uri( $data['upload_url'] ), $file );
+        } catch( GuzzleException | \InvalidArgumentException $e ) {
+            // without previous exception because it contains the signed upload URL
+            throw new PrismaException( 'fal upload failed: ' . Network::redact( $e->getMessage() ) );
+        }
+
         return $data['file_url'];
     }
 }

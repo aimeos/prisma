@@ -8,6 +8,10 @@ use Aimeos\Prisma\Exceptions\PrismaException;
 use Aimeos\Prisma\Files\Audio;
 use Aimeos\Prisma\Files\Image;
 use Aimeos\Prisma\Files\Video;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\MakesPrismaRequests;
@@ -244,6 +248,27 @@ class FalTest extends TestCase
 
         $this->expectException( PrismaException::class );
         $this->provider()->extend( Video::fromBinary( str_repeat( 'v', 6 * 1024 * 1024 ), 'video/mp4' ), 'Pull back' );
+    }
+
+
+    #[TestWith( ['/u/abc/1'] )]
+    #[TestWith( ['/u/abc/complete'] )]
+    public function testExtendUploadErrorDoesNotContainSignature( string $path ) : void
+    {
+        $stack = HandlerStack::create( fn( $request ) => match( true ) {
+            $request->getUri()->getPath() === $path => Create::rejectionFor( new ConnectException( 'cURL error 28: Timeout for ' . $request->getUri(), $request ) ),
+            $request->getUri()->getHost() === 'upload.fal.example' => Create::promiseFor( new Response( 200, ['etag' => 'e1'] ) ),
+            default => Create::promiseFor( new Response( 200, [], '{"upload_url": "https://upload.fal.example/u/abc?sig=secret", "file_url": "https://v3.fal.media/files/v.mp4"}' ) ),
+        } );
+        $provider = $this->prisma( 'video', 'fal', ['api_key' => 'test'] )->provider()->withClientHandler( $stack );
+
+        try {
+            $provider->extend( Video::fromBinary( str_repeat( 'v', 6 * 1024 * 1024 ), 'video/mp4' ), 'Pull back' );
+            $this->fail( 'No exception thrown' );
+        } catch( PrismaException $e ) {
+            $this->assertSame( 'fal upload failed: cURL error 28: Timeout for https://upload.fal.example' . $path, $e->getMessage() );
+            $this->assertNull( $e->getPrevious() );
+        }
     }
 
 

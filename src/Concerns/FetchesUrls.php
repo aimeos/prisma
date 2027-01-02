@@ -10,7 +10,6 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\DroppingStream;
-use GuzzleHttp\Psr7\Exception\MalformedUriException;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\Psr7\Utils;
@@ -148,7 +147,8 @@ trait FetchesUrls
     protected function safeHttp( string $url ) : array
     {
         if( strlen( $url ) > 2048 || preg_match( '/[\x00-\x20\x7F]/', $url ) ) {
-            throw new PrismaException( sprintf( 'Invalid or unsafe URL: %s', Network::redact( $url ) ) );
+            // without URL because its secret parts can't be identified reliably
+            throw new PrismaException( 'Invalid or unsafe URL' );
         }
 
         return [
@@ -199,7 +199,7 @@ trait FetchesUrls
 
             try {
                 $url = (string) UriResolver::resolve( new Uri( $url ), new Uri( $location ) );
-            } catch( MalformedUriException ) {
+            } catch( \InvalidArgumentException ) {
                 throw new PrismaException( sprintf( 'Too many or invalid redirects for URL: %s', Network::redact( $url ) ) );
             }
         }
@@ -284,12 +284,7 @@ trait FetchesUrls
 
         try
         {
-            return $client->request( 'GET', $url, $options );
-        }
-        catch( MalformedUriException )
-        {
-            // without URL because its secret parts can't be identified reliably
-            throw new PrismaException( 'Invalid or unsafe URL' );
+            return $client->request( 'GET', new Uri( $url ), $options );
         }
         catch( GuzzleException $e )
         {
@@ -303,6 +298,10 @@ trait FetchesUrls
             }
 
             return $head;
+        }
+        catch( \InvalidArgumentException )
+        {
+            throw new PrismaException( 'Invalid or unsafe URL' );
         }
     }
 
