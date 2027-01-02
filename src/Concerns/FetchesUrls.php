@@ -292,7 +292,7 @@ trait FetchesUrls
         {
             return $client->request( 'GET', $uri, $options );
         }
-        catch( GuzzleException $e )
+        catch( GuzzleException | \InvalidArgumentException $e )
         {
             if( $e->getPrevious() instanceof PrismaException ) {
                 throw $e->getPrevious();

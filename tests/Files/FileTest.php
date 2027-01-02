@@ -156,10 +156,14 @@ class FileTest extends TestCase
     {
         $stack = HandlerStack::create( fn() => throw new \InvalidArgumentException( 'SSL CA bundle not found' ) );
 
-        $this->expectException( \InvalidArgumentException::class );
-        $this->expectExceptionMessage( 'SSL CA bundle not found' );
+        $file = File::fromUrl( 'https://8.8.8.8/a.pdf?sig=secret' )->withClientHandler( $stack );
 
-        File::fromUrl( 'https://8.8.8.8/a.pdf' )->withClientHandler( $stack )->binary();
+        $this->assertNull( $file->mimeType() );
+
+        $this->expectException( PrismaException::class );
+        $this->expectExceptionMessageMatches( '~^Unable to fetch URL from https://8\.8\.8\.8/a\.pdf: SSL CA bundle not found$~' );
+
+        $file->binary();
     }
 
 
