@@ -129,7 +129,7 @@ class FileTest extends TestCase
                 File::fromUrl( $url )->withClientHandler( $stack )->maxSize( 10 )->$method();
                 $this->fail( 'No exception thrown' );
             } catch( PrismaException $e ) {
-                $this->assertStringContainsString( 'https://8.8.8.8/', $e->getMessage() );
+                $this->assertStringContainsString( '8.8.8.8/', $e->getMessage() );
                 $this->assertDoesNotMatchRegularExpression( '/secret|user|pass/', $e->getMessage() );
             }
         }
@@ -145,9 +145,26 @@ class FileTest extends TestCase
             'empty' => [[new Response( 200 )]],
             'forbidden' => [[new Response( 403 )]],
             'invalid' => [[], 'https://user:pass@8.8.8.8/a.pdf?a b=secret'],
+            'no scheme' => [[new Response( 403 )], '//user:pass@8.8.8.8/a.pdf?sig=secret'],
+            'no slashes' => [[], 'user:my pass@8.8.8.8/a.pdf?sig=secret'],
+            'redirect' => [[new Response( 302, ['Location' => 'https://user:pass@8.8.8.8:99999/b?sig=secret'] )]],
             'redirects' => [array_fill( 0, 4, new Response( 302, ['Location' => '/b?sig=secret'] ) )],
             'size' => [[new Response( 200, [], 'more than ten bytes' )]],
+            'space' => [[], 'https://user:my pass@8.8.8.8/a.pdf?sig=secret'],
         ];
+    }
+
+
+    public function testMalformedUrl() : void
+    {
+        $file = File::fromUrl( 'https://user:pass@8.8.8.8:99999/a.pdf?sig=secret' );
+
+        $this->assertNull( $file->mimeType() );
+
+        $this->expectException( PrismaException::class );
+        $this->expectExceptionMessageMatches( '/^Invalid or unsafe URL$/' );
+
+        $file->binary();
     }
 
 
