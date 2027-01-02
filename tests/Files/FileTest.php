@@ -155,9 +155,9 @@ class FileTest extends TestCase
     public function testLocalPathErrorDoesNotContainUrlSecrets() : void
     {
         $this->expectException( PrismaException::class );
-        $this->expectExceptionMessageMatches( '~^Not a local file path: https://8\.8\.8\.8/a\.pdf$~' );
+        $this->expectExceptionMessageMatches( '/^Not a local file path$/' );
 
-        File::fromLocalPath( 'https://user:pass@8.8.8.8/a.pdf?sig=secret' );
+        File::fromLocalPath( 'https://user:pa/ss@8.8.8.8/a.pdf?sig=secret' );
     }
 
 
