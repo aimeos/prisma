@@ -152,6 +152,17 @@ class FileTest extends TestCase
     }
 
 
+    public function testHandlerErrorIsKept() : void
+    {
+        $stack = HandlerStack::create( fn() => throw new \InvalidArgumentException( 'SSL CA bundle not found' ) );
+
+        $this->expectException( \InvalidArgumentException::class );
+        $this->expectExceptionMessage( 'SSL CA bundle not found' );
+
+        File::fromUrl( 'https://8.8.8.8/a.pdf' )->withClientHandler( $stack )->binary();
+    }
+
+
     public function testLocalPathErrorDoesNotContainUrlSecrets() : void
     {
         $this->expectException( PrismaException::class );

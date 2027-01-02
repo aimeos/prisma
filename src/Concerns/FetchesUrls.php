@@ -282,9 +282,15 @@ trait FetchesUrls
             $options['headers']['Range'] = 'bytes=0-' . ( $maximum - 1 );
         }
 
+        try {
+            $uri = new Uri( $url );
+        } catch( \InvalidArgumentException ) {
+            throw new PrismaException( 'Invalid or unsafe URL' );
+        }
+
         try
         {
-            return $client->request( 'GET', new Uri( $url ), $options );
+            return $client->request( 'GET', $uri, $options );
         }
         catch( GuzzleException $e )
         {
@@ -298,10 +304,6 @@ trait FetchesUrls
             }
 
             return $head;
-        }
-        catch( \InvalidArgumentException )
-        {
-            throw new PrismaException( 'Invalid or unsafe URL' );
         }
     }
 
