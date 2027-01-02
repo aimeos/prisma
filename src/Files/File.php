@@ -131,7 +131,7 @@ class File
         }
 
         if( $this->url && !( $this->binary = (string) $this->fetchBody( $this->url, $this->maxBytes ) ?: null ) ) {
-            throw new PrismaException( "Unable to fetch URL from {$this->url} or it is empty" );
+            throw new PrismaException( sprintf( 'Unable to fetch URL from %s or it is empty', $this->fetchRedact( $this->url ) ) );
         }
 
         $this->prefix = null;

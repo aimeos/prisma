@@ -76,7 +76,7 @@ class Openrouter extends Base implements Describe, Imagine, Recognize, Repaint, 
                 'image_url' => ['url' => $image->uri()],
             ]],
         ], $images );
-        $options = $this->allowed( $options, ['encoding_format', 'input_type', 'provider', 'user'] );
+        $options = $this->allowed( $options, ['input_type', 'provider', 'user'] );
 
         return $this->embeddings(
             'api/v1/embeddings', 'voyageai/voyage-multimodal-3.5',

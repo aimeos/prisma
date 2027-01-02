@@ -16,8 +16,10 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
@@ -97,6 +99,55 @@ class FileTest extends TestCase
         $this->assertSame( ['hel', 'lo'], iterator_to_array( $file->chunks( 3 ) ) );
         $this->assertSame( 5, $file->bytes() );
         $this->assertSame( 'hello', $file->binary() );
+    }
+
+
+    public function testConnectionErrorDoesNotContainUrlSecrets() : void
+    {
+        $url = 'https://user:pass@8.8.8.8/a.pdf?sig=secret#secret';
+        $error = new RequestException( 'cURL error 28: Timeout (see https://curl.se/errors.html) for ' . $url, new Request( 'GET', $url ) );
+        $stack = HandlerStack::create( fn() => \GuzzleHttp\Promise\Create::rejectionFor( $error ) );
+
+        $this->expectException( PrismaException::class );
+        $this->expectExceptionMessageMatches( '~^Unable to fetch URL from https://8\.8\.8\.8/a\.pdf: cURL error 28: .* for https://8\.8\.8\.8/a\.pdf$~' );
+
+        File::fromUrl( $url )->withClientHandler( $stack )->binary();
+    }
+
+
+    /**
+     * @param array<int, mixed> $responses
+     */
+    #[DataProvider( 'failures' )]
+    public function testErrorsDoNotContainUrlSecrets( array $responses, string $url = 'https://user:pass@8.8.8.8/a.pdf?sig=secret#secret' ) : void
+    {
+        foreach( ['binary', 'stream'] as $method )
+        {
+            $stack = HandlerStack::create( new MockHandler( $responses ) );
+
+            try {
+                File::fromUrl( $url )->withClientHandler( $stack )->maxSize( 10 )->$method();
+                $this->fail( 'No exception thrown' );
+            } catch( PrismaException $e ) {
+                $this->assertStringContainsString( 'https://8.8.8.8/', $e->getMessage() );
+                $this->assertDoesNotMatchRegularExpression( '/secret|user|pass/', $e->getMessage() );
+            }
+        }
+    }
+
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public static function failures() : array
+    {
+        return [
+            'empty' => [[new Response( 200 )]],
+            'forbidden' => [[new Response( 403 )]],
+            'invalid' => [[], 'https://user:pass@8.8.8.8/a.pdf?a b=secret'],
+            'redirects' => [array_fill( 0, 4, new Response( 302, ['Location' => '/b?sig=secret'] ) )],
+            'size' => [[new Response( 200, [], 'more than ten bytes' )]],
+        ];
     }
 
 

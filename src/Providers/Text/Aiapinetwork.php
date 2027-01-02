@@ -25,8 +25,6 @@ class Aiapinetwork extends Base implements Stream, Structure, Vectorize, Write
 
     public function vectorize( array $texts, ?int $size = null, array $options = [] ) : VectorResponse
     {
-        $options = $this->allowed( $options, ['encoding_format'] );
-
-        return $this->embeddings( 'embeddings', 'text-embedding-3-large', $texts, $size, $options );
+        return $this->embeddings( 'embeddings', 'text-embedding-3-large', $texts, $size, [] );
     }
 }

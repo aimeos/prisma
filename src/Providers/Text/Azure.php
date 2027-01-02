@@ -79,7 +79,7 @@ class Azure extends Base implements Stream, Structure, Translate, Vectorize, Wri
 
     public function vectorize( array $texts, ?int $size = null, array $options = [] ) : VectorResponse
     {
-        $options = $this->allowed( $options, ['encoding_format', 'user'] );
+        $options = $this->allowed( $options, ['user'] );
         $model = (string) $this->modelName( 'text-embedding-3-small' );
 
         return $this->embeddings( 'openai/v1/embeddings', $model, $texts, $size, $options );
