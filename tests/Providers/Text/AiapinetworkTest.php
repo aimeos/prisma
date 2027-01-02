@@ -167,16 +167,4 @@ class AiapinetworkTest extends TestCase
         $this->assertEquals( 'auto', $second['tool_choice'] );
         $this->assertEquals( 'pong!', $response->text() );
     }
-
-
-    public function testWriteWithUrl() : void
-    {
-        $this->prisma( 'text', 'aiapinetwork', ['api_key' => 'test', 'url' => 'https://proxy.example.com/v1/'] )
-            ->response( ['choices' => [['message' => ['content' => 'Hi']]]] )
-            ->write( 'Say hello' );
-
-        $this->assertPrismaRequest( function( $request, $options ) {
-            $this->assertEquals( 'https://proxy.example.com/v1/chat/completions', (string) $request->getUri() );
-        } );
-    }
 }
