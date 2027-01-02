@@ -219,7 +219,8 @@ class File
     public function dataUri() : string
     {
         // content first, so the mime type of URL files is detected from it without another request
-        $base64 = $this->base64();
+        // and not kept in the object because large files would need the memory twice
+        $base64 = $this->base64 ?? base64_encode( (string) $this->binary() );
 
         return 'data:' . ( $this->mimeType() ?? 'application/octet-stream' ) . ';base64,' . $base64;
     }
