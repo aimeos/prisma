@@ -172,7 +172,10 @@ abstract class Base implements Provider
     protected function bearer( array $config, string $url ) : void
     {
         $this->header( 'Authorization', 'Bearer ' . $this->apiKey( $config ) );
-        $this->baseUrl( $this->config( $config, 'url', $url ) );
+        $base = $this->config( $config, 'url', $url );
+
+        // paths are relative to default URLs ending with a slash, so custom URLs need one too
+        $this->baseUrl( str_ends_with( $url, '/' ) ? rtrim( $base, '/' ) . '/' : $base );
     }
 
 
