@@ -94,11 +94,8 @@ class File
      */
     public function base64() : ?string
     {
-        if( $this->base64 === null ) {
-            $this->base64 = base64_encode( (string) $this->binary() );
-        }
-
-        return $this->base64;
+        // not kept in the object because large files would need the memory twice
+        return $this->base64 ?? base64_encode( (string) $this->binary() );
     }
 
 
@@ -219,8 +216,7 @@ class File
     public function dataUri() : string
     {
         // content first, so the mime type of URL files is detected from it without another request
-        // and not kept in the object because large files would need the memory twice
-        $base64 = $this->base64 ?? base64_encode( (string) $this->binary() );
+        $base64 = $this->base64();
 
         return 'data:' . ( $this->mimeType() ?? 'application/octet-stream' ) . ';base64,' . $base64;
     }

@@ -151,6 +151,16 @@ class FileTest extends TestCase
     }
 
 
+    public function testBase64DoesNotKeepEncodedContent() : void
+    {
+        $file = File::fromBinary( str_repeat( 'x', 4 * 1024 * 1024 ), 'application/pdf' );
+        $memory = memory_get_usage();
+
+        $this->assertStringStartsWith( 'eHh4', (string) $file->base64() );
+        $this->assertLessThan( 1024 * 1024, memory_get_usage() - $memory );
+    }
+
+
     public function testDataUriDoesNotKeepEncodedContent() : void
     {
         $file = File::fromBinary( str_repeat( 'x', 4 * 1024 * 1024 ), 'application/pdf' );
