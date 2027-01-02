@@ -97,7 +97,7 @@ class Fal extends Base implements Stream, Structure, Translate, Vectorize, Write
 
     public function vectorize( array $texts, ?int $size = null, array $options = [] ) : VectorResponse
     {
-        $options = $this->allowed( $options, ['encoding_format', 'user'] );
+        $options = $this->allowed( $options, ['user'] );
 
         return $this->embeddings( 'embeddings', 'openai/text-embedding-3-small', $texts, $size, $options );
     }

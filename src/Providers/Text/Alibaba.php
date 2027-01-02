@@ -43,7 +43,7 @@ class Alibaba extends Base implements Stream, Structure, Vectorize, Write
 
     public function vectorize( array $texts, ?int $size = null, array $options = [] ) : VectorResponse
     {
-        $options = $this->allowed( $options, ['encoding_format', 'instruct'] );
+        $options = $this->allowed( $options, ['instruct'] );
 
         return $this->embeddings( 'compatible-mode/v1/embeddings', 'qwen3.7-text-embedding', $texts, $size, $options );
     }
