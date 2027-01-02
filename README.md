@@ -109,6 +109,7 @@ Light-weight PHP package for integrating multi-media and text related Large Lang
 ## Supported providers
 
 - [Adobe Firefly](https://developer.adobe.com/firefly-services/docs/firefly-api/)
+- [AI API (aiapi.network)](https://docs.aiapi.network)
 - [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 - [Anthropic](https://docs.anthropic.com/en/api)
 - [API4AI](https://api4.ai/docs/bg-removal)
@@ -244,6 +245,7 @@ Chat Completions (use `ollama`):
 
 |                       | stream | decide | structure | translate | vectorize | write | citations | custom tools | provider tools | system prompt | thinking budget |
 | :---                  | :---: | :---:  | :---:      | :---:     | :---:     | :---: | :---:     | :---:        | :---:          | :---:         | :---:           |
+| **AI API**            | beta  |        | beta       |           | beta      | beta  | -         | beta         |                | beta          | beta            |
 | **Alibaba**           | yes   |        | yes        |           | yes       | yes   | -         | yes          | yes            | yes           | yes             |
 | **Anthropic**         | yes   |        | yes        |           | -         | yes   | yes       | yes          | yes            | yes           | yes             |
 | **Azure**             | beta  |        | beta       | beta      | beta      | beta  | -         | beta         |                | beta          | beta            |
@@ -366,6 +368,16 @@ before the prompt; `prompt_first` sends the prompt first instead. An empty promp
 sends the files alone.
 
 ### Provider settings
+
+**AI API** and **Requesty** accept the address and name of your application as `site`, which are
+sent as `HTTP-Referer` and `X-Title` headers:
+
+```php
+Prisma::text()->using( 'aiapinetwork', [
+    'api_key' => 'xxx',
+    'site' => ['http_referer' => 'https://app.example.com', 'x_title' => 'My app'],
+] );
+```
 
 **Azure** uses the regional endpoint `https://{region}.api.cognitive.microsoft.com` of the
 `region` in the configuration (default: `eastus`) for speech and vision. Pass the endpoint of
@@ -691,7 +703,7 @@ Prisma::text()
 
 ### withReasoning
 
-Enable reasoning or pass `false` to minimize it: Google Gemini and Ollama disable thinking,
+Enable reasoning or pass `false` to minimize it: AI API, Google Gemini and Ollama disable thinking,
 OpenRouter excludes reasoning, OpenAI, Meta and Perplexity use minimal effort and Mistral Small,
 Medium and Magistral no reasoning. It wins over the thinking budget. Providers without a reasoning
 control ignore it; options passed to `write()`, `stream()` or `structure()` take precedence.
@@ -2612,6 +2624,7 @@ provider tools returns the answer of each message as one chunk.
 
 **Supported providers:**
 
+* [AI API](https://docs.aiapi.network/api-reference/chat-completions)
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 * [Anthropic](https://docs.anthropic.com/en/api/messages-streaming)
 * [Azure](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
@@ -2740,6 +2753,7 @@ public function structure( string $prompt, Schema $schema, array $files = [], ar
 
 **Supported options:**
 
+* [AI API](https://docs.aiapi.network/api-reference/chat-completions)
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/developer-reference/api-details)
 * [Anthropic](https://docs.anthropic.com/en/docs/build-with-claude/structured-output)
 * [Azure](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)
@@ -2872,6 +2886,7 @@ public function vectorize( array $texts, ?int $size = null, array $options = [] 
 
 **Supported options:**
 
+* [AI API](https://docs.aiapi.network/api-reference/embeddings)
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/embedding-api-details)
 * [Azure](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/latest#create-embedding)
 * [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/titan-embedding-models.html)
@@ -2914,6 +2929,7 @@ public function write( string $prompt, array $files = [], array $options = [] ) 
 
 **Supported options:**
 
+* [AI API](https://docs.aiapi.network/api-reference/chat-completions)
 * [Alibaba](https://www.alibabacloud.com/help/en/model-studio/model-api-reference/)
 * [Anthropic](https://docs.anthropic.com/en/api/messages)
 * Azure

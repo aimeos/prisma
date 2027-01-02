@@ -12,6 +12,8 @@ class BaseUrlTest extends TestCase
     use MakesPrismaRequests;
 
 
+    #[TestWith( ['aiapinetwork', null, 'https://api.aiapi.network/v1/chat/completions'] )]
+    #[TestWith( ['aiapinetwork', 'https://proxy.example.com/v1', 'https://proxy.example.com/v1/chat/completions'] )]
     #[TestWith( ['requesty', null, 'https://router.requesty.ai/v1/chat/completions'] )]
     #[TestWith( ['requesty', 'https://proxy.example.com/v1', 'https://proxy.example.com/v1/chat/completions'] )]
     #[TestWith( ['requesty', 'https://proxy.example.com/v1/', 'https://proxy.example.com/v1/chat/completions'] )]
