@@ -152,6 +152,17 @@ class FileTest extends TestCase
     }
 
 
+    public function testHandlerErrorIsKept() : void
+    {
+        $stack = HandlerStack::create( fn() => throw new \InvalidArgumentException( 'SSL CA bundle not found' ) );
+
+        $this->expectException( \InvalidArgumentException::class );
+        $this->expectExceptionMessage( 'SSL CA bundle not found' );
+
+        File::fromUrl( 'https://8.8.8.8/a.pdf' )->withClientHandler( $stack )->binary();
+    }
+
+
     public function testLocalPathErrorDoesNotContainUrlSecrets() : void
     {
         $this->expectException( PrismaException::class );
@@ -491,11 +502,14 @@ class FileTest extends TestCase
     }
 
 
-    public function testFromLocalPathRejectsWrapper() : void
+    #[TestWith( ['php://filter/read=convert.base64-encode/resource=/etc/passwd'] )]
+    #[TestWith( ['data:text/plain,hello'] )]
+    public function testFromLocalPathRejectsWrapper( string $path ) : void
     {
         $this->expectException( PrismaException::class );
+        $this->expectExceptionMessage( 'Not a local file path' );
 
-        File::fromLocalPath( 'php://filter/read=convert.base64-encode/resource=/etc/passwd' );
+        File::fromLocalPath( $path );
     }
 
 
