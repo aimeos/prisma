@@ -100,6 +100,16 @@ class FileTest extends TestCase
     }
 
 
+    public function testDataUriDoesNotKeepEncodedContent() : void
+    {
+        $file = File::fromBinary( str_repeat( 'x', 4 * 1024 * 1024 ), 'application/pdf' );
+        $memory = memory_get_usage();
+
+        $this->assertStringStartsWith( 'data:application/pdf;base64,eHh4', $file->dataUri() );
+        $this->assertLessThan( 1024 * 1024, memory_get_usage() - $memory );
+    }
+
+
     public function testDataUri() : void
     {
         $this->assertSame( 'data:text/plain;base64,aGVsbG8=', File::fromBinary( 'hello', 'text/plain' )->dataUri() );
